@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "minecraft:iron_nugget" },
+    { "item": "minecraft:coal" },
+    { "item": "minecraft:redstone" }
+  ],
+  "result": {
+    "id": "foom:small_magic_crystal"
+  }
+}

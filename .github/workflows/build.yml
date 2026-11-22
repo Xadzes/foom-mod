@@ -23,3 +23,6 @@ jobs:
 
       - name: Build with Gradle
         run: ./gradlew build
+
+      - name: Run GameTest server
+        run: ./gradlew runGameTestServer

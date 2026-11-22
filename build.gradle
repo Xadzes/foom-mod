@@ -26,6 +26,18 @@ sourceSets.main.resources {
     exclude("src/generated/**/.cache") // datagen cache files
 }
 
+sourceSets {
+    gameTest {
+        compileClasspath += sourceSets.main.output
+    }
+}
+
+// Load the test sources alongside FOOM only on the GameTest server.
+def gameTestMod = container(net.neoforged.moddevgradle.dsl.ModModel).create(mod_id) {
+    sourceSet(sourceSets.main)
+    sourceSet(sourceSets.gameTest)
+}
+
 repositories {
     // Add here additional repositories if required by some of the dependencies below.
 }
@@ -40,6 +52,7 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 neoForge {
     // Specify the version of NeoForge to use.
     version = project.neo_version
+    addModdingDependenciesTo(sourceSets.gameTest)
 
     parchment {
         mappingsVersion = project.parchment_mappings_version
@@ -69,6 +82,8 @@ neoForge {
         // The gametest system is also enabled by default for other run configs under the /test command.
         gameTestServer {
             type = "gameTestServer"
+            gameDirectory = layout.buildDirectory.dir("game-test-run")
+            loadedMods.set([gameTestMod])
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 

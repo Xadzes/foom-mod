@@ -1,0 +1,26 @@
+{
+  "entity.caterpillar.ambient": {
+    "subtitle": "subtitles.foom.entity.caterpillar.ambient",
+    "sounds": ["foom:entity/caterpillar/spok"]
+  },
+  "entity.caterpillar.eat": {
+    "subtitle": "subtitles.foom.entity.caterpillar.eat",
+    "sounds": ["foom:entity/caterpillar/eating"]
+  },
+  "entity.caterpillar.step": {
+    "subtitle": "subtitles.foom.entity.caterpillar.step",
+    "sounds": ["foom:entity/caterpillar/step"]
+  },
+  "entity.caterpillar.death": {
+    "subtitle": "subtitles.foom.entity.caterpillar.death",
+    "sounds": ["foom:entity/caterpillar/death"]
+  },
+  "entity.caterpillar.hungry": {
+    "subtitle": "subtitles.foom.entity.caterpillar.hungry",
+    "sounds": ["foom:entity/caterpillar/hungry"]
+  },
+  "entity.caterpillar.hurt": {
+    "subtitle": "subtitles.foom.entity.caterpillar.hurt",
+    "sounds": ["foom:entity/caterpillar/damage"]
+  }
+}

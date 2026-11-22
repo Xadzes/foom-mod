@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "foom:small_magic_crystal" },
+    { "item": "minecraft:iron_ingot" }
+  ],
+  "result": {
+    "id": "foom:saturated_magic_crystal"
+  }
+}

@@ -8,5 +8,11 @@
   "item.foom.saturated_magic_crystal": "Насыщенный магический кристалл",
   "item.foom.concentrated_magic_crystal": "Концентрированный магический кристалл",
   "container.foom.caterpillar_cargo": "Груз гусеницы",
+  "subtitles.foom.entity.caterpillar.ambient": "Фуум урчит",
+  "subtitles.foom.entity.caterpillar.eat": "Фуум ест",
+  "subtitles.foom.entity.caterpillar.step": "Шаги фуума",
+  "subtitles.foom.entity.caterpillar.death": "Фуум погибает",
+  "subtitles.foom.entity.caterpillar.hungry": "Фуум голодно рычит",
+  "subtitles.foom.entity.caterpillar.hurt": "Фуум ранен",
   "gamerule.foomCaterpillarClearsVegetation": "Гусеницы расчищают заросли"
 }

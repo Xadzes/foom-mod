@@ -70,6 +70,7 @@ public final class Foom {
         ENTITY_TYPES.register(modBus);
         ITEMS.register(modBus);
         MENUS.register(modBus);
+        FoomSounds.register(modBus);
         modBus.addListener(Foom::registerAttributes);
         modBus.addListener(Foom::addCreativeItems);
         modBus.addListener(Foom::registerSpawnPlacements);

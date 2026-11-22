@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "foom:saturated_magic_crystal" },
+    { "item": "minecraft:diamond" }
+  ],
+  "result": {
+    "id": "foom:concentrated_magic_crystal"
+  }
+}

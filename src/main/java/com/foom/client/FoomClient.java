@@ -1,11 +1,17 @@
 package com.foom.client;
 
 import com.foom.Foom;
+import com.foom.FoomSounds;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.event.sound.PlaySoundSourceEvent;
+import org.lwjgl.openal.AL;
+import org.lwjgl.openal.AL10;
+import org.lwjgl.openal.SOFTSourceSpatialize;
 
 @EventBusSubscriber(modid = Foom.MOD_ID, value = Dist.CLIENT)
 public final class FoomClient {
@@ -19,5 +25,15 @@ public final class FoomClient {
     @SubscribeEvent
     public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(Foom.CARGO_MENU.get(), CargoScreen::new);
+    }
+
+    @SubscribeEvent
+    public static void spatializeCaterpillarSounds(PlaySoundSourceEvent event) {
+        ResourceLocation sound = event.getSound().getLocation();
+        if (sound.getNamespace().equals(Foom.MOD_ID) && sound.getPath().startsWith(FoomSounds.CATERPILLAR_PREFIX)
+                && AL.getCapabilities().AL_SOFT_source_spatialize) {
+            // OpenAL defaults to non-positional stereo. Keep the original OGGs and spatialize just these sources.
+            AL10.alSourcei(event.getChannel().source, SOFTSourceSpatialize.AL_SOURCE_SPATIALIZE_SOFT, AL10.AL_TRUE);
+        }
     }
 }

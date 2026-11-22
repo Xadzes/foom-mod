@@ -8,5 +8,11 @@
   "item.foom.saturated_magic_crystal": "Saturated Magic Crystal",
   "item.foom.concentrated_magic_crystal": "Concentrated Magic Crystal",
   "container.foom.caterpillar_cargo": "Caterpillar Cargo",
+  "subtitles.foom.entity.caterpillar.ambient": "Foom purrs",
+  "subtitles.foom.entity.caterpillar.eat": "Foom eats",
+  "subtitles.foom.entity.caterpillar.step": "Foom footsteps",
+  "subtitles.foom.entity.caterpillar.death": "Foom dies",
+  "subtitles.foom.entity.caterpillar.hungry": "Foom growls hungrily",
+  "subtitles.foom.entity.caterpillar.hurt": "Foom hurts",
   "gamerule.foomCaterpillarClearsVegetation": "Caterpillars clear vegetation"
 }
