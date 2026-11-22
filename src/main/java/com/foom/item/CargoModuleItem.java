@@ -1,9 +1,13 @@
 package com.foom.item;
 
+import com.foom.equipment.EquipmentLayout.Category;
+import com.foom.equipment.FoomEquipmentItem;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemContainerContents;
 
-public final class CargoModuleItem extends Item {
+public final class CargoModuleItem extends Item implements FoomEquipmentItem {
     private final Type type;
 
     public CargoModuleItem(Type type) {
@@ -13,6 +17,17 @@ public final class CargoModuleItem extends Item {
 
     public Type type() {
         return type;
+    }
+
+    @Override
+    public Category equipmentCategory() {
+        return Category.CARGO;
+    }
+
+    @Override
+    public boolean canEquip(ItemStack stack) {
+        return stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY)
+                .stream().skip(type.capacity()).allMatch(ItemStack::isEmpty);
     }
 
     @Override

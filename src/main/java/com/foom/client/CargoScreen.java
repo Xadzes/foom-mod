@@ -22,7 +22,7 @@ final class CargoScreen extends ContainerScreen {
         cargoMenu = (CargoMenu) menu;
         capacity = cargoMenu.capacity();
         contractRowY = imageHeight;
-        imageHeight += 26;
+        imageHeight += cargoMenu.mounted() ? 50 : 26;
     }
 
     @Override
@@ -34,6 +34,13 @@ final class CargoScreen extends ContainerScreen {
             }
         }).bounds(leftPos + 8, topPos + contractRowY + 3, 160, 20).build());
         loadContract.visible = cargoMenu.contractState() == ContractManager.SLOT_CAN_LOAD;
+        if (cargoMenu.mounted()) {
+            addRenderableWidget(Button.builder(Component.translatable("foom.equipment.back"), button -> {
+                if (minecraft.gameMode != null) {
+                    minecraft.gameMode.handleInventoryButtonClick(cargoMenu.containerId, CargoMenu.RETURN_TO_EQUIPMENT_BUTTON);
+                }
+            }).bounds(leftPos + 8, topPos + contractRowY + 27, 160, 20).build());
+        }
     }
 
     @Override

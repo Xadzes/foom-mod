@@ -4,7 +4,8 @@ import java.util.List;
 
 import com.foom.Foom;
 import com.foom.FoomSounds;
-import com.foom.contract.ContractManager;
+import com.foom.equipment.EquipmentLayout.Address;
+import com.foom.equipment.EquipmentLayout.Point;
 import com.foom.item.CargoModuleItem.Type;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -22,6 +23,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.HasCustomInventoryScreen;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.MoverType;
@@ -45,7 +47,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.entity.PartEntity;
 
-public final class Caterpillar extends TamableAnimal {
+public final class Caterpillar extends TamableAnimal implements HasCustomInventoryScreen {
     public static final float MODEL_SCALE = 2.0F;
     public static final float HEAD_WIDTH = 1.98F;
     public static final float HEAD_HEIGHT = 1.875F;
@@ -61,6 +63,8 @@ public final class Caterpillar extends TamableAnimal {
             SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> MODULE_TYPES =
             SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<CompoundTag> EQUIPMENT_VISUALS =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<String> VARIANT =
             SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> SEGMENT_COUNT =
@@ -74,7 +78,7 @@ public final class Caterpillar extends TamableAnimal {
     private final CaterpillarVegetation vegetation = new CaterpillarVegetation();
     private final CaterpillarVehicleSync vehicleSync = new CaterpillarVehicleSync();
     private ItemStack saddle = ItemStack.EMPTY;
-    private final CaterpillarCargo[] cargoModules = new CaterpillarCargo[MAX_BODY_SEGMENTS];
+    private final CaterpillarEquipment equipment = new CaterpillarEquipment(this);
     private boolean applyingCheckedMovement;
     private long nextAmbientSoundTime;
     private long nextStepSoundTime;
@@ -145,6 +149,7 @@ public final class Caterpillar extends TamableAnimal {
         super.defineSynchedData(builder);
         builder.define(SADDLED, false);
         builder.define(MODULE_TYPES, 0);
+        builder.define(EQUIPMENT_VISUALS, new CompoundTag());
         builder.define(VARIANT, CaterpillarVariant.GREEN_YELLOW.id());
         builder.define(SEGMENT_COUNT, MIN_BODY_SEGMENTS);
         builder.define(MAX_SEGMENTS, MIN_BODY_SEGMENTS);
@@ -202,7 +207,26 @@ public final class Caterpillar extends TamableAnimal {
     }
 
     CaterpillarCargo getCargo(int segment) {
-        return cargoModules[segment];
+        return equipment.cargo(segment);
+    }
+
+    public CaterpillarEquipment equipment() {
+        return equipment;
+    }
+
+    @Override
+    public void openCustomInventoryScreen(Player player) {
+        if (player instanceof ServerPlayer serverPlayer && player.containerMenu == player.inventoryMenu) {
+            equipment.open(serverPlayer);
+        }
+    }
+
+    CompoundTag getEquipmentVisuals() {
+        return entityData.get(EQUIPMENT_VISUALS);
+    }
+
+    void setEquipmentVisuals(CompoundTag visuals) {
+        entityData.set(EQUIPMENT_VISUALS, visuals);
     }
 
     public boolean canAccessContractSlot(Player player, int segment) {
@@ -211,12 +235,12 @@ public final class Caterpillar extends TamableAnimal {
     }
 
     public ItemStack getContractCargo(int segment) {
-        return segment >= 0 && segment < cargoModules.length && getCargo(segment) != null
+        return segment >= 0 && segment < MAX_BODY_SEGMENTS && getCargo(segment) != null
                 ? getCargo(segment).contractCargo() : ItemStack.EMPTY;
     }
 
     public boolean setContractCargo(int segment, ItemStack stack) {
-        if (segment < 0 || segment >= cargoModules.length || getCargo(segment) == null
+        if (segment < 0 || segment >= MAX_BODY_SEGMENTS || getCargo(segment) == null
                 || !stack.isEmpty() && (segment >= getSegmentCount() || !stack.is(Foom.SEALED_CARGO.get()))) {
             return false;
         }
@@ -229,7 +253,7 @@ public final class Caterpillar extends TamableAnimal {
     }
 
     void setCargo(int segment, CaterpillarCargo installed) {
-        cargoModules[segment] = installed;
+        equipment.setCargo(segment, installed);
         // Two bits per segment sync the visual type without exposing the cargo inventory.
         int shift = segment * 2;
         int value = installed == null ? 0 : installed.type().id();
@@ -238,13 +262,15 @@ public final class Caterpillar extends TamableAnimal {
     }
 
     boolean canAccessCargo(int segment, CaterpillarCargo installed, Player player) {
-        return segment < getSegmentCount() && cargoModules[segment] == installed
-                && isAlive() && !isVehicle() && isOwner(player) && player.level() == level()
-                && bodyParts[segment].getBoundingBox().distanceToSqr(player.getEyePosition()) < 64.0;
+        return segment >= 0 && segment < getSegmentCount() && getCargo(segment) == installed
+                && isAlive() && isOwner(player) && player.level() == level()
+                && (isVehicle() ? equipment.accessibleWhileRiding(player)
+                        : bodyParts[segment].getBoundingBox().distanceToSqr(player.getEyePosition()) < 64.0);
     }
 
     InteractionResult interactWithModule(int segment, Player player, InteractionHand hand) {
-        if (segment >= getSegmentCount() || !isAlive() || isVehicle() || !isOwner(player)) {
+        if (segment < 0 || segment >= getSegmentCount() || !isAlive() || isVehicle() || !isOwner(player)
+                || player.level() != level() || bodyParts[segment].getBoundingBox().distanceToSqr(player.getEyePosition()) >= 64.0) {
             return InteractionResult.PASS;
         }
         ItemStack held = player.getItemInHand(hand);
@@ -254,7 +280,9 @@ public final class Caterpillar extends TamableAnimal {
                 return InteractionResult.PASS;
             }
             if (!level().isClientSide()) {
-                setCargo(segment, new CaterpillarCargo(this, segment, held, type));
+                if (!equipment.install(player, new Address(segment, Point.TOP), held)) {
+                    return InteractionResult.PASS;
+                }
                 // Installing transfers the module, including its contents, even in creative mode.
                 player.setItemInHand(hand, held.copyWithCount(held.getCount() - 1));
             }
@@ -264,7 +292,7 @@ public final class Caterpillar extends TamableAnimal {
             return InteractionResult.PASS;
         }
         if (!level().isClientSide()) {
-            CaterpillarCargo installed = cargoModules[segment];
+            CaterpillarCargo installed = getCargo(segment);
             if (installed == null || !canAccessCargo(segment, installed, player)) {
                 return InteractionResult.PASS;
             }
@@ -278,13 +306,8 @@ public final class Caterpillar extends TamableAnimal {
     }
 
     private void removeCargo(int segment, Player player, CaterpillarCargo installed) {
-        if (ContractManager.validateSlot(this, segment)) {
-            ContractManager.tell(player, "module_loaded");
-            return;
-        }
-        ItemStack packed = installed.pack();
-        setCargo(segment, null);
-        if (!CaterpillarEquipmentReturn.giveOrDrop(player, packed)) {
+        ItemStack packed = equipment.remove(player, new Address(segment, Point.TOP));
+        if (!packed.isEmpty() && !CaterpillarEquipmentReturn.giveOrDrop(player, packed)) {
             setCargo(segment, installed);
         }
     }
@@ -293,13 +316,7 @@ public final class Caterpillar extends TamableAnimal {
     protected void dropEquipment() {
         super.dropEquipment();
         CaterpillarMounting.dropSaddle(this);
-        for (int segment = 0; segment < cargoModules.length; segment++) {
-            CaterpillarCargo cargo = cargoModules[segment];
-            if (cargo != null) {
-                spawnAtLocation(cargo.pack());
-                setCargo(segment, null);
-            }
-        }
+        equipment.drop();
     }
 
     @Override

@@ -1,0 +1,222 @@
+package com.foom.entity;
+
+import com.foom.contract.ContractManager;
+import com.foom.equipment.EquipmentLayout;
+import com.foom.equipment.EquipmentLayout.Address;
+import com.foom.equipment.EquipmentLayout.Mount;
+import com.foom.equipment.EquipmentLayout.Point;
+import com.foom.equipment.EquipmentLayout.Segment;
+import com.foom.equipment.FoomEquipmentItem;
+import com.foom.item.CargoModuleItem;
+import com.foom.menu.EquipmentMenu;
+import java.util.HashMap;
+import java.util.Map;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+
+public final class CaterpillarEquipment {
+    private final Caterpillar mount;
+    private final CaterpillarCargo[] cargo = new CaterpillarCargo[Caterpillar.MAX_BODY_SEGMENTS];
+    private final Map<Address, ItemStack> extra = new HashMap<>();
+    private EquipmentLayout layout;
+    private int layoutSize;
+
+    CaterpillarEquipment(Caterpillar mount) {
+        this.mount = mount;
+    }
+
+    public EquipmentLayout layout() {
+        int activeSegments = mount.getSegmentCount();
+        if (layout == null || activeSegments != layoutSize) {
+            layout = EquipmentLayout.standardFoom(activeSegments);
+            layoutSize = activeSegments;
+        }
+        return layout;
+    }
+
+    public boolean accessibleWhileRiding(Player player) {
+        return mount.isAlive() && !player.isSpectator() && player.level() == mount.level()
+                && player.getVehicle() == mount && mount.getControllingPassenger() == player;
+    }
+
+    public boolean open(ServerPlayer player) {
+        if (!accessibleWhileRiding(player)) {
+            return false;
+        }
+        EquipmentLayout snapshot = layout();
+        return player.openMenu(new SimpleMenuProvider(
+                (id, inventory, viewer) -> new EquipmentMenu(id, inventory, mount, snapshot),
+                Component.translatable("container.foom.equipment")), buffer -> {
+            buffer.writeVarInt(mount.getId());
+            snapshot.write(buffer);
+        }).isPresent();
+    }
+
+    public boolean openCargo(Player player, int segment) {
+        Segment entry = layout().segment(segment);
+        if (!accessibleWhileRiding(player) || segment < 0 || entry == null || entry.mount(Point.TOP) == null) {
+            return false;
+        }
+        CaterpillarCargo installed = cargo(segment);
+        return installed != null && player.openMenu(installed).isPresent();
+    }
+
+    CaterpillarCargo cargo(int segment) {
+        return cargo[segment];
+    }
+
+    void setCargo(int segment, CaterpillarCargo module) {
+        cargo[segment] = module;
+    }
+
+    public ItemStack display(Address address) {
+        if (address.segment() == EquipmentLayout.HEAD && address.point() == Point.SADDLE) {
+            return mount.getSaddle();
+        }
+        if (address.segment() >= 0 && address.segment() < cargo.length && address.point() == Point.TOP) {
+            CaterpillarCargo installed = cargo(address.segment());
+            if (installed != null) {
+                return installed.installedItem();
+            }
+        }
+        return extra.getOrDefault(address, ItemStack.EMPTY);
+    }
+
+    public boolean canInstall(Address address, ItemStack stack) {
+        Segment segment = layout().segment(address.segment());
+        Mount target = segment == null ? null : segment.mount(address.point());
+        if (target == null || !target.editable() || stack.isEmpty()
+                || !(stack.getItem() instanceof FoomEquipmentItem item)
+                || !target.accepts().contains(item.equipmentCategory()) || !item.canEquip(stack)
+                || occupied(segment, target.point())) {
+            return false;
+        }
+        for (Point point : item.extraMounts(stack)) {
+            Mount required = segment.mount(point);
+            if (required == null || !required.editable() || occupied(segment, point)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean occupied(Segment segment, Point point) {
+        for (Mount candidate : segment.mounts()) {
+            ItemStack stack = display(new Address(segment.id(), candidate.point()));
+            if (!stack.isEmpty() && (candidate.point() == point
+                    || stack.getItem() instanceof FoomEquipmentItem item && item.extraMounts(stack).contains(point))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean install(Player player, Address address, ItemStack stack) {
+        if (mount.level().isClientSide() || !mount.isAlive() || !mount.isOwner(player) || player.level() != mount.level()
+                || !canInstall(address, stack)) {
+            return false;
+        }
+        if (stack.getItem() instanceof CargoModuleItem item) {
+            mount.setCargo(address.segment(), new CaterpillarCargo(mount, address.segment(), stack, item.type()));
+        } else {
+            extra.put(address, stack.copyWithCount(1));
+            syncExtraVisuals();
+        }
+        return true;
+    }
+
+    public ItemStack remove(Player player, Address address) {
+        Segment segment = layout().segment(address.segment());
+        Mount slot = segment == null ? null : segment.mount(address.point());
+        if (mount.level().isClientSide() || !mount.isAlive() || !mount.isOwner(player) || player.level() != mount.level()
+                || slot == null || !slot.editable()) {
+            return ItemStack.EMPTY;
+        }
+        if (address.point() == Point.TOP && address.segment() >= 0 && cargo(address.segment()) != null) {
+            if (ContractManager.validateSlot(mount, address.segment())) {
+                ContractManager.tell(player, "module_loaded");
+                return ItemStack.EMPTY;
+            }
+            ItemStack packed = cargo(address.segment()).pack();
+            mount.setCargo(address.segment(), null);
+            return packed;
+        }
+        ItemStack removed = extra.remove(address);
+        if (removed != null) {
+            syncExtraVisuals();
+            return removed;
+        }
+        return ItemStack.EMPTY;
+    }
+
+    void drop() {
+        for (int segment = 0; segment < cargo.length; segment++) {
+            CaterpillarCargo installed = cargo(segment);
+            if (installed != null) {
+                mount.spawnAtLocation(installed.pack());
+                mount.setCargo(segment, null);
+            }
+        }
+        extra.values().forEach(mount::spawnAtLocation);
+        extra.clear();
+        syncExtraVisuals();
+    }
+
+    void saveExtra(CompoundTag tag) {
+        ListTag entries = new ListTag();
+        extra.forEach((address, stack) -> {
+            CompoundTag entry = new CompoundTag();
+            entry.putInt("Segment", address.segment());
+            entry.putString("Mount", address.point().id());
+            entry.put("Item", stack.save(mount.registryAccess()));
+            entries.add(entry);
+        });
+        if (!entries.isEmpty()) {
+            tag.put("MountedEquipment", entries);
+        }
+    }
+
+    void loadExtra(CompoundTag tag) {
+        extra.clear();
+        for (Tag value : tag.getList("MountedEquipment", Tag.TAG_COMPOUND)) {
+            CompoundTag entry = (CompoundTag) value;
+            Point point = Point.byId(entry.getString("Mount"));
+            if (point != null && point != Point.SADDLE && entry.contains("Segment", Tag.TAG_INT)
+                    && entry.getInt("Segment") >= 0) {
+                ItemStack stack = ItemStack.parseOptional(mount.registryAccess(), entry.getCompound("Item"));
+                if (!stack.isEmpty() && !(stack.getItem() instanceof CargoModuleItem)) {
+                    extra.putIfAbsent(new Address(entry.getInt("Segment"), point), stack);
+                }
+            }
+        }
+        syncExtraVisuals();
+    }
+
+    private void syncExtraVisuals() {
+        CompoundTag visuals = new CompoundTag();
+        extra.forEach((address, stack) ->
+                visuals.putString(visualKey(address), BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()));
+        mount.setEquipmentVisuals(visuals);
+    }
+
+    public ResourceLocation visualItem(Address address) {
+        CompoundTag visuals = mount.getEquipmentVisuals();
+        if (visuals.isEmpty()) {
+            return null;
+        }
+        String key = visualKey(address);
+        return visuals.contains(key, Tag.TAG_STRING) ? ResourceLocation.tryParse(visuals.getString(key)) : null;
+    }
+
+    private static String visualKey(Address address) {
+        return address.segment() + "/" + address.point().id();
+    }
+}

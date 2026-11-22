@@ -7,6 +7,7 @@ import com.foom.item.CargoModuleItem;
 import com.foom.item.CargoModuleItem.Type;
 import com.foom.item.MagicCrystalItem;
 import com.foom.menu.CargoMenu;
+import com.foom.menu.EquipmentMenu;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -60,6 +61,8 @@ public final class Foom {
             ITEMS.register("diamond_cargo_module", () -> new CargoModuleItem(Type.DIAMOND));
     public static final DeferredHolder<MenuType<?>, MenuType<CargoMenu>> CARGO_MENU =
             MENUS.register("caterpillar_cargo", () -> IMenuTypeExtension.create(CargoMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<EquipmentMenu>> EQUIPMENT_MENU =
+            MENUS.register("caterpillar_equipment", () -> IMenuTypeExtension.create(EquipmentMenu::new));
 
     public static final DeferredItem<MagicCrystalItem> SMALL_MAGIC_CRYSTAL =
             ITEMS.register("small_magic_crystal", () -> new MagicCrystalItem(1));

@@ -25,6 +25,7 @@ public final class FoomClient {
     @SubscribeEvent
     public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(Foom.CARGO_MENU.get(), CargoScreen::new);
+        event.register(Foom.EQUIPMENT_MENU.get(), EquipmentScreen::new);
     }
 
     @SubscribeEvent

@@ -35,7 +35,7 @@ final class CaterpillarCargo extends SimpleContainer implements MenuProvider, Ca
 
     static Type validType(ItemStack stack) {
         if (!stack.isEmpty() && stack.getItem() instanceof CargoModuleItem item
-                && contents(stack).stream().skip(item.type().capacity()).allMatch(ItemStack::isEmpty)) {
+                && item.canEquip(stack)) {
             return item.type();
         }
         return null;
@@ -43,6 +43,10 @@ final class CaterpillarCargo extends SimpleContainer implements MenuProvider, Ca
 
     Type type() {
         return type;
+    }
+
+    ItemStack installedItem() {
+        return module;
     }
 
     ItemStack contractCargo() {
@@ -61,6 +65,16 @@ final class CaterpillarCargo extends SimpleContainer implements MenuProvider, Ca
     @Override
     public boolean load(ServerPlayer player) {
         return ContractManager.load(player, caterpillar, segment);
+    }
+
+    @Override
+    public boolean mountedAccess(Player player) {
+        return caterpillar.equipment().accessibleWhileRiding(player);
+    }
+
+    @Override
+    public boolean openEquipment(ServerPlayer player) {
+        return caterpillar.equipment().open(player);
     }
 
     private static ItemContainerContents contents(ItemStack stack) {
@@ -87,11 +101,12 @@ final class CaterpillarCargo extends SimpleContainer implements MenuProvider, Ca
 
     @Override
     public CargoMenu createMenu(int id, Inventory playerInventory, Player player) {
-        return new CargoMenu(id, playerInventory, this, type);
+        return new CargoMenu(id, playerInventory, this, type, mountedAccess(player));
     }
 
     @Override
     public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buffer) {
         buffer.writeEnum(type);
+        buffer.writeBoolean(((CargoMenu) menu).mounted());
     }
 }
