@@ -15,9 +15,12 @@ import net.neoforged.neoforge.entity.PartEntity;
 
 final class CaterpillarPart extends PartEntity<Caterpillar> {
     private final EntityDimensions dimensions;
+    private final int segment;
 
-    CaterpillarPart(Caterpillar parent, float scale) {
+    CaterpillarPart(Caterpillar parent, int segment) {
         super(parent);
+        this.segment = segment;
+        float scale = Caterpillar.segmentScale(segment);
         dimensions = EntityDimensions.fixed(Caterpillar.HEAD_WIDTH * scale, 1.96F * scale);
         refreshDimensions();
     }
@@ -46,6 +49,12 @@ final class CaterpillarPart extends PartEntity<Caterpillar> {
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
+        if (segment == Caterpillar.MODULE_SEGMENT) {
+            InteractionResult result = getParent().interactWithModule(player, hand);
+            if (result.consumesAction()) {
+                return result;
+            }
+        }
         return getParent().interact(player, hand);
     }
 

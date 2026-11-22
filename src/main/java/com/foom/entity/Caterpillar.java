@@ -2,8 +2,10 @@ package com.foom.entity;
 
 import java.util.List;
 
+import com.foom.Foom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundMoveVehiclePacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -12,13 +14,17 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
+import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -28,11 +34,13 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.DismountHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -44,22 +52,28 @@ public final class Caterpillar extends TamableAnimal {
     public static final float HEAD_WIDTH = 1.98F;
     public static final float HEAD_HEIGHT = 1.875F;
     public static final int BODY_SEGMENTS = 2;
+    public static final int MODULE_SEGMENT = 0;
     static final double SEGMENT_SPACING = 1.62;
     private static final float CLIMB_HEIGHT = 2.0F;
     private static final EntityDataAccessor<Boolean> SADDLED =
             SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<ItemStack> INSTALLED_MODULE =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.ITEM_STACK);
+    private static final EntityDataAccessor<String> VARIANT =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.STRING);
 
     private final CaterpillarTrail trail = new CaterpillarTrail();
     private final CaterpillarPart[] bodyParts = new CaterpillarPart[BODY_SEGMENTS];
     private final CaterpillarMovement movement = new CaterpillarMovement(this);
     private ItemStack saddle = ItemStack.EMPTY;
+    private CaterpillarCargo cargo;
     private boolean applyingCheckedMovement;
     private Vec3 restrictedVehicleTarget;
 
     public Caterpillar(EntityType<? extends Caterpillar> type, Level level) {
         super(type, level);
         for (int segment = 0; segment < bodyParts.length; segment++) {
-            bodyParts[segment] = new CaterpillarPart(this, segmentScale(segment));
+            bodyParts[segment] = new CaterpillarPart(this, segment);
         }
         // Allocate consecutive IDs so the client can derive each segment's ID from the parent.
         setId(ENTITY_COUNTER.getAndAdd(bodyParts.length + 1) + 1);
@@ -101,9 +115,18 @@ public final class Caterpillar extends TamableAnimal {
     }
 
     @Override
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
+                                        MobSpawnType spawnType, SpawnGroupData group) {
+        entityData.set(VARIANT, CaterpillarVariant.random(getRandom()).id());
+        return super.finalizeSpawn(level, difficulty, spawnType, group);
+    }
+
+    @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(SADDLED, false);
+        builder.define(INSTALLED_MODULE, ItemStack.EMPTY);
+        builder.define(VARIANT, CaterpillarVariant.GREEN_YELLOW.id());
     }
 
     @Override
@@ -112,6 +135,10 @@ public final class Caterpillar extends TamableAnimal {
         if (!saddle.isEmpty()) {
             tag.put("SaddleItem", saddle.save(registryAccess()));
         }
+        if (cargo != null) {
+            tag.put("CargoModule", cargo.pack().save(registryAccess()));
+        }
+        tag.putString("Variant", entityData.get(VARIANT));
     }
 
     @Override
@@ -119,6 +146,13 @@ public final class Caterpillar extends TamableAnimal {
         super.readAdditionalSaveData(tag);
         ItemStack savedSaddle = ItemStack.parseOptional(registryAccess(), tag.getCompound("SaddleItem"));
         setSaddle(isTame() && savedSaddle.is(Items.SADDLE) ? savedSaddle.copyWithCount(1) : ItemStack.EMPTY);
+        ItemStack savedCargo = ItemStack.parseOptional(registryAccess(), tag.getCompound("CargoModule"));
+        setCargo(CaterpillarCargo.canInstall(savedCargo) ? new CaterpillarCargo(this, savedCargo) : null);
+        entityData.set(VARIANT, CaterpillarVariant.byId(tag.getString("Variant")).id());
+    }
+
+    public CaterpillarVariant getVariant() {
+        return CaterpillarVariant.byId(entityData.get(VARIANT));
     }
 
     public boolean isSaddled() {
@@ -134,12 +168,75 @@ public final class Caterpillar extends TamableAnimal {
         return isTame() && player.getUUID().equals(getOwnerUUID());
     }
 
+    public boolean hasCargoModule() {
+        return entityData.get(INSTALLED_MODULE).is(Foom.CARGO_MODULE.get());
+    }
+
+    private void setCargo(CaterpillarCargo installed) {
+        cargo = installed;
+        // The client only needs the module type. Its inventory is sent by the open menu.
+        entityData.set(INSTALLED_MODULE, installed == null ? ItemStack.EMPTY : new ItemStack(Foom.CARGO_MODULE.get()));
+    }
+
+    boolean canAccessCargo(CaterpillarCargo installed, Player player) {
+        return cargo == installed && isAlive() && !isVehicle() && isOwner(player) && player.level() == level()
+                && bodyParts[MODULE_SEGMENT].getBoundingBox().distanceToSqr(player.getEyePosition()) < 64.0;
+    }
+
+    InteractionResult interactWithModule(Player player, InteractionHand hand) {
+        if (!isAlive() || isVehicle() || !isOwner(player)) {
+            return InteractionResult.PASS;
+        }
+        ItemStack held = player.getItemInHand(hand);
+        if (!hasCargoModule() && CaterpillarCargo.canInstall(held)) {
+            if (!level().isClientSide()) {
+                setCargo(new CaterpillarCargo(this, held));
+                // Installing transfers the module, including its contents, even in creative mode.
+                player.setItemInHand(hand, held.copyWithCount(held.getCount() - 1));
+            }
+            return InteractionResult.sidedSuccess(level().isClientSide());
+        }
+        if (!hasCargoModule() || !held.isEmpty()) {
+            return InteractionResult.PASS;
+        }
+        if (!level().isClientSide()) {
+            CaterpillarCargo installed = cargo;
+            if (installed == null || !canAccessCargo(installed, player)) {
+                return InteractionResult.PASS;
+            }
+            if (player.isSecondaryUseActive()) {
+                removeCargo(player, installed);
+            } else {
+                player.openMenu(new SimpleMenuProvider((id, inventory, user) -> installed.createMenu(id, inventory),
+                        Component.translatable("container.foom.caterpillar_cargo")));
+            }
+        }
+        return InteractionResult.sidedSuccess(level().isClientSide());
+    }
+
+    private void removeCargo(Player player, CaterpillarCargo installed) {
+        ItemStack packed = installed.pack();
+        setCargo(null);
+        int freeSlot = player.getInventory().getFreeSlot();
+        if (freeSlot < 0 || !player.getInventory().add(freeSlot, packed)) {
+            ItemEntity drop = new ItemEntity(level(), player.getX(), player.getY(), player.getZ(), packed);
+            drop.setDefaultPickUpDelay();
+            if (!level().addFreshEntity(drop)) {
+                setCargo(installed);
+            }
+        }
+    }
+
     @Override
     protected void dropEquipment() {
         super.dropEquipment();
         if (!saddle.isEmpty()) {
             spawnAtLocation(saddle);
             setSaddle(ItemStack.EMPTY);
+        }
+        if (cargo != null) {
+            spawnAtLocation(cargo.pack());
+            setCargo(null);
         }
     }
 
@@ -314,10 +411,6 @@ public final class Caterpillar extends TamableAnimal {
             return;
         }
         super.absMoveTo(x, y, z, yaw, pitch);
-    }
-
-    boolean bodyCanFollow(Vec3 target) {
-        return trail.canFollow(this, bodyParts, target);
     }
 
     @Override

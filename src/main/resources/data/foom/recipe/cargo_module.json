@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "minecraft:chest" },
+    { "item": "minecraft:leather" },
+    { "item": "minecraft:leather" }
+  ],
+  "result": {
+    "id": "foom:cargo_module"
+  }
+}

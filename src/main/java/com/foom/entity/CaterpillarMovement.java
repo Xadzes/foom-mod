@@ -42,8 +42,7 @@ final class CaterpillarMovement {
                     Vec3 stride = reachesTop ? climbDirection.add(0, rise, 0) : new Vec3(0, rise, 0);
                     Vec3 next = resolve(body, rider, stride);
                     if (Math.abs(next.y - rise) < EPSILON
-                            && (!reachesTop || next.horizontalDistanceSqr() > EPSILON)
-                            && caterpillar.bodyCanFollow(caterpillar.position().add(next))) {
+                            && (!reachesTop || next.horizontalDistanceSqr() > EPSILON)) {
                         if (reachesTop) {
                             climbHeight = Double.NaN;
                         }
@@ -56,21 +55,8 @@ final class CaterpillarMovement {
             climbHeight = Double.NaN;
         }
 
-        if (caterpillar.bodyCanFollow(caterpillar.position().add(groundMove))) {
-            // Preserve vanilla's blocked-axis and grounding bookkeeping when its result is valid.
-            return bodyMove.equals(groundMove) ? requested : keepGroundContact(requested, groundMove, body);
-        }
-        double safe = 0.0;
-        double blocked = 1.0;
-        for (int retry = 0; retry < 5; retry++) {
-            double fraction = (safe + blocked) * 0.5;
-            if (caterpillar.bodyCanFollow(caterpillar.position().add(groundMove.scale(fraction)))) {
-                safe = fraction;
-            } else {
-                blocked = fraction;
-            }
-        }
-        return keepGroundContact(requested, groundMove.scale(safe), body);
+        // Vanilla applies the main collider and tracks its blocked axes. Only rider clearance can limit it further.
+        return bodyMove.equals(groundMove) ? requested : keepGroundContact(requested, groundMove, body);
     }
 
     private Vec3 keepGroundContact(Vec3 requested, Vec3 allowed, AABB body) {

@@ -1,6 +1,7 @@
 package com.foom.client;
 
 import com.foom.entity.Caterpillar;
+import com.foom.entity.CaterpillarVariant;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -39,6 +40,7 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
             int overlay = LivingEntityRenderer.getOverlayCoords(caterpillar, 0.0F);
             float headRotation = -Mth.rotLerp(partialTick, caterpillar.yBodyRotO, caterpillar.yBodyRot);
             Vec3 head = caterpillar.getPosition(partialTick);
+            CaterpillarVariant variant = caterpillar.getVariant();
             float sway = MAX_SWAY * Mth.clamp(caterpillar.walkAnimation.speed(partialTick) * 2.0F, 0.0F, 1.0F);
             float phase = caterpillar.walkAnimation.position(partialTick) * 1.25F;
 
@@ -46,7 +48,7 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
             poses.mulPose(Axis.YP.rotationDegrees(headRotation));
             poses.translate(sway * Mth.sin(phase), 0.0, 0.0);
             poses.scale(Caterpillar.MODEL_SCALE, Caterpillar.MODEL_SCALE, Caterpillar.MODEL_SCALE);
-            model.renderHead(poses, vertices, light, overlay);
+            model.renderHead(poses, vertices, light, overlay, variant);
             if (caterpillar.isSaddled()) {
                 model.renderSaddle(poses, vertices, light, overlay);
             }
@@ -65,7 +67,10 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                 poses.mulPose(Axis.YP.rotationDegrees(segmentRotation));
                 poses.translate(sway * Mth.sin(phase - SEGMENT_PHASE * (segment + 1)), 0.0, 0.0);
                 poses.scale(scale, scale, scale);
-                model.renderSegment(poses, vertices, light, overlay, segment);
+                model.renderSegment(poses, vertices, light, overlay, segment, variant);
+                if (segment == Caterpillar.MODULE_SEGMENT && caterpillar.hasCargoModule()) {
+                    model.renderCargo(poses, vertices, light, overlay);
+                }
                 poses.popPose();
                 ahead = position;
             }
