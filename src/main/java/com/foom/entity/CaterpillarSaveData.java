@@ -22,6 +22,9 @@ final class CaterpillarSaveData {
                 CompoundTag entry = new CompoundTag();
                 entry.putInt("Segment", segment);
                 entry.put("Item", cargo.pack().save(caterpillar.registryAccess()));
+                if (!cargo.contractCargo().isEmpty()) {
+                    entry.put("ContractCargo", cargo.contractCargo().save(caterpillar.registryAccess()));
+                }
                 modules.add(entry);
             }
         }
@@ -58,6 +61,10 @@ final class CaterpillarSaveData {
             if (entry.contains("Segment", Tag.TAG_ANY_NUMERIC)
                     && segment >= 0 && segment < Caterpillar.MAX_BODY_SEGMENTS && caterpillar.getCargo(segment) == null) {
                 loadCargo(caterpillar, segment, entry.getCompound("Item"));
+                if (caterpillar.getCargo(segment) != null && entry.contains("ContractCargo", Tag.TAG_COMPOUND)) {
+                    caterpillar.getCargo(segment).setContractCargo(
+                            ItemStack.parseOptional(caterpillar.registryAccess(), entry.getCompound("ContractCargo")));
+                }
             }
         }
     }

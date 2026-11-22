@@ -1,5 +1,7 @@
 package com.foom;
 
+import com.foom.contract.ContractNetwork;
+import com.foom.contract.SealedCargo;
 import com.foom.entity.Caterpillar;
 import com.foom.item.CargoModuleItem;
 import com.foom.item.CargoModuleItem.Type;
@@ -65,6 +67,7 @@ public final class Foom {
             ITEMS.register("saturated_magic_crystal", () -> new MagicCrystalItem(2));
     public static final DeferredItem<MagicCrystalItem> CONCENTRATED_MAGIC_CRYSTAL =
             ITEMS.register("concentrated_magic_crystal", () -> new MagicCrystalItem(3));
+    public static final DeferredItem<SealedCargo> SEALED_CARGO = ITEMS.register("sealed_cargo", SealedCargo::new);
 
     public Foom(IEventBus modBus) {
         ENTITY_TYPES.register(modBus);
@@ -74,6 +77,7 @@ public final class Foom {
         modBus.addListener(Foom::registerAttributes);
         modBus.addListener(Foom::addCreativeItems);
         modBus.addListener(Foom::registerSpawnPlacements);
+        modBus.addListener(ContractNetwork::register);
     }
 
     private static void registerAttributes(EntityAttributeCreationEvent event) {

@@ -1,11 +1,13 @@
 package com.foom.entity;
 
+import com.foom.contract.ContractManager;
 import com.foom.item.CargoModuleItem;
 import com.foom.item.CargoModuleItem.Type;
 import com.foom.menu.CargoMenu;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -14,11 +16,12 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 
-final class CaterpillarCargo extends SimpleContainer implements MenuProvider {
+final class CaterpillarCargo extends SimpleContainer implements MenuProvider, CargoMenu.ContractSlot {
     private final Caterpillar caterpillar;
     private final int segment;
     private final Type type;
     private final ItemStack module;
+    private ItemStack contractCargo = ItemStack.EMPTY;
 
     CaterpillarCargo(Caterpillar caterpillar, int segment, ItemStack stack, Type type) {
         super(type.rows() * 9);
@@ -40,6 +43,24 @@ final class CaterpillarCargo extends SimpleContainer implements MenuProvider {
 
     Type type() {
         return type;
+    }
+
+    ItemStack contractCargo() {
+        return contractCargo;
+    }
+
+    void setContractCargo(ItemStack stack) {
+        contractCargo = stack;
+    }
+
+    @Override
+    public int state(ServerPlayer player) {
+        return ContractManager.slotState(player, caterpillar, segment);
+    }
+
+    @Override
+    public boolean load(ServerPlayer player) {
+        return ContractManager.load(player, caterpillar, segment);
     }
 
     private static ItemContainerContents contents(ItemStack stack) {

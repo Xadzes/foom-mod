@@ -2,7 +2,9 @@ package com.foom.entity;
 
 import java.util.List;
 
+import com.foom.Foom;
 import com.foom.FoomSounds;
+import com.foom.contract.ContractManager;
 import com.foom.item.CargoModuleItem.Type;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -202,6 +204,25 @@ public final class Caterpillar extends TamableAnimal {
         return cargoModules[segment];
     }
 
+    public boolean canAccessContractSlot(Player player, int segment) {
+        return segment >= 0 && segment < getSegmentCount() && getCargo(segment) != null
+                && canAccessCargo(segment, getCargo(segment), player);
+    }
+
+    public ItemStack getContractCargo(int segment) {
+        return segment >= 0 && segment < cargoModules.length && getCargo(segment) != null
+                ? getCargo(segment).contractCargo() : ItemStack.EMPTY;
+    }
+
+    public boolean setContractCargo(int segment, ItemStack stack) {
+        if (segment < 0 || segment >= cargoModules.length || getCargo(segment) == null
+                || !stack.isEmpty() && (segment >= getSegmentCount() || !stack.is(Foom.SEALED_CARGO.get()))) {
+            return false;
+        }
+        getCargo(segment).setContractCargo(stack);
+        return true;
+    }
+
     public Type getCargoModuleType(int segment) {
         return Type.byId(entityData.get(MODULE_TYPES) >>> (segment * 2) & 3);
     }
@@ -256,6 +277,10 @@ public final class Caterpillar extends TamableAnimal {
     }
 
     private void removeCargo(int segment, Player player, CaterpillarCargo installed) {
+        if (ContractManager.validateSlot(this, segment)) {
+            ContractManager.tell(player, "module_loaded");
+            return;
+        }
         ItemStack packed = installed.pack();
         setCargo(segment, null);
         if (!CaterpillarEquipmentReturn.giveOrDrop(player, packed)) {
