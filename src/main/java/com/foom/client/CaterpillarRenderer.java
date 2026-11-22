@@ -17,7 +17,7 @@ import net.minecraft.world.phys.Vec3;
 public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
     private static final ResourceLocation WHITE = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
     private static final float MAX_SWAY = 0.05F;
-    private static final float SEGMENT_PHASE = Mth.TWO_PI / (Caterpillar.BODY_SEGMENTS + 1);
+    private static final float SEGMENT_PHASE = Mth.TWO_PI / 3.0F;
 
     private final CaterpillarModel model = new CaterpillarModel();
 
@@ -55,7 +55,7 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
             poses.popPose();
 
             Vec3 ahead = head;
-            for (int segment = 0; segment < Caterpillar.BODY_SEGMENTS; segment++) {
+            for (int segment = 0; segment < caterpillar.getSegmentCount(); segment++) {
                 Vec3 position = caterpillar.getSegmentPosition(segment, partialTick);
                 Vec3 facing = ahead.subtract(position);
                 float segmentRotation = facing.horizontalDistanceSqr() < 0.0001

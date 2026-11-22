@@ -3,8 +3,10 @@ package com.foom.entity;
 import java.util.List;
 
 import com.foom.Foom;
+import com.foom.item.MagicCrystalItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundMoveVehiclePacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -51,9 +53,12 @@ public final class Caterpillar extends TamableAnimal {
     public static final float MODEL_SCALE = 2.0F;
     public static final float HEAD_WIDTH = 1.98F;
     public static final float HEAD_HEIGHT = 1.875F;
-    public static final int BODY_SEGMENTS = 2;
+    public static final int MIN_BODY_SEGMENTS = 3;
+    public static final int MAX_BODY_SEGMENTS = 5;
     public static final int MODULE_SEGMENT = 0;
-    static final double SEGMENT_SPACING = 1.62;
+    private static final float[] SEGMENT_SCALES = {0.96F, 0.84F, 0.80F, 0.77F, 0.74F};
+    private static final double[] SEGMENT_DISTANCES = {1.62, 3.24, 4.72, 6.15, 7.53};
+    private static final int[] TAMING_CHANCES_OUT_OF_TEN = {4, 3, 2};
     private static final float CLIMB_HEIGHT = 2.0F;
     private static final EntityDataAccessor<Boolean> SADDLED =
             SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.BOOLEAN);
@@ -61,9 +66,13 @@ public final class Caterpillar extends TamableAnimal {
             SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<String> VARIANT =
             SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Integer> SEGMENT_COUNT =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> MAX_SEGMENTS =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.INT);
 
     private final CaterpillarTrail trail = new CaterpillarTrail();
-    private final CaterpillarPart[] bodyParts = new CaterpillarPart[BODY_SEGMENTS];
+    private final CaterpillarPart[] bodyParts = new CaterpillarPart[MAX_BODY_SEGMENTS];
     private final CaterpillarMovement movement = new CaterpillarMovement(this);
     private ItemStack saddle = ItemStack.EMPTY;
     private CaterpillarCargo cargo;
@@ -80,7 +89,11 @@ public final class Caterpillar extends TamableAnimal {
     }
 
     public static float segmentScale(int segment) {
-        return 0.96F - segment * 0.12F;
+        return SEGMENT_SCALES[segment];
+    }
+
+    static double segmentDistance(int segment) {
+        return SEGMENT_DISTANCES[segment];
     }
 
     @Override
@@ -98,6 +111,7 @@ public final class Caterpillar extends TamableAnimal {
 
     @Override
     public PartEntity<?>[] getParts() {
+        // NeoForge tracks these IDs when the parent is added. Only the current segments have active hitboxes.
         return bodyParts;
     }
 
@@ -118,6 +132,9 @@ public final class Caterpillar extends TamableAnimal {
     public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
                                         MobSpawnType spawnType, SpawnGroupData group) {
         entityData.set(VARIANT, CaterpillarVariant.random(getRandom()).id());
+        int roll = getRandom().nextInt(10);
+        int maxSegments = roll < 6 ? 3 : roll < 9 ? 4 : 5;
+        setSegmentCounts(MIN_BODY_SEGMENTS, maxSegments);
         return super.finalizeSpawn(level, difficulty, spawnType, group);
     }
 
@@ -127,6 +144,8 @@ public final class Caterpillar extends TamableAnimal {
         builder.define(SADDLED, false);
         builder.define(INSTALLED_MODULE, ItemStack.EMPTY);
         builder.define(VARIANT, CaterpillarVariant.GREEN_YELLOW.id());
+        builder.define(SEGMENT_COUNT, MIN_BODY_SEGMENTS);
+        builder.define(MAX_SEGMENTS, MIN_BODY_SEGMENTS);
     }
 
     @Override
@@ -139,6 +158,8 @@ public final class Caterpillar extends TamableAnimal {
             tag.put("CargoModule", cargo.pack().save(registryAccess()));
         }
         tag.putString("Variant", entityData.get(VARIANT));
+        tag.putInt("SegmentCount", getSegmentCount());
+        tag.putInt("MaxSegments", getMaxSegments());
     }
 
     @Override
@@ -149,6 +170,23 @@ public final class Caterpillar extends TamableAnimal {
         ItemStack savedCargo = ItemStack.parseOptional(registryAccess(), tag.getCompound("CargoModule"));
         setCargo(CaterpillarCargo.canInstall(savedCargo) ? new CaterpillarCargo(this, savedCargo) : null);
         entityData.set(VARIANT, CaterpillarVariant.byId(tag.getString("Variant")).id());
+        int count = tag.getInt("SegmentCount");
+        int maximum = tag.contains("MaxSegments", Tag.TAG_ANY_NUMERIC) ? tag.getInt("MaxSegments") : count;
+        setSegmentCounts(count, maximum);
+    }
+
+    public int getSegmentCount() {
+        return entityData.get(SEGMENT_COUNT);
+    }
+
+    public int getMaxSegments() {
+        return entityData.get(MAX_SEGMENTS);
+    }
+
+    private void setSegmentCounts(int count, int maximum) {
+        int max = Mth.clamp(maximum, MIN_BODY_SEGMENTS, MAX_BODY_SEGMENTS);
+        entityData.set(MAX_SEGMENTS, max);
+        entityData.set(SEGMENT_COUNT, Mth.clamp(count, MIN_BODY_SEGMENTS, max));
     }
 
     public CaterpillarVariant getVariant() {
@@ -251,10 +289,15 @@ public final class Caterpillar extends TamableAnimal {
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack heldItem = player.getItemInHand(hand);
-        if (!isTame() && heldItem.is(Items.ROTTEN_FLESH)) {
+        if (!isTame() && heldItem.getItem() instanceof MagicCrystalItem crystal) {
+            int requiredTier = getSegmentCount() - MIN_BODY_SEGMENTS + 1;
+            if (crystal.tier() < requiredTier) {
+                return InteractionResult.PASS;
+            }
             if (!level().isClientSide()) {
-                heldItem.consume(1, player);
-                boolean success = getRandom().nextInt(3) == 0 && !EventHooks.onAnimalTame(this, player);
+                player.setItemInHand(hand, heldItem.copyWithCount(heldItem.getCount() - 1));
+                boolean success = getRandom().nextInt(10) < TAMING_CHANCES_OUT_OF_TEN[requiredTier - 1]
+                        && !EventHooks.onAnimalTame(this, player);
                 if (success) {
                     tame(player);
                     getNavigation().stop();
@@ -364,8 +407,8 @@ public final class Caterpillar extends TamableAnimal {
         if (landingBox.intersects(getBoundingBox())) {
             return false;
         }
-        for (CaterpillarPart part : bodyParts) {
-            if (landingBox.intersects(part.getBoundingBox())) {
+        for (int segment = 0; segment < getSegmentCount(); segment++) {
+            if (landingBox.intersects(bodyParts[segment].getBoundingBox())) {
                 return false;
             }
         }
@@ -439,7 +482,7 @@ public final class Caterpillar extends TamableAnimal {
 
     @Override
     public AABB getBoundingBoxForCulling() {
-        return super.getBoundingBoxForCulling().inflate(SEGMENT_SPACING * BODY_SEGMENTS);
+        return super.getBoundingBoxForCulling().inflate(segmentDistance(getSegmentCount() - 1));
     }
 
     public Vec3 getSegmentPosition(int segment, float partialTick) {
@@ -447,6 +490,6 @@ public final class Caterpillar extends TamableAnimal {
             return trail.getPosition(segment, partialTick);
         }
         float yaw = Mth.rotLerp(partialTick, yBodyRotO, yBodyRot);
-        return getPosition(partialTick).add(CaterpillarTrail.behind(yaw, SEGMENT_SPACING * (segment + 1)));
+        return getPosition(partialTick).add(CaterpillarTrail.behind(yaw, segmentDistance(segment)));
     }
 }

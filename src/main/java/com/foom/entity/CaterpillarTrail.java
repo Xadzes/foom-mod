@@ -10,11 +10,11 @@ import net.minecraft.world.phys.Vec3;
 
 final class CaterpillarTrail {
     private static final double SAMPLE_DISTANCE = 0.04;
-    static final double TRAIL_LENGTH = Caterpillar.SEGMENT_SPACING * Caterpillar.BODY_SEGMENTS + 0.5;
+    static final double TRAIL_LENGTH = Caterpillar.segmentDistance(Caterpillar.MAX_BODY_SEGMENTS - 1) + 0.5;
 
     private final Deque<Vec3> samples = new ArrayDeque<>();
-    private final Vec3[] previous = new Vec3[Caterpillar.BODY_SEGMENTS];
-    private final Vec3[] current = new Vec3[Caterpillar.BODY_SEGMENTS];
+    private final Vec3[] previous = new Vec3[Caterpillar.MAX_BODY_SEGMENTS];
+    private final Vec3[] current = new Vec3[Caterpillar.MAX_BODY_SEGMENTS];
     private Vec3 lastHead;
 
     boolean isInitialized() {
@@ -28,7 +28,7 @@ final class CaterpillarTrail {
             samples.addLast(head);
             samples.addLast(head.add(behind(yaw, clearance)));
             for (int segment = 0; segment < current.length; segment++) {
-                double distance = Math.min(clearance, Caterpillar.SEGMENT_SPACING * (segment + 1));
+                double distance = Math.min(clearance, Caterpillar.segmentDistance(segment));
                 current[segment] = head.add(behind(yaw, distance));
                 previous[segment] = current[segment];
             }
@@ -39,7 +39,7 @@ final class CaterpillarTrail {
             }
             for (int segment = 0; segment < current.length; segment++) {
                 previous[segment] = current[segment];
-                current[segment] = sample(head, Caterpillar.SEGMENT_SPACING * (segment + 1));
+                current[segment] = sample(head, Caterpillar.segmentDistance(segment));
             }
         }
         lastHead = head;

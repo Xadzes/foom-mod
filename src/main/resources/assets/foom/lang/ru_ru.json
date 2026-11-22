@@ -2,6 +2,9 @@
   "entity.foom.caterpillar": "Гусеница",
   "item.foom.caterpillar_spawn_egg": "Яйцо призыва гусеницы",
   "item.foom.cargo_module": "Грузовой модуль",
+  "item.foom.small_magic_crystal": "Малый магический кристалл",
+  "item.foom.saturated_magic_crystal": "Насыщенный магический кристалл",
+  "item.foom.concentrated_magic_crystal": "Концентрированный магический кристалл",
   "container.foom.caterpillar_cargo": "Груз гусеницы",
   "gamerule.foomCaterpillarClearsVegetation": "Гусеницы расчищают заросли"
 }

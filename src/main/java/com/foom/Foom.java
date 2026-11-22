@@ -1,6 +1,7 @@
 package com.foom;
 
 import com.foom.entity.Caterpillar;
+import com.foom.item.MagicCrystalItem;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -51,6 +52,13 @@ public final class Foom {
                 }
             });
 
+    public static final DeferredItem<MagicCrystalItem> SMALL_MAGIC_CRYSTAL =
+            ITEMS.register("small_magic_crystal", () -> new MagicCrystalItem(1));
+    public static final DeferredItem<MagicCrystalItem> SATURATED_MAGIC_CRYSTAL =
+            ITEMS.register("saturated_magic_crystal", () -> new MagicCrystalItem(2));
+    public static final DeferredItem<MagicCrystalItem> CONCENTRATED_MAGIC_CRYSTAL =
+            ITEMS.register("concentrated_magic_crystal", () -> new MagicCrystalItem(3));
+
     public Foom(IEventBus modBus) {
         ENTITY_TYPES.register(modBus);
         ITEMS.register(modBus);
@@ -73,6 +81,10 @@ public final class Foom {
             event.accept(CATERPILLAR_SPAWN_EGG.get());
         } else if (event.getTabKey().equals(CreativeModeTabs.TOOLS_AND_UTILITIES)) {
             event.accept(CARGO_MODULE.get());
+        } else if (event.getTabKey().equals(CreativeModeTabs.INGREDIENTS)) {
+            event.accept(SMALL_MAGIC_CRYSTAL.get());
+            event.accept(SATURATED_MAGIC_CRYSTAL.get());
+            event.accept(CONCENTRATED_MAGIC_CRYSTAL.get());
         }
     }
 }

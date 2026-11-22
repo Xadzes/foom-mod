@@ -10,6 +10,7 @@ import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.entity.PartEntity;
 
@@ -23,6 +24,7 @@ final class CaterpillarPart extends PartEntity<Caterpillar> {
         float scale = Caterpillar.segmentScale(segment);
         dimensions = EntityDimensions.fixed(Caterpillar.HEAD_WIDTH * scale, 1.96F * scale);
         refreshDimensions();
+        collapseInactiveBox(position());
     }
 
     void follow(Vec3 previous, Vec3 position) {
@@ -30,6 +32,17 @@ final class CaterpillarPart extends PartEntity<Caterpillar> {
         yOld = previous.y;
         zOld = previous.z;
         setPos(position.x, position.y, position.z);
+        collapseInactiveBox(position);
+    }
+
+    private boolean isActive() {
+        return segment < getParent().getSegmentCount();
+    }
+
+    private void collapseInactiveBox(Vec3 position) {
+        if (!isActive()) {
+            setBoundingBox(new AABB(position, position));
+        }
     }
 
     @Override
@@ -39,7 +52,12 @@ final class CaterpillarPart extends PartEntity<Caterpillar> {
 
     @Override
     public boolean isPickable() {
-        return getParent().isPickable();
+        return isActive() && getParent().isPickable();
+    }
+
+    @Override
+    public boolean isAttackable() {
+        return isActive() && super.isAttackable();
     }
 
     @Override
@@ -49,6 +67,9 @@ final class CaterpillarPart extends PartEntity<Caterpillar> {
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
+        if (!isActive()) {
+            return InteractionResult.PASS;
+        }
         if (segment == Caterpillar.MODULE_SEGMENT) {
             InteractionResult result = getParent().interactWithModule(player, hand);
             if (result.consumesAction()) {
@@ -60,12 +81,12 @@ final class CaterpillarPart extends PartEntity<Caterpillar> {
 
     @Override
     public boolean hurt(DamageSource source, float damage) {
-        return getParent().hurt(source, damage);
+        return isActive() && getParent().hurt(source, damage);
     }
 
     @Override
     public ItemStack getPickResult() {
-        return getParent().getPickResult();
+        return isActive() ? getParent().getPickResult() : null;
     }
 
     @Override

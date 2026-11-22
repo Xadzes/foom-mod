@@ -2,6 +2,9 @@
   "entity.foom.caterpillar": "Caterpillar",
   "item.foom.caterpillar_spawn_egg": "Caterpillar Spawn Egg",
   "item.foom.cargo_module": "Cargo Module",
+  "item.foom.small_magic_crystal": "Small Magic Crystal",
+  "item.foom.saturated_magic_crystal": "Saturated Magic Crystal",
+  "item.foom.concentrated_magic_crystal": "Concentrated Magic Crystal",
   "container.foom.caterpillar_cargo": "Caterpillar Cargo",
   "gamerule.foomCaterpillarClearsVegetation": "Caterpillars clear vegetation"
 }
