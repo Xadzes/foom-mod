@@ -1,31 +1,45 @@
 package com.foom.entity;
 
-import com.foom.Foom;
+import com.foom.item.CargoModuleItem;
+import com.foom.item.CargoModuleItem.Type;
+import com.foom.menu.CargoMenu;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.MenuType;
-import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 
-final class CaterpillarCargo extends SimpleContainer {
-    private static final int SIZE = 9;
+final class CaterpillarCargo extends SimpleContainer implements MenuProvider {
     private final Caterpillar caterpillar;
+    private final int segment;
+    private final Type type;
     private final ItemStack module;
 
-    CaterpillarCargo(Caterpillar caterpillar, ItemStack stack) {
-        super(SIZE);
+    CaterpillarCargo(Caterpillar caterpillar, int segment, ItemStack stack, Type type) {
+        super(type.rows() * 9);
         this.caterpillar = caterpillar;
+        this.segment = segment;
+        this.type = type;
         module = stack.copyWithCount(1);
         module.remove(DataComponents.CONTAINER);
         contents(stack).copyInto(getItems());
     }
 
-    static boolean canInstall(ItemStack stack) {
-        return stack.is(Foom.CARGO_MODULE.get()) && contents(stack).stream().skip(SIZE).allMatch(ItemStack::isEmpty);
+    static Type validType(ItemStack stack) {
+        if (!stack.isEmpty() && stack.getItem() instanceof CargoModuleItem item
+                && contents(stack).stream().skip(item.type().capacity()).allMatch(ItemStack::isEmpty)) {
+            return item.type();
+        }
+        return null;
+    }
+
+    Type type() {
+        return type;
     }
 
     private static ItemContainerContents contents(ItemStack stack) {
@@ -42,23 +56,21 @@ final class CaterpillarCargo extends SimpleContainer {
 
     @Override
     public boolean stillValid(Player player) {
-        return caterpillar.canAccessCargo(this, player);
+        return caterpillar.canAccessCargo(segment, this, player);
     }
 
-    ChestMenu createMenu(int id, Inventory playerInventory) {
-        return new ChestMenu(MenuType.GENERIC_9x1, id, playerInventory, this, 1) {
-            @Override
-            protected Slot addSlot(Slot slot) {
-                if (slot.container instanceof CaterpillarCargo) {
-                    slot = new Slot(slot.container, slot.getContainerSlot(), slot.x, slot.y) {
-                        @Override
-                        public boolean mayPlace(ItemStack stack) {
-                            return !stack.is(Foom.CARGO_MODULE.get());
-                        }
-                    };
-                }
-                return super.addSlot(slot);
-            }
-        };
+    @Override
+    public Component getDisplayName() {
+        return Component.translatable("container.foom.caterpillar_cargo");
+    }
+
+    @Override
+    public CargoMenu createMenu(int id, Inventory playerInventory, Player player) {
+        return new CargoMenu(id, playerInventory, this, type);
+    }
+
+    @Override
+    public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buffer) {
+        buffer.writeEnum(type);
     }
 }

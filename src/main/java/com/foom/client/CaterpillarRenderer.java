@@ -2,6 +2,7 @@ package com.foom.client;
 
 import com.foom.entity.Caterpillar;
 import com.foom.entity.CaterpillarVariant;
+import com.foom.item.CargoModuleItem.Type;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -68,8 +69,9 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                 poses.translate(sway * Mth.sin(phase - SEGMENT_PHASE * (segment + 1)), 0.0, 0.0);
                 poses.scale(scale, scale, scale);
                 model.renderSegment(poses, vertices, light, overlay, segment, variant);
-                if (segment == Caterpillar.MODULE_SEGMENT && caterpillar.hasCargoModule()) {
-                    model.renderCargo(poses, vertices, light, overlay);
+                Type cargoType = caterpillar.getCargoModuleType(segment);
+                if (cargoType != null) {
+                    model.renderCargo(poses, vertices, light, overlay, cargoType);
                 }
                 poses.popPose();
                 ahead = position;

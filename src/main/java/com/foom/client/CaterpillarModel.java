@@ -1,6 +1,7 @@
 package com.foom.client;
 
 import com.foom.entity.CaterpillarVariant;
+import com.foom.item.CargoModuleItem.Type;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.geom.ModelPart;
@@ -26,9 +27,9 @@ final class CaterpillarModel {
     private static final int LEATHER = 0xFF8D5830;
     private static final int STRAP = 0xFF5D3B26;
     private static final int BUCKLE = 0xFFB59862;
-    private static final int CRATE_WOOD = 0xFFAC7544;
-    private static final int CRATE_FRAME = 0xFF67452E;
-    private static final int CRATE_METAL = 0xFF9D998A;
+    private static final CargoColors WOOD_CARGO = new CargoColors(0xFFAC7544, 0xFF67452E, 0xFF9D998A);
+    private static final CargoColors IRON_CARGO = new CargoColors(0xFF838D97, 0xFF454C55, 0xFFD1D6D9);
+    private static final CargoColors DIAMOND_CARGO = new CargoColors(0xFF316C71, 0xFF21434F, 0xFF78E7D9);
 
     private final ModelPart root;
 
@@ -165,10 +166,15 @@ final class CaterpillarModel {
         draw("saddle_buckles", poses, vertices, light, overlay, BUCKLE);
     }
 
-    void renderCargo(PoseStack poses, VertexConsumer vertices, int light, int overlay) {
-        draw("cargo_box", poses, vertices, light, overlay, CRATE_WOOD);
-        draw("cargo_frame", poses, vertices, light, overlay, CRATE_FRAME);
-        draw("cargo_fittings", poses, vertices, light, overlay, CRATE_METAL);
+    void renderCargo(PoseStack poses, VertexConsumer vertices, int light, int overlay, Type type) {
+        CargoColors colors = switch (type) {
+            case WOOD -> WOOD_CARGO;
+            case IRON -> IRON_CARGO;
+            case DIAMOND -> DIAMOND_CARGO;
+        };
+        draw("cargo_box", poses, vertices, light, overlay, colors.box);
+        draw("cargo_frame", poses, vertices, light, overlay, colors.frame);
+        draw("cargo_fittings", poses, vertices, light, overlay, colors.fittings);
     }
 
     private void renderBody(PoseStack poses, VertexConsumer vertices, int light, int overlay,
@@ -193,4 +199,6 @@ final class CaterpillarModel {
     }
 
     private record Palette(int head, int middle, int tail, int belly, int spots, int dapple) {}
+
+    private record CargoColors(int box, int frame, int fittings) {}
 }

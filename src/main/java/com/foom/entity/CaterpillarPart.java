@@ -70,11 +70,9 @@ final class CaterpillarPart extends PartEntity<Caterpillar> {
         if (!isActive()) {
             return InteractionResult.PASS;
         }
-        if (segment == Caterpillar.MODULE_SEGMENT) {
-            InteractionResult result = getParent().interactWithModule(player, hand);
-            if (result.consumesAction()) {
-                return result;
-            }
+        InteractionResult result = getParent().interactWithModule(segment, player, hand);
+        if (result.consumesAction()) {
+            return result;
         }
         return getParent().interact(player, hand);
     }

@@ -1,21 +1,25 @@
 package com.foom;
 
 import com.foom.entity.Caterpillar;
+import com.foom.item.CargoModuleItem;
+import com.foom.item.CargoModuleItem.Type;
 import com.foom.item.MagicCrystalItem;
+import com.foom.menu.CargoMenu;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.SpawnPlacementTypes;
 import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
@@ -32,6 +36,7 @@ public final class Foom {
     private static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
             DeferredRegister.create(Registries.ENTITY_TYPE, MOD_ID);
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MOD_ID);
+    private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MOD_ID);
 
     public static final DeferredHolder<EntityType<?>, EntityType<Caterpillar>> CATERPILLAR =
             ENTITY_TYPES.register("caterpillar", id -> EntityType.Builder
@@ -44,13 +49,15 @@ public final class Foom {
             ITEMS.register("caterpillar_spawn_egg", () -> new DeferredSpawnEggItem(
                     CATERPILLAR, 0x657B2E, 0xDFCCA0, new Item.Properties()));
 
-    public static final DeferredItem<Item> CARGO_MODULE =
-            ITEMS.register("cargo_module", () -> new Item(new Item.Properties().stacksTo(1)) {
-                @Override
-                public boolean canFitInsideContainerItems(ItemStack stack) {
-                    return false;
-                }
-            });
+    // Preserve the original item ID so already packed modules also become wooden modules.
+    public static final DeferredItem<CargoModuleItem> CARGO_MODULE =
+            ITEMS.register("cargo_module", () -> new CargoModuleItem(Type.WOOD));
+    public static final DeferredItem<CargoModuleItem> IRON_CARGO_MODULE =
+            ITEMS.register("iron_cargo_module", () -> new CargoModuleItem(Type.IRON));
+    public static final DeferredItem<CargoModuleItem> DIAMOND_CARGO_MODULE =
+            ITEMS.register("diamond_cargo_module", () -> new CargoModuleItem(Type.DIAMOND));
+    public static final DeferredHolder<MenuType<?>, MenuType<CargoMenu>> CARGO_MENU =
+            MENUS.register("caterpillar_cargo", () -> IMenuTypeExtension.create(CargoMenu::new));
 
     public static final DeferredItem<MagicCrystalItem> SMALL_MAGIC_CRYSTAL =
             ITEMS.register("small_magic_crystal", () -> new MagicCrystalItem(1));
@@ -62,6 +69,7 @@ public final class Foom {
     public Foom(IEventBus modBus) {
         ENTITY_TYPES.register(modBus);
         ITEMS.register(modBus);
+        MENUS.register(modBus);
         modBus.addListener(Foom::registerAttributes);
         modBus.addListener(Foom::addCreativeItems);
         modBus.addListener(Foom::registerSpawnPlacements);
@@ -81,6 +89,8 @@ public final class Foom {
             event.accept(CATERPILLAR_SPAWN_EGG.get());
         } else if (event.getTabKey().equals(CreativeModeTabs.TOOLS_AND_UTILITIES)) {
             event.accept(CARGO_MODULE.get());
+            event.accept(IRON_CARGO_MODULE.get());
+            event.accept(DIAMOND_CARGO_MODULE.get());
         } else if (event.getTabKey().equals(CreativeModeTabs.INGREDIENTS)) {
             event.accept(SMALL_MAGIC_CRYSTAL.get());
             event.accept(SATURATED_MAGIC_CRYSTAL.get());
