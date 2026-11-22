@@ -18,6 +18,8 @@ import net.minecraft.world.phys.Vec3;
 public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
     private static final ResourceLocation WHITE = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
     private static final float MAX_SWAY = 0.05F;
+    private static final float MAX_HEAD_TURN = 65.0F;
+    private static final float REAR_LOOK_START = 120.0F;
     private static final float SEGMENT_PHASE = Mth.TWO_PI / 3.0F;
 
     private final CaterpillarModel model = new CaterpillarModel();
@@ -39,8 +41,16 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
             RenderType renderType = caterpillar.isInvisible() ? RenderType.outline(WHITE) : RenderType.entityCutout(WHITE);
             VertexConsumer vertices = buffers.getBuffer(renderType);
             int overlay = LivingEntityRenderer.getOverlayCoords(caterpillar, 0.0F);
-            float headRotation = -Mth.rotLerp(partialTick, caterpillar.yBodyRotO, caterpillar.yBodyRot);
             Vec3 head = caterpillar.getPosition(partialTick);
+            Vec3 firstSegment = caterpillar.getSegmentPosition(0, partialTick);
+            float bodyRotation = -Mth.rotLerp(partialTick, caterpillar.yBodyRotO, caterpillar.yBodyRot);
+            float neckRotation = trailRotation(head, firstSegment, bodyRotation);
+            float lookRotation = -Mth.rotLerp(partialTick, caterpillar.yHeadRotO, caterpillar.yHeadRot);
+            float lookOffset = Mth.wrapDegrees(lookRotation - neckRotation);
+            float headTurn = Mth.clamp(lookOffset, -MAX_HEAD_TURN, MAX_HEAD_TURN);
+            // Ease back toward the front near the rear axis to avoid a snap when the angle wraps at 180°.
+            float rearScale = Mth.clamp((180.0F - Math.abs(lookOffset)) / (180.0F - REAR_LOOK_START), 0.0F, 1.0F);
+            float headRotation = neckRotation + headTurn * rearScale;
             CaterpillarVariant variant = caterpillar.getVariant();
             float sway = MAX_SWAY * Mth.clamp(caterpillar.walkAnimation.speed(partialTick) * 2.0F, 0.0F, 1.0F);
             float phase = caterpillar.walkAnimation.position(partialTick) * 1.25F;
@@ -57,10 +67,8 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
 
             Vec3 ahead = head;
             for (int segment = 0; segment < caterpillar.getSegmentCount(); segment++) {
-                Vec3 position = caterpillar.getSegmentPosition(segment, partialTick);
-                Vec3 facing = ahead.subtract(position);
-                float segmentRotation = facing.horizontalDistanceSqr() < 0.0001
-                        ? headRotation : (float) (Mth.atan2(facing.x, facing.z) * Mth.RAD_TO_DEG);
+                Vec3 position = segment == 0 ? firstSegment : caterpillar.getSegmentPosition(segment, partialTick);
+                float segmentRotation = trailRotation(ahead, position, bodyRotation);
                 float scale = Caterpillar.MODEL_SCALE * Caterpillar.segmentScale(segment);
 
                 poses.pushPose();
@@ -78,5 +86,11 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
             }
         }
         super.render(caterpillar, yaw, partialTick, poses, buffers, light);
+    }
+
+    private static float trailRotation(Vec3 ahead, Vec3 position, float fallback) {
+        Vec3 facing = ahead.subtract(position);
+        return facing.horizontalDistanceSqr() < 0.0001
+                ? fallback : (float) (Mth.atan2(facing.x, facing.z) * Mth.RAD_TO_DEG);
     }
 }

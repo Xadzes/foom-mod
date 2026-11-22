@@ -174,6 +174,74 @@ public final class CaterpillarChecks {
         });
     }
 
+    @GameTest(template = "caterpillar_check", timeoutTicks = 150)
+    public static void riddenCaterpillarClimbsThreeFromWaterGradually(GameTestHelper helper) {
+        Caterpillar mob = mountAtWaterBank(helper, 3, false);
+        double baseY = mob.getY();
+        double[] lastY = {baseY};
+        boolean[] wasInWater = {false};
+        boolean[] snapped = {false};
+        helper.succeedWhen(() -> {
+            wasInWater[0] |= mob.isInWater();
+            snapped[0] |= mob.getY() - lastY[0] > 0.26;
+            lastY[0] = mob.getY();
+            helper.assertTrue(!snapped[0], "Water climb snapped upward");
+            helper.assertTrue(wasInWater[0] && mob.onGround() && Math.abs(mob.getY() - baseY - 3) < 0.01
+                    && mob.getX() > helper.absolutePos(new BlockPos(6, 0, 4)).getX(),
+                    "Rider did not reach the top of the three-block bank: " + mob.position());
+        });
+    }
+
+    @GameTest(template = "caterpillar_check", timeoutTicks = 110)
+    public static void waterClimbStopsAtFourBlocks(GameTestHelper helper) {
+        assertWaterBankBlocksRider(helper, 4, false);
+    }
+
+    @GameTest(template = "caterpillar_check", timeoutTicks = 110)
+    public static void waterClimbRequiresRoomForRider(GameTestHelper helper) {
+        assertWaterBankBlocksRider(helper, 3, true);
+    }
+
+    private static void assertWaterBankBlocksRider(GameTestHelper helper, int height, boolean lowRoof) {
+        Caterpillar mob = mountAtWaterBank(helper, height, lowRoof);
+        double baseY = mob.getY();
+        double wallX = helper.absolutePos(new BlockPos(6, 0, 4)).getX();
+        double[] highest = {baseY};
+        double[] furthestEdge = {mob.getBoundingBox().maxX};
+        boolean[] wasInWater = {false};
+        helper.succeedWhen(() -> {
+            highest[0] = Math.max(highest[0], mob.getY());
+            furthestEdge[0] = Math.max(furthestEdge[0], mob.getBoundingBox().maxX);
+            wasInWater[0] |= mob.isInWater();
+            helper.assertTrue(helper.getTick() >= 85, "Waiting for the rider to reach the bank");
+            // Vanilla can lift the mount in place while it swims against the bank.
+            helper.assertTrue(wasInWater[0] && furthestEdge[0] >= wallX - 0.2 && furthestEdge[0] <= wallX + 1.0E-5
+                    && highest[0] < baseY + height - 0.01, "Rider climbed onto an obstructed bank: " + mob.position());
+        });
+    }
+
+    private static Caterpillar mountAtWaterBank(GameTestHelper helper, int height, boolean lowRoof) {
+        buildFloor(helper);
+        for (int x = 0; x < 10; x++) {
+            for (int z = 0; z < 10; z++) {
+                if (x >= 6) {
+                    for (int y = 1; y <= height; y++) {
+                        helper.setBlock(x, y, z, Blocks.STONE);
+                    }
+                } else {
+                    helper.setBlock(x, 1, z, x == 0 || z == 0 || z == 9 ? Blocks.STONE : Blocks.WATER);
+                }
+                if (lowRoof && x >= 4) {
+                    helper.setBlock(x, 6, z, Blocks.STONE);
+                }
+            }
+        }
+        Caterpillar mob = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
+        Player rider = mount(helper, mob);
+        rider.zza = 1.0F;
+        return mob;
+    }
+
     @GameTest(template = "caterpillar_check", timeoutTicks = 160)
     public static void tailOverlapDoesNotCancelOneBlockClimb(GameTestHelper helper) {
         assertTailOverlapDoesNotCancelClimb(helper, 1);

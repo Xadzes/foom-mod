@@ -5,8 +5,13 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.phys.Vec3;
 
 final class ContractCompass {
+    private static final int HEIGHT = 26;
+    private static final int HALF_WIDTH = 17;
+    private static final int BORDER_WIDTH = 2;
+    private static final int TIP_HEIGHT = 8;
     private static final int PURPLE = 0xFFD65CFF;
-    private static final int BORDER = 0xFF67328C;
+    private static final int GOLD = 0xFFFFB928;
+    private static final int GOLD_TIP = 0xFFFFDB72;
 
     private ContractCompass() {}
 
@@ -20,14 +25,15 @@ final class ContractCompass {
         float angle = (float) Math.atan2(-dx, dz) - (float) Math.toRadians(cameraYaw);
         var poses = graphics.pose();
         poses.pushPose();
-        poses.translate(graphics.guiWidth() / 2.0, 21, 0);
+        poses.translate(graphics.guiWidth() / 2.0, 30, 0);
         poses.mulPose(Axis.ZP.rotation(angle));
-        for (int row = 0; row < 13; row++) {
-            int y = row - 8;
-            int halfWidth = row * 2 / 3;
-            graphics.fill(-halfWidth, y, halfWidth + 1, y + 1, BORDER);
-            if (halfWidth > 0 && row < 12) {
-                graphics.fill(1 - halfWidth, y, halfWidth, y + 1, PURPLE);
+        for (int row = 0; row < HEIGHT; row++) {
+            int y = row - 16;
+            int halfWidth = Math.max(1, (row + 1) * HALF_WIDTH / HEIGHT);
+            graphics.fill(-halfWidth, y, halfWidth, y + 1, GOLD);
+            if (halfWidth > BORDER_WIDTH && row < HEIGHT - BORDER_WIDTH) {
+                int color = row < TIP_HEIGHT ? GOLD_TIP : PURPLE;
+                graphics.fill(BORDER_WIDTH - halfWidth, y, halfWidth - BORDER_WIDTH, y + 1, color);
             }
         }
         poses.popPose();
