@@ -1,4 +1,5 @@
 {
   "entity.foom.caterpillar": "Гусеница",
-  "item.foom.caterpillar_spawn_egg": "Яйцо призыва гусеницы"
+  "item.foom.caterpillar_spawn_egg": "Яйцо призыва гусеницы",
+  "gamerule.foomCaterpillarClearsVegetation": "Гусеницы расчищают заросли"
 }

@@ -1,4 +1,5 @@
 {
   "entity.foom.caterpillar": "Caterpillar",
-  "item.foom.caterpillar_spawn_egg": "Caterpillar Spawn Egg"
+  "item.foom.caterpillar_spawn_egg": "Caterpillar Spawn Egg",
+  "gamerule.foomCaterpillarClearsVegetation": "Caterpillars clear vegetation"
 }

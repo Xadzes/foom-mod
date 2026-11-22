@@ -1,11 +1,15 @@
 package com.foom.entity;
 
+import java.util.List;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundMoveVehiclePacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -14,6 +18,7 @@ import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -22,6 +27,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.DismountHelper;
 import net.minecraft.world.item.ItemStack;
@@ -39,12 +45,16 @@ public final class Caterpillar extends TamableAnimal {
     public static final float HEAD_HEIGHT = 1.875F;
     public static final int BODY_SEGMENTS = 2;
     static final double SEGMENT_SPACING = 1.62;
+    private static final float CLIMB_HEIGHT = 2.0F;
     private static final EntityDataAccessor<Boolean> SADDLED =
             SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.BOOLEAN);
 
     private final CaterpillarTrail trail = new CaterpillarTrail();
     private final CaterpillarPart[] bodyParts = new CaterpillarPart[BODY_SEGMENTS];
+    private final CaterpillarMovement movement = new CaterpillarMovement(this);
     private ItemStack saddle = ItemStack.EMPTY;
+    private boolean applyingCheckedMovement;
+    private Vec3 restrictedVehicleTarget;
 
     public Caterpillar(EntityType<? extends Caterpillar> type, Level level) {
         super(type, level);
@@ -82,7 +92,12 @@ public final class Caterpillar extends TamableAnimal {
                 .add(Attributes.MAX_HEALTH, 16.0)
                 .add(Attributes.MOVEMENT_SPEED, 0.22)
                 .add(Attributes.FOLLOW_RANGE, 24.0)
-                .add(Attributes.STEP_HEIGHT, 1.0);
+                .add(Attributes.STEP_HEIGHT, CLIMB_HEIGHT);
+    }
+
+    @Override
+    protected PathNavigation createNavigation(Level level) {
+        return new CaterpillarNavigation(this, level);
     }
 
     @Override
@@ -261,15 +276,72 @@ public final class Caterpillar extends TamableAnimal {
     }
 
     @Override
+    public float maxUpStep() {
+        // Pathfinding still sees the maximum rise. Actual movement takes it in smaller steps.
+        return applyingCheckedMovement ? 0.0F : CLIMB_HEIGHT;
+    }
+
+    @Override
+    public void move(MoverType type, Vec3 requested) {
+        if (noPhysics || (type != MoverType.SELF && type != MoverType.PLAYER)) {
+            super.move(type, requested);
+            return;
+        }
+        Vec3 checked = movement.check(type, requested);
+        if (type == MoverType.PLAYER && getControllingPassenger() instanceof ServerPlayer) {
+            restrictedVehicleTarget = checked.distanceToSqr(requested) > 1.0E-6 ? position().add(requested) : null;
+        }
+        applyingCheckedMovement = true;
+        try {
+            super.move(type, checked);
+        } finally {
+            applyingCheckedMovement = false;
+        }
+    }
+
+    @Override
+    public void absMoveTo(double x, double y, double z, float yaw, float pitch) {
+        Vec3 rejected = restrictedVehicleTarget;
+        restrictedVehicleTarget = null;
+        if (rejected != null && rejected.distanceToSqr(x, y, z) < 1.0E-6
+                && getControllingPassenger() instanceof ServerPlayer rider) {
+            // The vanilla vehicle packet can otherwise overwrite small collision corrections.
+            super.absMoveTo(getX(), getY(), getZ(), yaw, pitch);
+            Vec3 error = position().subtract(rejected);
+            if (error.horizontalDistanceSqr() <= 0.0625) {
+                rider.connection.send(new ClientboundMoveVehiclePacket(this));
+            }
+            return;
+        }
+        super.absMoveTo(x, y, z, yaw, pitch);
+    }
+
+    boolean bodyCanFollow(Vec3 target) {
+        return trail.canFollow(this, bodyParts, target);
+    }
+
+    @Override
     public void tick() {
         super.tick();
-        if (!level().isClientSide() && isVehicle() && getControllingPassenger() == null) {
-            ejectPassengers();
+        if (level() instanceof ServerLevel serverLevel && isVehicle()) {
+            if (getControllingPassenger() instanceof Player rider) {
+                CaterpillarVegetation.clearInFront(this, serverLevel, rider);
+            } else {
+                ejectPassengers();
+            }
         }
-        trail.update(position(), yBodyRot);
+        trail.update(position(), yBodyRot, this::initialTailClearance);
         for (int segment = 0; segment < bodyParts.length; segment++) {
             bodyParts[segment].follow(trail.getPosition(segment, 0.0F), trail.getPosition(segment, 1.0F));
         }
+    }
+
+    private double initialTailClearance() {
+        Vec3 back = CaterpillarTrail.behind(yBodyRot, CaterpillarTrail.TRAIL_LENGTH);
+        Vec3 allowed = Entity.collideBoundingBox(this, back, getBoundingBox(), level(), List.of());
+        double xFraction = Math.abs(back.x) < 1.0E-6 ? 1.0 : allowed.x / back.x;
+        double zFraction = Math.abs(back.z) < 1.0E-6 ? 1.0 : allowed.z / back.z;
+        return CaterpillarTrail.TRAIL_LENGTH * Mth.clamp(Math.min(xFraction, zFraction), 0.0, 1.0);
     }
 
     @Override

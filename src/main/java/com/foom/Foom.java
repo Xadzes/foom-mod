@@ -6,6 +6,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -19,6 +20,8 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 @Mod(Foom.MOD_ID)
 public final class Foom {
     public static final String MOD_ID = "foom";
+    public static final GameRules.Key<GameRules.BooleanValue> CATERPILLAR_CLEARS_VEGETATION = GameRules.register(
+            "foomCaterpillarClearsVegetation", GameRules.Category.MOBS, GameRules.BooleanValue.create(false));
 
     private static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
             DeferredRegister.create(Registries.ENTITY_TYPE, MOD_ID);
