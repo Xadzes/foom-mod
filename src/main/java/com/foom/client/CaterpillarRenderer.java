@@ -1,5 +1,6 @@
 package com.foom.client;
 
+import com.foom.Foom;
 import com.foom.entity.Caterpillar;
 import com.foom.entity.CaterpillarVariant;
 import com.foom.item.CargoModuleItem.Type;
@@ -16,7 +17,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
-    private static final ResourceLocation WHITE = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
+    private static final ResourceLocation TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, "textures/entity/caterpillar.png");
     private static final float MAX_SWAY = 0.05F;
     private static final float MAX_HEAD_TURN = 65.0F;
     private static final float REAR_LOOK_START = 120.0F;
@@ -31,14 +33,14 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
 
     @Override
     public ResourceLocation getTextureLocation(Caterpillar caterpillar) {
-        return WHITE;
+        return TEXTURE;
     }
 
     @Override
     public void render(Caterpillar caterpillar, float yaw, float partialTick, PoseStack poses,
                        MultiBufferSource buffers, int light) {
         if (!caterpillar.isInvisible() || caterpillar.isCurrentlyGlowing()) {
-            RenderType renderType = caterpillar.isInvisible() ? RenderType.outline(WHITE) : RenderType.entityCutout(WHITE);
+            RenderType renderType = caterpillar.isInvisible() ? RenderType.outline(TEXTURE) : RenderType.entityCutout(TEXTURE);
             VertexConsumer vertices = buffers.getBuffer(renderType);
             int overlay = LivingEntityRenderer.getOverlayCoords(caterpillar, 0.0F);
             Vec3 head = caterpillar.getPosition(partialTick);

@@ -13,17 +13,20 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
 
 final class CaterpillarModel {
     private static final Palette GREEN_YELLOW = new Palette(
-            0xFF7C923D, 0xFF687F33, 0xFF546C2D, 0xFFE3CA84, 0xFFE1AE3D, 0xFF899747);
+            0xFF8DAB51, 0xFF779248, 0xFF63833D, 0xFFE3CA84, 0xFFE1AE3D, 0xFFAFC967, 0xFFC49C49);
     private static final Palette PURPLE_ORANGE = new Palette(
-            0xFF8462A3, 0xFF704B90, 0xFF5C3D7C, 0xFFD6B59C, 0xFFEF8942, 0xFF9275AE);
+            0xFF987ABF, 0xFF8763AC, 0xFF745499, 0xFFE1B590, 0xFFEF8942, 0xFFBA97DC, 0xFFD88B46);
     private static final Palette BLUE_LIME = new Palette(
-            0xFF54A5C5, 0xFF438FAF, 0xFF327798, 0xFFD0DBAB, 0xFFC1DC57, 0xFF6CB2C6);
+            0xFF59B7C1, 0xFF489FAF, 0xFF3A8F9D, 0xFFD2E1A3, 0xFFC1DC57, 0xFF83CFD0, 0xFF91AC5B);
     private static final int BONE = 0xFFE7D5AF;
     private static final int FEET = 0xFF775B36;
     private static final int ANTENNAE = 0xFF936837;
-    private static final int MUZZLE = 0xFF3B3B22;
-    private static final int EYES = 0xFF10100C;
-    private static final int HIGHLIGHTS = 0xFFFFF5D2;
+    private static final int EYE_RIM = 0xFF323044;
+    private static final int PUPIL = 0xFF17131F;
+    private static final int MOUTH = 0xFF4A3437;
+    private static final int HIGHLIGHTS = 0xFFFFF9EA;
+    private static final int SOFT_HIGHLIGHT = 0xFFB7BCD2;
+    private static final int FUR_U = 64;
     private static final int LEATHER = 0xFF8D5830;
     private static final int STRAP = 0xFF5D3B26;
     private static final int BUCKLE = 0xFFB59862;
@@ -37,59 +40,95 @@ final class CaterpillarModel {
         MeshDefinition mesh = new MeshDefinition();
         PartDefinition parts = mesh.getRoot();
 
-        add(parts, "shell", CubeListBuilder.create().texOffs(0, 0)
-                .addBox(-7.75F, 5, -6.5F, 15.5F, 7.75F, 13)
-                .addBox(-6.5F, 5, -7.5F, 13, 7.75F, 1)
-                .addBox(-6.5F, 5, 6.5F, 13, 7.75F, 1)
-                .addBox(-6.35F, 12.75F, -5.9F, 12.7F, 1.75F, 11.8F));
-        add(parts, "shell_dapple", CubeListBuilder.create().texOffs(0, 0)
-                .addBox(-5.9F, 14.49F, 0.6F, 2.5F, 0.05F, 1.4F)
-                .addBox(-4.65F, 14.49F, 2.0F, 1.0F, 0.05F, 0.9F)
-                .addBox(2.0F, 14.49F, -2.5F, 1.1F, 0.05F, 1.6F)
-                .addBox(3.1F, 14.49F, -2.5F, 2.0F, 0.05F, 0.9F));
-        addSideSpots(parts, "head_spots",
+        add(parts, "segment_shell", CubeListBuilder.create().texOffs(FUR_U, 0)
+                .addBox(-7.65F, 6.5F, -5.42F, 15.3F, 5.6F, 10.84F)
+                .addBox(-6.3F, 5.05F, -6.85F, 12.6F, 6.9F, 13.7F)
+                .texOffs(FUR_U, 25)
+                .addBox(-6.98F, 12.0F, -5.45F, 13.96F, 1.26F, 10.9F)
+                .addBox(-6.35F, 13.20F, -5.7F, 12.7F, 1.3F, 11.4F));
+        // Keep the rear deck of the head at the original saddle height.
+        add(parts, "head_shell", CubeListBuilder.create().texOffs(FUR_U, 0)
+                .addBox(-7.75F, 6.1F, -5.9F, 15.5F, 6.5F, 12.1F)
+                .addBox(-6.35F, 5.1F, -7.25F, 12.7F, 7.58F, 14.6F)
+                .texOffs(FUR_U, 25)
+                .addBox(-6.35F, 12.6F, -5.9F, 12.7F, 1.9F, 11.8F)
+                .addBox(-5.55F, 14.47F, -0.4F, 11.1F, 1.22F, 5.7F));
+        PartDefinition segmentFur = add(parts, "segment_fur", CubeListBuilder.create().texOffs(FUR_U, 32)
+                .addBox(-8.35F, 10.4F, -5.0F, 2.1F, 2.2F, 2.5F)
+                .addBox(-7.65F, 12.55F, -4.25F, 1.85F, 2.6F, 2.0F)
+                .addBox(-8.10F, 8.1F, 2.4F, 1.7F, 2.0F, 2.4F)
+                .addBox(-7.5F, 11.6F, 4.15F, 1.9F, 2.4F, 1.7F)
+                .addBox(6.10F, 10.1F, 3.15F, 2.35F, 2.45F, 2.4F)
+                .addBox(5.85F, 12.5F, 2.85F, 1.75F, 2.6F, 1.8F)
+                .addBox(6.35F, 8.1F, -4.8F, 1.85F, 2.5F, 2.3F)
+                .addBox(5.7F, 12.05F, -5.15F, 1.9F, 2.2F, 2.0F)
+                .addBox(-2.9F, 12.45F, 5.1F, 2.45F, 2.15F, 1.1F));
+        addFurTuft(segmentFur, "left_rear", -6.45F, 13.05F, -3.65F, -0.27F, 0.41F);
+        addFurTuft(segmentFur, "left_front", -6.85F, 12.05F, 3.95F, 0.25F, 0.53F);
+        addFurTuft(segmentFur, "right_front", 6.6F, 12.65F, 3.6F, -0.32F, -0.42F);
+        addFurTuft(segmentFur, "right_rear", 6.35F, 12.23F, -4.45F, 0.33F, -0.35F);
+        PartDefinition headFur = add(parts, "head_fur", CubeListBuilder.create().texOffs(FUR_U, 32)
+                .addBox(-8.2F, 9.2F, 2.2F, 1.45F, 2.8F, 3.0F)
+                .addBox(6.75F, 9.85F, 1.65F, 1.45F, 2.5F, 3.05F)
+                .addBox(-7.45F, 12.18F, 1.9F, 1.8F, 2.6F, 2.4F)
+                .addBox(5.6F, 12.25F, 2.6F, 1.9F, 2.55F, 2.2F)
+                .addBox(-2.15F, 15.55F, 0.65F, 2.6F, 1.06F, 2.45F)
+                .addBox(0.4F, 15.54F, 1.5F, 1.8F, 0.65F, 2.35F));
+        addFurTuft(headFur, "left_temple", -6.4F, 13.02F, 3.65F, -0.33F, 0.46F);
+        addFurTuft(headFur, "right_temple", 6.48F, 12.75F, 3.34F, 0.17F, -0.42F);
+        addFurTuft(headFur, "forelock", -0.62F, 14.94F, 3.55F, 0.37F, 0.39F);
+        addSideSpots(parts, "head_spots", 7.75F,
                 new float[][] {{8.8F, 2.6F, 1.3F, 2.1F}, {8.0F, 3.8F, 0.8F, 0.8F}, {11.1F, -2.3F, 0.8F, 0.8F}},
                 new float[][] {{10.2F, 0.2F, 1.1F, 1.1F}, {7.1F, 3.5F, 1.0F, 1.8F}});
-        addSideSpots(parts, "front_spots",
+        addSideSpots(parts, "front_spots", 7.65F,
                 new float[][] {{9.1F, 1.2F, 2.25F, 1.0F}, {8.1F, -1.0F, 1.0F, 2.2F},
                         {10.25F, -2.4F, 1.05F, 1.05F}, {6.6F, 3.8F, 0.85F, 0.85F}},
                 new float[][] {{9.9F, 2.5F, 1.1F, 2.2F}, {8.8F, 2.5F, 1.1F, 1.1F},
                         {7.8F, -2.2F, 1.1F, 2.1F}, {10.9F, -3.6F, 0.75F, 0.75F}});
-        addSideSpots(parts, "rear_spots",
+        addSideSpots(parts, "rear_spots", 7.65F,
                 new float[][] {{9.8F, -2.5F, 1.1F, 2.1F}, {8.6F, -1.5F, 1.2F, 1.1F},
                         {7.2F, 2.7F, 1.0F, 1.0F}},
                 new float[][] {{8.4F, 0.5F, 2.1F, 1.15F}, {10.5F, 1.65F, 1.1F, 1.1F},
                         {7.3F, -1.1F, 1.1F, 1.6F}, {9.9F, -3.7F, 0.85F, 0.85F}});
         add(parts, "belly", CubeListBuilder.create().texOffs(0, 0)
-                .addBox(-6.6F, 2.5F, -6.5F, 13.2F, 3.75F, 13)
-                .addBox(-5.65F, 2.5F, -7.15F, 11.3F, 3.75F, 0.65F)
-                .addBox(-5.65F, 2.5F, 6.5F, 11.3F, 3.75F, 0.65F));
-        add(parts, "feet", CubeListBuilder.create().texOffs(0, 0)
-                .addBox(-6.0F, 0, -4.6F, 3.2F, 3.25F, 3.3F)
-                .addBox(2.8F, 0, -4.6F, 3.2F, 3.25F, 3.3F)
-                .addBox(-6.0F, 0, 1.3F, 3.2F, 3.25F, 3.3F)
-                .addBox(2.8F, 0, 1.3F, 3.2F, 3.25F, 3.3F));
+                .addBox(-6.55F, 3.0F, -5.7F, 13.1F, 3.95F, 11.4F)
+                .addBox(-5.4F, 2.65F, -6.85F, 10.8F, 3.8F, 13.7F));
+        CubeListBuilder feet = CubeListBuilder.create().texOffs(0, 0);
+        for (int side : new int[]{-1, 1}) {
+            float x = side < 0 ? -6.75F : 4.05F;
+            for (float z : new float[]{-4.65F, 1.9F}) {
+                feet.addBox(x, 0.65F, z, 2.7F, 3.1F, 2.65F)
+                        .addBox(x + 0.2F, 0, z + 0.3F, 2.3F, 0.8F, 2.25F);
+            }
+        }
+        add(parts, "feet", feet);
         add(parts, "back_bumps", CubeListBuilder.create().texOffs(0, 0)
-                .addBox(-6.55F, 12.5F, -2.8F, 2.25F, 1.4F, 3.0F)
-                .addBox(4.3F, 12.5F, -2.8F, 2.25F, 1.4F, 3.0F)
-                .addBox(-1.75F, 14.25F, -5.3F, 3.5F, 1.0F, 2.8F)
-                .addBox(-1.0F, 15.25F, -4.9F, 2.0F, 0.45F, 1.8F));
+                .addBox(-6.25F, 14.38F, -5.35F, 1.3F, 0.66F, 1.45F)
+                .addBox(4.9F, 14.33F, 4.45F, 1.35F, 0.71F, 1.1F)
+                .addBox(-1.2F, 14.4F, -5.75F, 2.4F, 0.73F, 1.26F));
         add(parts, "muzzle", CubeListBuilder.create().texOffs(0, 0)
-                .addBox(-6.35F, 4.75F, 7.25F, 12.7F, 7.0F, 0.35F));
+                .addBox(-4.65F, 5.0F, 6.95F, 9.3F, 2.7F, 1.05F)
+                .addBox(-3.65F, 4.65F, 7.5F, 7.3F, 2.65F, 0.95F)
+                .addBox(-2.45F, 5.25F, 8.15F, 4.9F, 1.85F, 0.54F));
+        add(parts, "smile", CubeListBuilder.create().texOffs(0, 0)
+                .addBox(-1.35F, 5.57F, 8.64F, 2.7F, 0.26F, 0.14F)
+                .addBox(-1.75F, 5.77F, 8.64F, 0.4F, 0.27F, 0.14F)
+                .addBox(1.35F, 5.77F, 8.64F, 0.4F, 0.27F, 0.14F));
         add(parts, "grille", CubeListBuilder.create().texOffs(0, 0)
-                .addBox(-5.45F, 4.35F, 7.45F, 10.9F, 1.25F, 0.55F)
-                .addBox(-5.45F, 10.45F, 7.45F, 10.9F, 1.3F, 0.55F)
-                .addBox(-6.8F, 5.2F, 7.45F, 1.35F, 5.9F, 0.55F)
-                .addBox(5.45F, 5.2F, 7.45F, 1.35F, 5.9F, 0.55F)
-                .addBox(-0.62F, 5.6F, 7.48F, 1.24F, 4.85F, 0.52F)
-                .addBox(-1.3F, 11.75F, 6.55F, 2.6F, 1.0F, 1.35F)
-                .addBox(-1.18F, 3.65F, 7.18F, 2.36F, 0.7F, 0.7F));
-        add(parts, "eyes", CubeListBuilder.create().texOffs(0, 0)
-                .addBox(-4.9F, 6.3F, 7.55F, 3.2F, 3.6F, 0.2F)
-                .addBox(1.7F, 6.3F, 7.55F, 3.2F, 3.6F, 0.2F));
-        add(parts, "eye_highlights", CubeListBuilder.create().texOffs(0, 0)
-                .addBox(-3.9F, 8.6F, 7.73F, 0.7F, 0.7F, 0.05F)
-                .addBox(2.7F, 8.6F, 7.73F, 0.7F, 0.7F, 0.05F));
+                .addBox(-5.6F, 5.3F, 7.19F, 0.75F, 1.8F, 0.65F)
+                .addBox(4.85F, 5.3F, 7.19F, 0.75F, 1.8F, 0.65F)
+                .addBox(-5.05F, 4.47F, 7.55F, 1.87F, 0.68F, 0.63F)
+                .addBox(3.18F, 4.47F, 7.55F, 1.87F, 0.68F, 0.63F)
+                .addBox(-3.25F, 4.24F, 7.9F, 6.5F, 0.4F, 0.45F));
+        for (int side : new int[]{-1, 1}) {
+            addEyePart(parts, "eye_rim", side, eyeDisc(5.45F, 5.65F, -0.36F, 1.18F));
+            addEyePart(parts, "eye_iris", side, eyeDisc(4.9F, 5.02F, 0.69F, 0.49F));
+            addEyePart(parts, "eye_pupil", side, eyeDisc(3.94F, 4.25F, 1.10F, 0.33F));
+            addEyePart(parts, "eye_highlight", side, CubeListBuilder.create().texOffs(0, 0)
+                    .addBox(-1.18F, 0.72F, 1.40F, 0.85F, 0.85F, 0.1F));
+            addEyePart(parts, "eye_glint", side, CubeListBuilder.create().texOffs(0, 0)
+                    .addBox(0.74F, -1.16F, 1.40F, 0.43F, 0.43F, 0.1F));
+        }
         add(parts, "antennae", CubeListBuilder.create().texOffs(0, 0)
                 .addBox(-3.75F, 14.25F, 2.5F, 1.05F, 2.5F, 1.0F)
                 .addBox(2.7F, 14.25F, 2.5F, 1.05F, 2.5F, 1.0F)
@@ -123,31 +162,57 @@ final class CaterpillarModel {
                 .addBox(3.3F, 14.95F, 4.0F, 0.85F, 4.4F, 0.25F)
                 .addBox(-0.8F, 17.6F, -4.25F, 1.6F, 1.8F, 0.3F));
 
-        root = LayerDefinition.create(mesh, 64, 32).bakeRoot();
+        root = LayerDefinition.create(mesh, 128, 64).bakeRoot();
     }
 
-    private static void add(PartDefinition parts, String name, CubeListBuilder cubes) {
-        parts.addOrReplaceChild(name, cubes, PartPose.ZERO);
+    private static PartDefinition add(PartDefinition parts, String name, CubeListBuilder cubes) {
+        return parts.addOrReplaceChild(name, cubes, PartPose.ZERO);
     }
 
-    private static void addSideSpots(PartDefinition parts, String name, float[][] left, float[][] right) {
+    private static void addFurTuft(PartDefinition parent, String name, float x, float y, float z, float pitch, float roll) {
+        parent.addOrReplaceChild(name, CubeListBuilder.create().texOffs(FUR_U, 40)
+                        .addBox(-0.78F, -0.5F, -0.76F, 1.56F, 2.07F, 1.52F)
+                        .addBox(-0.43F, 1.48F, -0.56F, 0.94F, 0.76F, 1.03F),
+                PartPose.offsetAndRotation(x, y, z, pitch, 0, roll));
+    }
+
+    private static void addSideSpots(PartDefinition parts, String name, float side, float[][] left, float[][] right) {
         CubeListBuilder cubes = CubeListBuilder.create().texOffs(0, 0);
         for (float[] spot : left) {
-            cubes.addBox(-7.79F, spot[0], spot[1], 0.05F, spot[2], spot[3]);
+            cubes.addBox(-side - 0.04F, spot[0], spot[1], 0.05F, spot[2], spot[3]);
         }
         for (float[] spot : right) {
-            cubes.addBox(7.74F, spot[0], spot[1], 0.05F, spot[2], spot[3]);
+            cubes.addBox(side - 0.01F, spot[0], spot[1], 0.05F, spot[2], spot[3]);
         }
         add(parts, name, cubes);
     }
 
+    private static void addEyePart(PartDefinition parts, String name, int side, CubeListBuilder cubes) {
+        parts.addOrReplaceChild(name + (side < 0 ? "_left" : "_right"), cubes,
+                PartPose.offsetAndRotation(side * 4.4F, 10.7F, 7.18F, 0, side * 0.29F, 0));
+    }
+
+    private static CubeListBuilder eyeDisc(float width, float height, float z, float depth) {
+        // Stepped corners keep the eye rounded in silhouette using opaque voxel geometry.
+        return CubeListBuilder.create().texOffs(0, 0)
+                .addBox(-width * 0.50F, -height * 0.22F, z, width, height * 0.44F, depth)
+                .addBox(-width * 0.43F, -height * 0.39F, z, width * 0.86F, height * 0.17F, depth)
+                .addBox(-width * 0.43F, height * 0.22F, z, width * 0.86F, height * 0.17F, depth)
+                .addBox(-width * 0.29F, -height * 0.50F, z, width * 0.58F, height * 0.11F, depth)
+                .addBox(-width * 0.29F, height * 0.39F, z, width * 0.58F, height * 0.11F, depth);
+    }
+
     void renderHead(PoseStack poses, VertexConsumer vertices, int light, int overlay, CaterpillarVariant variant) {
         Palette palette = palette(variant);
-        renderBody(poses, vertices, light, overlay, palette, palette.head, "head_spots");
-        draw("muzzle", poses, vertices, light, overlay, MUZZLE);
+        renderBody(poses, vertices, light, overlay, palette, "head_shell", palette.head, "head_fur", "head_spots");
+        draw("muzzle", poses, vertices, light, overlay, palette.belly);
         draw("grille", poses, vertices, light, overlay, BONE);
-        draw("eyes", poses, vertices, light, overlay, EYES);
-        draw("eye_highlights", poses, vertices, light, overlay, HIGHLIGHTS);
+        draw("smile", poses, vertices, light, overlay, MOUTH);
+        drawEyes("eye_rim_left", "eye_rim_right", poses, vertices, light, overlay, EYE_RIM);
+        drawEyes("eye_iris_left", "eye_iris_right", poses, vertices, light, overlay, palette.iris);
+        drawEyes("eye_pupil_left", "eye_pupil_right", poses, vertices, light, overlay, PUPIL);
+        drawEyes("eye_highlight_left", "eye_highlight_right", poses, vertices, light, overlay, HIGHLIGHTS);
+        drawEyes("eye_glint_left", "eye_glint_right", poses, vertices, light, overlay, SOFT_HIGHLIGHT);
         draw("antennae", poses, vertices, light, overlay, ANTENNAE);
         draw("antenna_tips", poses, vertices, light, overlay, palette.spots);
     }
@@ -155,8 +220,9 @@ final class CaterpillarModel {
     void renderSegment(PoseStack poses, VertexConsumer vertices, int light, int overlay, int segment,
                        CaterpillarVariant variant) {
         Palette palette = palette(variant);
-        renderBody(poses, vertices, light, overlay, palette,
-                segment == 0 ? palette.middle : palette.tail, segment % 2 == 0 ? "front_spots" : "rear_spots");
+        renderBody(poses, vertices, light, overlay, palette, "segment_shell",
+                segment == 0 ? palette.middle : palette.tail, "segment_fur",
+                segment % 2 == 0 ? "front_spots" : "rear_spots");
         draw("back_bumps", poses, vertices, light, overlay, BONE);
     }
 
@@ -178,12 +244,17 @@ final class CaterpillarModel {
     }
 
     private void renderBody(PoseStack poses, VertexConsumer vertices, int light, int overlay,
-                            Palette palette, int shellColor, String spots) {
-        draw("shell", poses, vertices, light, overlay, shellColor);
+                            Palette palette, String shell, int shellColor, String fur, String spots) {
+        draw(shell, poses, vertices, light, overlay, shellColor);
         draw("belly", poses, vertices, light, overlay, palette.belly);
         draw("feet", poses, vertices, light, overlay, FEET);
-        draw("shell_dapple", poses, vertices, light, overlay, palette.dapple);
+        draw(fur, poses, vertices, light, overlay, palette.fur);
         draw(spots, poses, vertices, light, overlay, palette.spots);
+    }
+
+    private void drawEyes(String left, String right, PoseStack poses, VertexConsumer vertices, int light, int overlay, int color) {
+        draw(left, poses, vertices, light, overlay, color);
+        draw(right, poses, vertices, light, overlay, color);
     }
 
     private void draw(String part, PoseStack poses, VertexConsumer vertices, int light, int overlay, int color) {
@@ -198,7 +269,7 @@ final class CaterpillarModel {
         };
     }
 
-    private record Palette(int head, int middle, int tail, int belly, int spots, int dapple) {}
+    private record Palette(int head, int middle, int tail, int belly, int spots, int fur, int iris) {}
 
     private record CargoColors(int box, int frame, int fittings) {}
 }
