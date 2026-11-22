@@ -7,6 +7,7 @@ import com.foom.contract.ContractNetwork.Marker;
 import com.foom.contract.ContractNetwork.View;
 import com.foom.contract.ContractVillagers;
 import com.mojang.blaze3d.platform.InputConstants;
+import java.util.Objects;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -14,7 +15,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -26,6 +26,7 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.client.settings.KeyModifier;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
@@ -40,6 +41,8 @@ public final class ContractClient {
         }
     };
     private static View view;
+    private static Villager trackedVillager;
+    private static Vec3 lastRecipientPosition;
     private static boolean interactionQueued;
 
     private ContractClient() {}
@@ -49,8 +52,21 @@ public final class ContractClient {
     }
 
     public static void receive(View message) {
+        var previousTarget = view == null ? null : view.villager();
         view = message.marker() == Marker.NONE ? null : message;
         Minecraft minecraft = Minecraft.getInstance();
+        if (!Objects.equals(previousTarget, message.villager())) {
+            trackedVillager = null;
+            lastRecipientPosition = null;
+            if (view != null && minecraft.level != null && minecraft.level.dimension() == Level.OVERWORLD) {
+                for (var entity : minecraft.level.entitiesForRendering()) {
+                    if (entity instanceof Villager villager && villager.getUUID().equals(view.villager())) {
+                        trackedVillager = villager;
+                        break;
+                    }
+                }
+            }
+        }
         if (minecraft.screen instanceof ContractScreen screen) {
             if (view != null && screen.update(view)) {
                 return;
@@ -63,6 +79,30 @@ public final class ContractClient {
     }
 
     @SubscribeEvent
+    public static void trackVillager(EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide() && event.getLevel().dimension() == Level.OVERWORLD && view != null
+                && event.getEntity() instanceof Villager villager && villager.getUUID().equals(view.villager())) {
+            trackedVillager = villager;
+        }
+    }
+
+    static Villager trackedVillager() {
+        if (trackedVillager != null
+                && (!trackedVillager.isAlive() || trackedVillager.level() != Minecraft.getInstance().level)) {
+            trackedVillager = null;
+        }
+        return trackedVillager;
+    }
+
+    private static Vec3 recipientPosition(float partialTick) {
+        Villager villager = trackedVillager();
+        if (villager != null) {
+            lastRecipientPosition = villager.getPosition(partialTick);
+        }
+        return lastRecipientPosition == null ? Vec3.atCenterOf(view.destination()) : lastRecipientPosition;
+    }
+
+    @SubscribeEvent
     public static void registerKey(RegisterKeyMappingsEvent event) {
         event.register(INTERACT);
     }
@@ -70,7 +110,7 @@ public final class ContractClient {
     @SubscribeEvent
     public static void registerHud(RegisterGuiLayersEvent event) {
         event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, "cargo_contract"),
-                (graphics, delta) -> renderHud(graphics));
+                (graphics, delta) -> renderHud(graphics, delta.getGameTimeDeltaPartialTick(false)));
     }
 
     @SubscribeEvent
@@ -103,24 +143,21 @@ public final class ContractClient {
                 || minecraft.player.isSpectator() || minecraft.player.level().dimension() != Level.OVERWORLD) {
             return;
         }
-        var player = minecraft.player;
-        Vec3 eye = player.getEyePosition();
-        Vec3 end = eye.add(player.getLookAngle().scale(ContractVillagers.REACH));
-        for (Villager villager : player.level().getEntitiesOfClass(Villager.class, new AABB(eye, end).inflate(1),
-                entity -> entity.getUUID().equals(view.villager()))) {
-            if (ContractVillagers.lookingAt(player, villager)) {
-                PacketDistributor.sendToServer(new ContractNetwork.Action(ContractNetwork.ActionKind.INTERACT, villager.getUUID()));
-            }
+        Villager villager = trackedVillager();
+        if (villager != null && ContractVillagers.lookingAt(minecraft.player, villager)) {
+            PacketDistributor.sendToServer(new ContractNetwork.Action(ContractNetwork.ActionKind.INTERACT, villager.getUUID()));
         }
     }
 
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
         view = null;
+        trackedVillager = null;
+        lastRecipientPosition = null;
         interactionQueued = false;
     }
 
-    private static void renderHud(GuiGraphics graphics) {
+    private static void renderHud(GuiGraphics graphics, float partialTick) {
         Minecraft minecraft = Minecraft.getInstance();
         if (view == null || view.marker() != Marker.RECIPIENT || minecraft.options.hideGui) {
             return;
@@ -130,5 +167,9 @@ public final class ContractClient {
         int width = minecraft.font.width(line);
         graphics.fill(7, 7, 15 + width, 23, 0xAC170D21);
         graphics.drawString(minecraft.font, line, 11, 11, view.remaining() <= 1200 ? 0xFFFF7777 : 0xFFE9B9FF);
+        if (view.loaded() && minecraft.player != null && minecraft.player.level().dimension() == Level.OVERWORLD) {
+            ContractCompass.render(graphics, minecraft.player.getPosition(partialTick), recipientPosition(partialTick),
+                    minecraft.gameRenderer.getMainCamera().getYRot());
+        }
     }
 }

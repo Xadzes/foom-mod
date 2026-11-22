@@ -15,8 +15,11 @@ final class CaterpillarTaming {
 
     static InteractionResult interact(Caterpillar caterpillar, Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
-        if (caterpillar.isTame() || !(held.getItem() instanceof MagicCrystalItem crystal)) {
+        if (!(held.getItem() instanceof MagicCrystalItem crystal)) {
             return InteractionResult.PASS;
+        }
+        if (caterpillar.isTame()) {
+            return heal(caterpillar, player, held, crystal);
         }
         int requiredTier = caterpillar.getSegmentCount() - Caterpillar.MIN_BODY_SEGMENTS + 1;
         if (crystal.tier() < requiredTier) {
@@ -34,5 +37,31 @@ final class CaterpillarTaming {
             caterpillar.level().broadcastEntityEvent(caterpillar, success ? (byte) 7 : (byte) 6);
         }
         return InteractionResult.sidedSuccess(caterpillar.level().isClientSide());
+    }
+
+    private static InteractionResult heal(Caterpillar caterpillar, Player player, ItemStack held, MagicCrystalItem crystal) {
+        if (!caterpillar.isAlive() || !caterpillar.isOwner(player)) {
+            return InteractionResult.PASS;
+        }
+        float amount = switch (crystal.tier()) {
+            case 1 -> 4.0F;
+            case 2 -> 10.0F;
+            case 3 -> 20.0F;
+            default -> 0.0F;
+        };
+        if (amount == 0.0F) {
+            return InteractionResult.PASS;
+        }
+        float before = caterpillar.getHealth();
+        boolean clientSide = caterpillar.level().isClientSide();
+        if (!clientSide && before < caterpillar.getMaxHealth()) {
+            caterpillar.heal(amount);
+            if (caterpillar.getHealth() > before) {
+                held.consume(1, player);
+                caterpillar.playCaterpillarSound(FoomSounds.EAT.get(), 0.45F);
+            }
+        }
+        // Claim the interaction even at full health so the client does not also try the other hand.
+        return InteractionResult.sidedSuccess(clientSide);
     }
 }

@@ -1,6 +1,9 @@
 package com.foom.entity;
 
 import com.foom.Foom;
+import com.foom.FoomSounds;
+import java.util.HashSet;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
@@ -13,59 +16,134 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.level.BlockEvent;
 
 final class CaterpillarVegetation {
-    private static final int MAX_BREAKS_PER_TICK = 6;
+    private static final int SCAN_INTERVAL = 3;
+    private static final int MAX_BREAKS_PER_SCAN = 6;
+    private static final int EAT_SOUND_INTERVAL = 30;
     private static final double REACH = 0.4;
-    private CaterpillarVegetation() {}
+    private static final double EPSILON = 1.0E-6;
+    private long nextEatSound;
 
-    static void clearInFront(Caterpillar caterpillar, ServerLevel level, Player rider) {
-        if (rider.zza <= 0.0F || !rider.getAbilities().mayBuild
-                || !level.getGameRules().getBoolean(Foom.CATERPILLAR_CLEARS_VEGETATION)
-                || !level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)
-                || !EventHooks.canEntityGrief(level, caterpillar)) {
-            return;
-        }
-
-        Vec3 forward = Vec3.directionFromRotation(0.0F, rider.getYRot());
-        AABB head = caterpillar.getBoundingBox();
-        double riderTop = caterpillar.getPassengerRidingPosition(rider).y
-                - rider.getVehicleAttachmentPoint(caterpillar).y + rider.getBbHeight();
-        AABB corridor = head.expandTowards(forward.x * REACH, Math.max(0.0, riderTop - head.maxY), forward.z * REACH)
-                .deflate(1.0E-6);
-        BlockPos min = BlockPos.containing(corridor.minX, corridor.minY, corridor.minZ);
-        BlockPos max = BlockPos.containing(corridor.maxX, corridor.maxY, corridor.maxZ);
-        int broken = 0;
-        for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
-            if (Vec3.atCenterOf(pos).subtract(caterpillar.position()).dot(forward) <= 0.5 || !level.hasChunkAt(pos)) {
-                continue;
-            }
-            BlockState state = level.getBlockState(pos);
-            boolean removed = false;
-            if (state.is(BlockTags.LEAVES) && state.getBlock() instanceof LeavesBlock && !state.getValue(LeavesBlock.PERSISTENT)
-                    && mayBreak(level, rider, pos, state)) {
-                removed = level.destroyBlock(pos, false, caterpillar);
-            } else if (state.is(Blocks.TALL_GRASS)) {
-                BlockPos lower = state.getValue(DoublePlantBlock.HALF) == DoubleBlockHalf.LOWER ? pos : pos.below();
-                BlockPos upper = lower.above();
-                BlockState lowerState = level.getBlockState(lower);
-                BlockState upperState = level.getBlockState(upper);
-                if (lowerState.is(Blocks.TALL_GRASS) && upperState.is(Blocks.TALL_GRASS)
-                        && mayBreak(level, rider, lower, lowerState) && mayBreak(level, rider, upper, upperState)) {
-                    removed = level.destroyBlock(lower, false, caterpillar);
-                }
-            }
-            if (removed && ++broken >= MAX_BREAKS_PER_TICK) {
-                break;
-            }
+    void tick(Caterpillar caterpillar, ServerLevel level, Player rider) {
+        long now = level.getGameTime();
+        if ((now + caterpillar.getId()) % SCAN_INTERVAL == 0 && clearInFront(caterpillar, level, rider)
+                && now >= nextEatSound) {
+            nextEatSound = now + EAT_SOUND_INTERVAL;
+            caterpillar.playCaterpillarSound(FoomSounds.EAT.get(), 0.45F);
         }
     }
 
-    private static boolean mayBreak(ServerLevel level, Player rider, BlockPos pos, BlockState state) {
-        return level.getWorldBorder().isWithinBounds(pos) && level.mayInteract(rider, pos)
-                && !NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, state, rider)).isCanceled();
+    static boolean clearInFront(Caterpillar caterpillar, ServerLevel level, Player rider) {
+        Vec3 input = caterpillar.getRiddenInput(rider, Vec3.ZERO);
+        if (input.horizontalDistanceSqr() <= EPSILON || !rider.getAbilities().mayBuild
+                || !level.getGameRules().getBoolean(Foom.CATERPILLAR_CLEARS_VEGETATION)
+                || !level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)
+                || !EventHooks.canEntityGrief(level, caterpillar)) {
+            return false;
+        }
+
+        Vec3 forward = Vec3.directionFromRotation(0.0F, rider.getYRot());
+        Vec3 sideways = Vec3.directionFromRotation(0.0F, rider.getYRot() - 90.0F);
+        Vec3 stride = forward.scale(input.z).add(sideways.scale(input.x)).normalize().scale(REACH);
+        Clearing clearing = new Clearing(caterpillar, level, rider);
+        clearing.sweep(caterpillar.getBoundingBox(), stride, true);
+
+        Vec3 seat = caterpillar.getPassengerRidingPosition(rider).subtract(rider.getVehicleAttachmentPoint(caterpillar));
+        clearing.sweep(rider.getDimensions(rider.getPose()).makeBoundingBox(seat), stride, false);
+
+        // The trail supplies each segment's actual movement around corners and over steps.
+        for (int segment = 0; segment < caterpillar.getSegmentCount() && clearing.broken < MAX_BREAKS_PER_SCAN; segment++) {
+            var part = caterpillar.getParts()[segment];
+            Vec3 shift = part.position().subtract(part.xOld, part.yOld, part.zOld);
+            if (shift.lengthSqr() > EPSILON) {
+                clearing.sweep(part.getBoundingBox().move(shift.scale(-1)), shift, false);
+            }
+        }
+        return clearing.ateLeaves;
+    }
+
+    private static final class Clearing {
+        private final Caterpillar caterpillar;
+        private final ServerLevel level;
+        private final Player rider;
+        private final Set<BlockPos> checkedLeaves = new HashSet<>();
+        private int broken;
+        private boolean ateLeaves;
+
+        Clearing(Caterpillar caterpillar, ServerLevel level, Player rider) {
+            this.caterpillar = caterpillar;
+            this.level = level;
+            this.rider = rider;
+        }
+
+        void sweep(AABB box, Vec3 shift, boolean clearGrass) {
+            AABB corridor = box.expandTowards(shift).deflate(EPSILON);
+            BlockPos min = BlockPos.containing(corridor.minX, corridor.minY, corridor.minZ);
+            BlockPos max = BlockPos.containing(corridor.maxX, corridor.maxY, corridor.maxZ);
+            for (BlockPos cursor : BlockPos.betweenClosed(min, max)) {
+                if (broken >= MAX_BREAKS_PER_SCAN) {
+                    return;
+                }
+                BlockState state = loadedState(cursor);
+                if (state == null) {
+                    continue;
+                }
+                if (state.is(BlockTags.LEAVES) && state.getBlock() instanceof LeavesBlock
+                        && !state.getValue(LeavesBlock.PERSISTENT)) {
+                    if (checkedLeaves.contains(cursor)) {
+                        continue;
+                    }
+                    for (AABB shape : state.getCollisionShape(level, cursor, CollisionContext.of(caterpillar)).toAabbs()) {
+                        if (intersectsSweep(box, shift, shape.move(cursor))) {
+                            BlockPos pos = cursor.immutable();
+                            checkedLeaves.add(pos);
+                            if (mayBreak(pos, state) && level.destroyBlock(pos, false, caterpillar)) {
+                                ateLeaves = true;
+                                broken++;
+                            }
+                            break;
+                        }
+                    }
+                } else if (clearGrass && state.is(Blocks.TALL_GRASS) && intersectsSweep(box, shift, new AABB(cursor))) {
+                    clearTallGrass(cursor, state);
+                }
+            }
+        }
+
+        private void clearTallGrass(BlockPos pos, BlockState state) {
+            BlockPos lower = state.getValue(DoublePlantBlock.HALF) == DoubleBlockHalf.LOWER ? pos.immutable() : pos.below();
+            BlockPos upper = lower.above();
+            BlockState lowerState = loadedState(lower);
+            BlockState upperState = loadedState(upper);
+            if (lowerState != null && upperState != null && lowerState.is(Blocks.TALL_GRASS) && upperState.is(Blocks.TALL_GRASS)
+                    && mayBreak(lower, lowerState) && mayBreak(upper, upperState)
+                    && loadedState(lower) == lowerState && level.destroyBlock(lower, false, caterpillar)) {
+                broken++;
+            }
+        }
+
+        private boolean mayBreak(BlockPos pos, BlockState state) {
+            return level.getWorldBorder().isWithinBounds(pos) && level.mayInteract(rider, pos)
+                    && !NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, state, rider)).isCanceled()
+                    && loadedState(pos) == state;
+        }
+
+        private BlockState loadedState(BlockPos pos) {
+            var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+            return chunk == null ? null : chunk.getBlockState(pos);
+        }
+    }
+
+    private static boolean intersectsSweep(AABB box, Vec3 shift, AABB obstacle) {
+        // Sweep the box center against the obstacle expanded by the box's half extents.
+        AABB expanded = obstacle.inflate(box.getXsize() / 2, box.getYsize() / 2, box.getZsize() / 2).deflate(EPSILON);
+        Vec3 center = box.getCenter();
+        Vec3 end = center.add(shift);
+        return expanded.contains(center) || expanded.contains(end) || expanded.clip(center, end).isPresent();
     }
 }

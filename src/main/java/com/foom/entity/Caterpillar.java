@@ -71,6 +71,7 @@ public final class Caterpillar extends TamableAnimal {
     private final CaterpillarTrail trail = new CaterpillarTrail();
     private final CaterpillarPart[] bodyParts = new CaterpillarPart[MAX_BODY_SEGMENTS];
     private final CaterpillarMovement movement = new CaterpillarMovement(this);
+    private final CaterpillarVegetation vegetation = new CaterpillarVegetation();
     private final CaterpillarVehicleSync vehicleSync = new CaterpillarVehicleSync();
     private ItemStack saddle = ItemStack.EMPTY;
     private final CaterpillarCargo[] cargoModules = new CaterpillarCargo[MAX_BODY_SEGMENTS];
@@ -488,20 +489,20 @@ public final class Caterpillar extends TamableAnimal {
     @Override
     public void tick() {
         super.tick();
+        trail.update(position(), yBodyRot, this::initialTailClearance);
+        for (int segment = 0; segment < bodyParts.length; segment++) {
+            bodyParts[segment].follow(trail.getPosition(segment, 0.0F), trail.getPosition(segment, 1.0F));
+        }
         if (level() instanceof ServerLevel serverLevel) {
             tickAmbientSound(serverLevel.getGameTime());
             if (getControllingPassenger() instanceof Player rider) {
-                CaterpillarVegetation.clearInFront(this, serverLevel, rider);
+                vegetation.tick(this, serverLevel, rider);
                 if (rider instanceof ServerPlayer operator) {
                     CaterpillarWeaponController.tickMounted(this, operator);
                 }
             } else if (isVehicle()) {
                 ejectPassengers();
             }
-        }
-        trail.update(position(), yBodyRot, this::initialTailClearance);
-        for (int segment = 0; segment < bodyParts.length; segment++) {
-            bodyParts[segment].follow(trail.getPosition(segment, 0.0F), trail.getPosition(segment, 1.0F));
         }
     }
 
