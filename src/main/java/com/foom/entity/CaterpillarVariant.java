@@ -3,15 +3,20 @@ package com.foom.entity;
 import net.minecraft.util.RandomSource;
 
 public enum CaterpillarVariant {
-    GREEN_YELLOW("green_yellow"),
-    PURPLE_ORANGE("purple_orange"),
-    BLUE_LIME("blue_lime");
+    FOREST("forest", 30),
+    TWILIGHT("twilight", 27),
+    AZURE("azure", 27),
+    SAND("sand", 15),
+    ECLIPSE("eclipse", 1);
 
     private static final CaterpillarVariant[] VARIANTS = values();
+    private static final int TOTAL_WEIGHT = java.util.Arrays.stream(VARIANTS).mapToInt(variant -> variant.weight).sum();
     private final String id;
+    private final int weight;
 
-    CaterpillarVariant(String id) {
+    CaterpillarVariant(String id, int weight) {
         this.id = id;
+        this.weight = weight;
     }
 
     public String id() {
@@ -19,15 +24,24 @@ public enum CaterpillarVariant {
     }
 
     static CaterpillarVariant random(RandomSource random) {
-        return VARIANTS[random.nextInt(VARIANTS.length)];
-    }
-
-    static CaterpillarVariant byId(String id) {
+        int roll = random.nextInt(TOTAL_WEIGHT);
         for (CaterpillarVariant variant : VARIANTS) {
-            if (variant.id.equals(id)) {
+            roll -= variant.weight;
+            if (roll < 0) {
                 return variant;
             }
         }
-        return GREEN_YELLOW;
+        throw new IllegalStateException("Invalid foom color weights");
+    }
+
+    static CaterpillarVariant byId(String id) {
+        return switch (id) {
+            case "green_yellow", "forest" -> FOREST;
+            case "purple_orange", "twilight" -> TWILIGHT;
+            case "blue_lime", "azure" -> AZURE;
+            case "sand" -> SAND;
+            case "eclipse" -> ECLIPSE;
+            default -> FOREST;
+        };
     }
 }

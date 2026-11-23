@@ -1,6 +1,7 @@
 package com.foom.client;
 
 import com.foom.entity.CaterpillarVariant;
+import com.foom.entity.CaterpillarVisualTrait;
 import com.foom.item.CargoModuleItem.Type;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -10,22 +11,33 @@ import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.client.renderer.LightTexture;
 
 final class CaterpillarModel {
-    private static final Palette GREEN_YELLOW = new Palette(
-            0xFF8DAB51, 0xFF779248, 0xFF63833D, 0xFFE3CA84, 0xFFE1AE3D, 0xFFAFC967, 0xFFC49C49);
-    private static final Palette PURPLE_ORANGE = new Palette(
-            0xFF987ABF, 0xFF8763AC, 0xFF745499, 0xFFE1B590, 0xFFEF8942, 0xFFBA97DC, 0xFFD88B46);
-    private static final Palette BLUE_LIME = new Palette(
-            0xFF59B7C1, 0xFF489FAF, 0xFF3A8F9D, 0xFFD2E1A3, 0xFFC1DC57, 0xFF83CFD0, 0xFF91AC5B);
+    private static final Palette FOREST = new Palette(
+            0xFF8DAB51, 0xFF779248, 0xFF63833D, 0xFFEBD5A4, 0xFFBACA54,
+            0xFFAFC967, 0xFFC49C49, 0xFF775B36, 0xFF936837);
+    private static final Palette TWILIGHT = new Palette(
+            0xFF987ABF, 0xFF8763AC, 0xFF745499, 0xFFECC2A3, 0xFFEF8942,
+            0xFFBA97DC, 0xFFD88B46, 0xFF493451, 0xFF76568F);
+    private static final Palette AZURE = new Palette(
+            0xFF59B7C1, 0xFF489FAF, 0xFF3A8F9D, 0xFFD2E1A3, 0xFFC1DC57,
+            0xFF83CFD0, 0xFF91AC5B, 0xFF285963, 0xFF3B8191);
+    private static final Palette SAND = new Palette(
+            0xFFD2B48A, 0xFFC3A374, 0xFFAC895B, 0xFFF1DBAC, 0xFFE1A341,
+            0xFFE7CB9C, 0xFFD59245, 0xFF624731, 0xFF9E774A);
+    private static final Palette ECLIPSE = new Palette(
+            0xFF29292D, 0xFF232327, 0xFF1C1C20, 0xFF363437, 0xFF414147,
+            0xFF38383D, 0xFFAA1B2C, 0xFF1E1D20, 0xFF37373D);
     private static final int BONE = 0xFFE7D5AF;
-    private static final int FEET = 0xFF775B36;
-    private static final int ANTENNAE = 0xFF936837;
     private static final int EYE_RIM = 0xFF323044;
     private static final int PUPIL = 0xFF17131F;
     private static final int MOUTH = 0xFF4A3437;
     private static final int HIGHLIGHTS = 0xFFFFF9EA;
     private static final int SOFT_HIGHLIGHT = 0xFFB7BCD2;
+    private static final int ECLIPSE_PUPIL = 0xFFFF383F;
+    private static final int CRYSTAL = 0xFF67D8DE;
+    private static final int CRYSTAL_FACET = 0xFFB2F5EC;
     private static final int FUR_U = 64;
     private static final int LEATHER = 0xFF8D5830;
     private static final int STRAP = 0xFF5D3B26;
@@ -56,7 +68,7 @@ final class CaterpillarModel {
         PartDefinition segmentFur = add(parts, "segment_fur", CubeListBuilder.create().texOffs(FUR_U, 32)
                 .addBox(-8.35F, 10.4F, -5.0F, 2.1F, 2.2F, 2.5F)
                 .addBox(-7.65F, 12.55F, -4.25F, 1.85F, 2.6F, 2.0F)
-                .addBox(-8.10F, 8.1F, 2.4F, 1.7F, 2.0F, 2.4F)
+                .addBox(-8.10F, 8.1F, 3.0F, 1.7F, 2.0F, 1.9F)
                 .addBox(-7.5F, 11.6F, 4.15F, 1.9F, 2.4F, 1.7F)
                 .addBox(6.10F, 10.1F, 3.15F, 2.35F, 2.45F, 2.4F)
                 .addBox(5.85F, 12.5F, 2.85F, 1.75F, 2.6F, 1.8F)
@@ -102,10 +114,14 @@ final class CaterpillarModel {
             }
         }
         add(parts, "feet", feet);
-        add(parts, "back_bumps", CubeListBuilder.create().texOffs(0, 0)
-                .addBox(-6.25F, 14.38F, -5.35F, 1.3F, 0.66F, 1.45F)
-                .addBox(4.9F, 14.33F, 4.45F, 1.35F, 0.71F, 1.1F)
-                .addBox(-1.2F, 14.4F, -5.75F, 2.4F, 0.73F, 1.26F));
+        PartDefinition sideSpikes = add(parts, "side_spikes", CubeListBuilder.create());
+        for (int side : new int[]{-1, 1}) {
+            sideSpikes.addOrReplaceChild(side < 0 ? "left" : "right", CubeListBuilder.create().texOffs(0, 0)
+                            .addBox(-0.89F, -0.55F, -1.02F, 1.78F, 1.77F, 2.04F)
+                            .addBox(-0.62F, 1.1F, -0.72F, 1.24F, 1.42F, 1.44F)
+                            .addBox(-0.24F, 2.45F, -0.34F, 0.48F, 0.92F, 0.68F),
+                    PartPose.offsetAndRotation(side * 7.38F, 8.65F, -3.95F, 0, 0, -side * 0.69F));
+        }
         add(parts, "muzzle", CubeListBuilder.create().texOffs(0, 0)
                 .addBox(-4.65F, 5.0F, 6.95F, 9.3F, 2.7F, 1.05F)
                 .addBox(-3.65F, 4.65F, 7.5F, 7.3F, 2.65F, 0.95F)
@@ -115,6 +131,8 @@ final class CaterpillarModel {
                 .addBox(-1.75F, 5.77F, 8.64F, 0.4F, 0.27F, 0.14F)
                 .addBox(1.35F, 5.77F, 8.64F, 0.4F, 0.27F, 0.14F));
         add(parts, "grille", CubeListBuilder.create().texOffs(0, 0)
+                .addBox(-1.68F, 13.37F, 5.74F, 3.36F, 1.01F, 0.97F)
+                .addBox(-0.91F, 14.28F, 5.50F, 1.82F, 0.43F, 0.92F)
                 .addBox(-5.6F, 5.3F, 7.19F, 0.75F, 1.8F, 0.65F)
                 .addBox(4.85F, 5.3F, 7.19F, 0.75F, 1.8F, 0.65F)
                 .addBox(-5.05F, 4.47F, 7.55F, 1.87F, 0.68F, 0.63F)
@@ -137,6 +155,19 @@ final class CaterpillarModel {
         add(parts, "antenna_tips", CubeListBuilder.create().texOffs(0, 0)
                 .addBox(-4.85F, 15.9F, 2.72F, 0.8F, 0.85F, 1.05F)
                 .addBox(4.05F, 15.9F, 2.72F, 0.8F, 0.85F, 1.05F));
+        addLongAntenna(parts, "long_antenna_left", -1);
+        addLongAntenna(parts, "long_antenna_right", 1);
+        for (int side : new int[]{-1, 1}) {
+            String suffix = side < 0 ? "_left" : "_right";
+            PartPose pose = PartPose.offsetAndRotation(side * 4.67F, 13.73F, 5.85F, -0.18F, 0.34F * side, -0.16F * side);
+            parts.addOrReplaceChild("crystal" + suffix, CubeListBuilder.create().texOffs(0, 0)
+                    .addBox(-0.72F, -0.45F, -0.6F, 1.44F, 2.03F, 1.2F)
+                    .addBox(-0.48F, 1.5F, -0.42F, 0.96F, 0.67F, 0.84F)
+                    .addBox(-0.23F, 2.1F, -0.24F, 0.46F, 0.38F, 0.48F), pose);
+            parts.addOrReplaceChild("crystal_facet" + suffix, CubeListBuilder.create().texOffs(0, 0)
+                    .addBox(-0.5F, 0.05F, 0.57F, 0.28F, 1.33F, 0.05F)
+                    .addBox(-0.31F, 1.53F, 0.39F, 0.23F, 0.54F, 0.05F), pose);
+        }
         add(parts, "saddle_seat", CubeListBuilder.create().texOffs(0, 0)
                 .addBox(-4.6F, 14.45F, -6.35F, 9.2F, 0.7F, 5.4F)
                 .addBox(-3.95F, 15.1F, -6.3F, 7.9F, 0.9F, 1.0F)
@@ -192,6 +223,15 @@ final class CaterpillarModel {
                 PartPose.offsetAndRotation(side * 4.4F, 10.7F, 7.18F, 0, side * 0.29F, 0));
     }
 
+    private static void addLongAntenna(PartDefinition parts, String name, int side) {
+        float bend = side * 0.46F;
+        parts.addOrReplaceChild(name, CubeListBuilder.create().texOffs(0, 0)
+                        .addBox(-0.43F, -0.3F, -0.41F, 0.86F, 3.03F, 0.82F)
+                        .addBox(bend - 0.36F, 2.55F, -0.24F, 0.72F, 1.80F, 0.72F)
+                        .addBox(bend * 2 - 0.33F, 4.12F, -0.13F, 0.75F, 0.57F, 0.74F),
+                PartPose.offset(side * 3.2F, 14.56F, 2.65F));
+    }
+
     private static CubeListBuilder eyeDisc(float width, float height, float z, float depth) {
         // Stepped corners keep the eye rounded in silhouette using opaque voxel geometry.
         return CubeListBuilder.create().texOffs(0, 0)
@@ -202,28 +242,48 @@ final class CaterpillarModel {
                 .addBox(-width * 0.29F, height * 0.39F, z, width * 0.58F, height * 0.11F, depth);
     }
 
-    void renderHead(PoseStack poses, VertexConsumer vertices, int light, int overlay, CaterpillarVariant variant) {
+    void renderHead(PoseStack poses, VertexConsumer vertices, int light, int overlay,
+                    CaterpillarVariant variant, int traits, float antennaSway) {
         Palette palette = palette(variant);
-        renderBody(poses, vertices, light, overlay, palette, "head_shell", palette.head, "head_fur", "head_spots");
+        renderBody(poses, vertices, light, overlay, palette, "head_shell", palette.head, "head_fur", "head_spots", traits);
         draw("muzzle", poses, vertices, light, overlay, palette.belly);
-        draw("grille", poses, vertices, light, overlay, BONE);
-        draw("smile", poses, vertices, light, overlay, MOUTH);
+        if (CaterpillarVisualTrait.BONE_VISOR.isSet(traits)) {
+            draw("grille", poses, vertices, light, overlay, BONE);
+        }
+        boolean eclipse = variant == CaterpillarVariant.ECLIPSE;
+        draw("smile", poses, vertices, light, overlay, eclipse ? 0xFF181719 : MOUTH);
         drawEyes("eye_rim_left", "eye_rim_right", poses, vertices, light, overlay, EYE_RIM);
-        drawEyes("eye_iris_left", "eye_iris_right", poses, vertices, light, overlay, palette.iris);
-        drawEyes("eye_pupil_left", "eye_pupil_right", poses, vertices, light, overlay, PUPIL);
-        drawEyes("eye_highlight_left", "eye_highlight_right", poses, vertices, light, overlay, HIGHLIGHTS);
-        drawEyes("eye_glint_left", "eye_glint_right", poses, vertices, light, overlay, SOFT_HIGHLIGHT);
-        draw("antennae", poses, vertices, light, overlay, ANTENNAE);
-        draw("antenna_tips", poses, vertices, light, overlay, palette.spots);
+        int eyeLight = eclipse ? LightTexture.FULL_BRIGHT : light;
+        drawEyes("eye_iris_left", "eye_iris_right", poses, vertices, eyeLight, overlay, palette.iris);
+        drawEyes("eye_pupil_left", "eye_pupil_right", poses, vertices, eyeLight, overlay, eclipse ? ECLIPSE_PUPIL : PUPIL);
+        drawEyes("eye_highlight_left", "eye_highlight_right", poses, vertices, eyeLight, overlay, eclipse ? 0xFFFFC6BC : HIGHLIGHTS);
+        drawEyes("eye_glint_left", "eye_glint_right", poses, vertices, eyeLight, overlay, eclipse ? 0xFFFF7F75 : SOFT_HIGHLIGHT);
+        if (CaterpillarVisualTrait.LONG_ANTENNAE.isSet(traits)) {
+            ModelPart left = root.getChild("long_antenna_left");
+            ModelPart right = root.getChild("long_antenna_right");
+            left.zRot = 0.22F + antennaSway;
+            right.zRot = -0.22F + antennaSway;
+            left.render(poses, vertices, light, overlay, palette.antennae);
+            right.render(poses, vertices, light, overlay, palette.antennae);
+        } else {
+            draw("antennae", poses, vertices, light, overlay, palette.antennae);
+            draw("antenna_tips", poses, vertices, light, overlay, palette.spots);
+        }
+        if (CaterpillarVisualTrait.CRYSTAL_HORNS.isSet(traits)) {
+            drawEyes("crystal_left", "crystal_right", poses, vertices, light, overlay, CRYSTAL);
+            drawEyes("crystal_facet_left", "crystal_facet_right", poses, vertices, light, overlay, CRYSTAL_FACET);
+        }
     }
 
     void renderSegment(PoseStack poses, VertexConsumer vertices, int light, int overlay, int segment,
-                       CaterpillarVariant variant) {
+                       CaterpillarVariant variant, int traits) {
         Palette palette = palette(variant);
         renderBody(poses, vertices, light, overlay, palette, "segment_shell",
                 segment == 0 ? palette.middle : palette.tail, "segment_fur",
-                segment % 2 == 0 ? "front_spots" : "rear_spots");
-        draw("back_bumps", poses, vertices, light, overlay, BONE);
+                segment % 2 == 0 ? "front_spots" : "rear_spots", traits);
+        if (CaterpillarVisualTrait.SIDE_SPIKES.isSet(traits)) {
+            draw("side_spikes", poses, vertices, light, overlay, BONE);
+        }
     }
 
     void renderSaddle(PoseStack poses, VertexConsumer vertices, int light, int overlay) {
@@ -244,12 +304,16 @@ final class CaterpillarModel {
     }
 
     private void renderBody(PoseStack poses, VertexConsumer vertices, int light, int overlay,
-                            Palette palette, String shell, int shellColor, String fur, String spots) {
+                            Palette palette, String shell, int shellColor, String fur, String spots, int traits) {
         draw(shell, poses, vertices, light, overlay, shellColor);
         draw("belly", poses, vertices, light, overlay, palette.belly);
-        draw("feet", poses, vertices, light, overlay, FEET);
-        draw(fur, poses, vertices, light, overlay, palette.fur);
-        draw(spots, poses, vertices, light, overlay, palette.spots);
+        draw("feet", poses, vertices, light, overlay, palette.feet);
+        if (CaterpillarVisualTrait.FLUFFY_CREST.isSet(traits)) {
+            draw(fur, poses, vertices, light, overlay, palette.fur);
+        }
+        if (palette != ECLIPSE) {
+            draw(spots, poses, vertices, light, overlay, palette.spots);
+        }
     }
 
     private void drawEyes(String left, String right, PoseStack poses, VertexConsumer vertices, int light, int overlay, int color) {
@@ -263,13 +327,15 @@ final class CaterpillarModel {
 
     private static Palette palette(CaterpillarVariant variant) {
         return switch (variant) {
-            case GREEN_YELLOW -> GREEN_YELLOW;
-            case PURPLE_ORANGE -> PURPLE_ORANGE;
-            case BLUE_LIME -> BLUE_LIME;
+            case FOREST -> FOREST;
+            case TWILIGHT -> TWILIGHT;
+            case AZURE -> AZURE;
+            case SAND -> SAND;
+            case ECLIPSE -> ECLIPSE;
         };
     }
 
-    private record Palette(int head, int middle, int tail, int belly, int spots, int fur, int iris) {}
+    private record Palette(int head, int middle, int tail, int belly, int spots, int fur, int iris, int feet, int antennae) {}
 
     private record CargoColors(int box, int frame, int fittings) {}
 }

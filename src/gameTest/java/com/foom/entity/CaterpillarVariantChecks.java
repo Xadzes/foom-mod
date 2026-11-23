@@ -1,17 +1,28 @@
 package com.foom.entity;
 
+import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.List;
 
 import com.foom.Foom;
+import com.foom.equipment.EquipmentLayout.Address;
+import com.foom.equipment.EquipmentLayout.Point;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.SpawnPlacementTypes;
 import net.minecraft.world.entity.SpawnPlacements;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -45,14 +56,46 @@ public final class CaterpillarVariantChecks {
         helper.assertTrue(!SpawnPlacements.checkSpawnRules(Foom.CATERPILLAR.get(), level, MobSpawnType.NATURAL,
                 stone, level.getRandom()), "Natural spawn ignored the surface restriction");
 
-        Caterpillar caterpillar = helper.spawn(Foom.CATERPILLAR.get(), 5, 1, 4);
-        var seen = EnumSet.noneOf(CaterpillarVariant.class);
-        caterpillar.getRandom().setSeed(44156L);
-        for (int sample = 0; sample < 40; sample++) {
-            caterpillar.finalizeSpawn(level, level.getCurrentDifficultyAt(grass), MobSpawnType.NATURAL, null);
-            seen.add(caterpillar.getVariant());
+        Caterpillar foom = Foom.CATERPILLAR.get().create(level);
+        foom.finalizeSpawn(level, level.getCurrentDifficultyAt(grass), MobSpawnType.NATURAL, null);
+        var color = foom.getVariant();
+        int traits = foom.getVisualTraitMask();
+        for (int sample = 0; sample < 20; sample++) {
+            foom.finalizeSpawn(level, level.getCurrentDifficultyAt(grass), MobSpawnType.NATURAL, null);
+            helper.assertTrue(foom.getVariant() == color && foom.getVisualTraitMask() == traits,
+                    "An existing entity rerolled its appearance");
         }
-        helper.assertTrue(seen.equals(EnumSet.allOf(CaterpillarVariant.class)), "Missing random spawn variants");
+        helper.succeed();
+    }
+
+    @GameTest(template = "caterpillar_check")
+    public static void weightedAppearanceAllowsEveryCombination(GameTestHelper helper) {
+        int samples = 20_000;
+        var colors = new EnumMap<CaterpillarVariant, Integer>(CaterpillarVariant.class);
+        var masks = new HashSet<Integer>();
+        int[] counts = new int[4];
+        RandomSource random = RandomSource.create(44156L);
+        for (int sample = 0; sample < samples; sample++) {
+            colors.merge(CaterpillarVariant.random(random), 1, Integer::sum);
+            int mask = CaterpillarAppearance.randomTraits(random);
+            int count = Integer.bitCount(mask);
+            helper.assertTrue(count <= 3, "Generated more than three visual traits");
+            counts[count]++;
+            masks.add(mask);
+        }
+        int[] expectedColors = {30, 27, 27, 15, 1};
+        for (CaterpillarVariant variant : CaterpillarVariant.values()) {
+            int expected = samples * expectedColors[variant.ordinal()] / 100;
+            int tolerance = variant == CaterpillarVariant.ECLIPSE ? 60 : 320;
+            helper.assertTrue(Math.abs(colors.getOrDefault(variant, 0) - expected) < tolerance,
+                    "Unexpected color distribution: " + colors);
+        }
+        int[] expectedCounts = {10, 40, 35, 15};
+        for (int count = 0; count < counts.length; count++) {
+            helper.assertTrue(Math.abs(counts[count] - samples * expectedCounts[count] / 100) < 320,
+                    "Unexpected trait-count distribution");
+        }
+        helper.assertTrue(masks.size() == 26, "Some zero-to-three trait combinations were never generated: " + masks);
         helper.succeed();
     }
 
@@ -63,23 +106,59 @@ public final class CaterpillarVariantChecks {
         helper.assertTrue(copy != null, "Could not create the sync target");
         CompoundTag legacy = source.saveWithoutId(new CompoundTag());
         legacy.remove("Variant");
+        legacy.remove("VisualTraits");
         for (CaterpillarVariant variant : CaterpillarVariant.values()) {
             CompoundTag data = legacy.copy();
             data.putString("Variant", variant.id());
+            ListTag traits = new ListTag();
+            traits.add(StringTag.valueOf("long_antennae"));
+            traits.add(StringTag.valueOf("crystal_horns"));
+            traits.add(StringTag.valueOf("long_antennae"));
+            traits.add(StringTag.valueOf("unknown_trait"));
+            data.put("VisualTraits", traits);
             source.load(data);
-            helper.assertTrue(source.getVariant() == variant && source.saveWithoutId(new CompoundTag())
-                    .getString("Variant").equals(variant.id()), "Variant did not survive save and load");
+            var saved = source.saveWithoutId(new CompoundTag());
+            var expected = EnumSet.of(CaterpillarVisualTrait.LONG_ANTENNAE, CaterpillarVisualTrait.CRYSTAL_HORNS);
+            helper.assertTrue(source.getVariant() == variant && saved.getString("Variant").equals(variant.id())
+                    && source.getVisualTraits().equals(expected) && saved.getList("VisualTraits", Tag.TAG_STRING).size() == 2,
+                    "Appearance did not survive save and load");
             var updates = source.getEntityData().packDirty();
             if (updates != null) {
                 copy.getEntityData().assignValues(updates);
             }
-            helper.assertTrue(copy.getVariant() == variant, "Variant was not included in entity sync");
+            helper.assertTrue(copy.getVariant() == variant && copy.getVisualTraits().equals(expected),
+                    "Appearance was not included in entity sync");
         }
+        var legacyIds = List.of("", "unknown", "green_yellow", "purple_orange", "blue_lime");
+        var legacyColors = List.of(CaterpillarVariant.FOREST, CaterpillarVariant.FOREST, CaterpillarVariant.FOREST,
+                CaterpillarVariant.TWILIGHT, CaterpillarVariant.AZURE);
+        var migrated = EnumSet.of(CaterpillarVisualTrait.SIDE_SPIKES, CaterpillarVisualTrait.BONE_VISOR,
+                CaterpillarVisualTrait.FLUFFY_CREST);
+        for (int i = 0; i < legacyIds.size(); i++) {
+            legacy.putString("Variant", legacyIds.get(i));
+            source.load(legacy);
+            helper.assertTrue(source.getVariant() == legacyColors.get(i) && source.getVisualTraits().equals(migrated),
+                    "Legacy appearance was not migrated");
+        }
+        legacy.put("VisualTraits", new ListTag());
         source.load(legacy);
-        helper.assertTrue(source.getVariant() == CaterpillarVariant.GREEN_YELLOW, "Legacy saves lost their default color");
-        legacy.putString("Variant", "unknown");
-        source.load(legacy);
-        helper.assertTrue(source.getVariant() == CaterpillarVariant.GREEN_YELLOW, "Unknown color lacked a default");
+        source.load(source.saveWithoutId(new CompoundTag()));
+        helper.assertTrue(source.getVisualTraits().isEmpty(), "An explicitly trait-free foom received legacy traits");
+        helper.succeed();
+    }
+
+    @GameTest(template = "caterpillar_check")
+    public static void tamingAndCargoTransfersKeepAppearance(GameTestHelper helper) {
+        Caterpillar foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
+        int traits = CaterpillarVisualTrait.LONG_ANTENNAE.bit() | CaterpillarVisualTrait.CRYSTAL_HORNS.bit();
+        foom.setAppearance(CaterpillarVariant.ECLIPSE, traits);
+        var owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        foom.tame(owner);
+        Address slot = new Address(0, Point.TOP);
+        helper.assertTrue(foom.equipment().install(owner, slot, new ItemStack(Foom.CARGO_MODULE.get()))
+                && foom.equipment().remove(owner, slot).is(Foom.CARGO_MODULE.get()), "Cargo transfer did not work");
+        helper.assertTrue(foom.isTame() && foom.getVariant() == CaterpillarVariant.ECLIPSE
+                && foom.getVisualTraitMask() == traits, "Taming or equipment changed the appearance");
         helper.succeed();
     }
 }

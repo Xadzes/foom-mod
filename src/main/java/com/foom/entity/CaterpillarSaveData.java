@@ -32,7 +32,7 @@ final class CaterpillarSaveData {
             tag.put("CargoModules", modules);
         }
         caterpillar.equipment().saveExtra(tag);
-        tag.putString("Variant", caterpillar.getVariant().id());
+        CaterpillarAppearance.write(caterpillar, tag);
         tag.putInt("SegmentCount", caterpillar.getSegmentCount());
         tag.putInt("MaxSegments", caterpillar.getMaxSegments());
     }
@@ -42,7 +42,7 @@ final class CaterpillarSaveData {
         caterpillar.setSaddle(caterpillar.isTame() && saddle.is(Items.SADDLE) ? saddle.copyWithCount(1) : ItemStack.EMPTY);
         loadCargoModules(caterpillar, tag);
         caterpillar.equipment().loadExtra(tag);
-        caterpillar.setVariant(CaterpillarVariant.byId(tag.getString("Variant")));
+        CaterpillarAppearance.read(caterpillar, tag);
         int count = tag.getInt("SegmentCount");
         int maximum = tag.contains("MaxSegments", Tag.TAG_ANY_NUMERIC) ? tag.getInt("MaxSegments") : count;
         caterpillar.setSegmentCounts(count, maximum);

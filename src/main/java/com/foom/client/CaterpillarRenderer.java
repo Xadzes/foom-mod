@@ -53,6 +53,7 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
             float rearScale = Mth.clamp((180.0F - Math.abs(lookOffset)) / (180.0F - REAR_LOOK_START), 0.0F, 1.0F);
             float headRotation = neckRotation + headTurn * rearScale;
             CaterpillarVariant variant = caterpillar.getVariant();
+            int traits = caterpillar.getVisualTraitMask();
             float sway = MAX_SWAY * Mth.clamp(caterpillar.walkAnimation.speed(partialTick) * 2.0F, 0.0F, 1.0F);
             float phase = caterpillar.walkAnimation.position(partialTick) * 1.25F;
 
@@ -60,7 +61,7 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
             poses.mulPose(Axis.YP.rotationDegrees(headRotation));
             poses.translate(sway * Mth.sin(phase), 0.0, 0.0);
             poses.scale(Caterpillar.MODEL_SCALE, Caterpillar.MODEL_SCALE, Caterpillar.MODEL_SCALE);
-            model.renderHead(poses, vertices, light, overlay, variant);
+            model.renderHead(poses, vertices, light, overlay, variant, traits, sway * Mth.sin(phase + 0.5F));
             if (caterpillar.isSaddled()) {
                 model.renderSaddle(poses, vertices, light, overlay);
             }
@@ -77,7 +78,7 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                 poses.mulPose(Axis.YP.rotationDegrees(segmentRotation));
                 poses.translate(sway * Mth.sin(phase - SEGMENT_PHASE * (segment + 1)), 0.0, 0.0);
                 poses.scale(scale, scale, scale);
-                model.renderSegment(poses, buffers.getBuffer(renderType), light, overlay, segment, variant);
+                model.renderSegment(poses, buffers.getBuffer(renderType), light, overlay, segment, variant, traits);
                 CaterpillarEquipmentRenderer.renderSegment(model, caterpillar, segment, poses, buffers, renderType, light, overlay);
                 poses.popPose();
                 ahead = position;

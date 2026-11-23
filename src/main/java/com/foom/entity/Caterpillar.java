@@ -1,6 +1,7 @@
 package com.foom.entity;
 
 import java.util.List;
+import java.util.Set;
 
 import com.foom.Foom;
 import com.foom.FoomSounds;
@@ -71,6 +72,8 @@ public final class Caterpillar extends TamableAnimal implements HasCustomInvento
             SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> MAX_SEGMENTS =
             SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> VISUAL_TRAITS =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.INT);
 
     private final CaterpillarTrail trail = new CaterpillarTrail();
     private final CaterpillarPart[] bodyParts = new CaterpillarPart[MAX_BODY_SEGMENTS];
@@ -80,6 +83,7 @@ public final class Caterpillar extends TamableAnimal implements HasCustomInvento
     private ItemStack saddle = ItemStack.EMPTY;
     private final CaterpillarEquipment equipment = new CaterpillarEquipment(this);
     private boolean applyingCheckedMovement;
+    private boolean appearanceInitialized;
     private long nextAmbientSoundTime;
     private long nextStepSoundTime;
     private Vec3 movementStart = Vec3.ZERO;
@@ -137,10 +141,13 @@ public final class Caterpillar extends TamableAnimal implements HasCustomInvento
     @Override
     public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
                                         MobSpawnType spawnType, SpawnGroupData group) {
-        setVariant(CaterpillarVariant.random(getRandom()));
+        CaterpillarVariant variant = appearanceInitialized ? null : CaterpillarVariant.random(getRandom());
         int roll = getRandom().nextInt(10);
         int maxSegments = roll < 6 ? 3 : roll < 9 ? 4 : 5;
         setSegmentCounts(MIN_BODY_SEGMENTS, maxSegments);
+        if (variant != null) {
+            setAppearance(variant, CaterpillarAppearance.randomTraits(getRandom()));
+        }
         return super.finalizeSpawn(level, difficulty, spawnType, group);
     }
 
@@ -150,9 +157,10 @@ public final class Caterpillar extends TamableAnimal implements HasCustomInvento
         builder.define(SADDLED, false);
         builder.define(MODULE_TYPES, 0);
         builder.define(EQUIPMENT_VISUALS, new CompoundTag());
-        builder.define(VARIANT, CaterpillarVariant.GREEN_YELLOW.id());
+        builder.define(VARIANT, CaterpillarVariant.FOREST.id());
         builder.define(SEGMENT_COUNT, MIN_BODY_SEGMENTS);
         builder.define(MAX_SEGMENTS, MIN_BODY_SEGMENTS);
+        builder.define(VISUAL_TRAITS, 0);
     }
 
     @Override
@@ -185,8 +193,22 @@ public final class Caterpillar extends TamableAnimal implements HasCustomInvento
         return CaterpillarVariant.byId(entityData.get(VARIANT));
     }
 
-    void setVariant(CaterpillarVariant variant) {
+    public int getVisualTraitMask() {
+        return entityData.get(VISUAL_TRAITS);
+    }
+
+    public boolean hasVisualTrait(CaterpillarVisualTrait trait) {
+        return trait.isSet(getVisualTraitMask());
+    }
+
+    public Set<CaterpillarVisualTrait> getVisualTraits() {
+        return CaterpillarAppearance.traits(getVisualTraitMask());
+    }
+
+    void setAppearance(CaterpillarVariant variant, int traits) {
         entityData.set(VARIANT, variant.id());
+        entityData.set(VISUAL_TRAITS, traits);
+        appearanceInitialized = true;
     }
 
     public boolean isSaddled() {
