@@ -114,7 +114,8 @@ public final class Foom {
             ITEMS.register("concentrated_magic_crystal", () -> new MagicCrystalItem(3));
     public static final DeferredItem<SealedCargo> SEALED_CARGO = ITEMS.register("sealed_cargo", SealedCargo::new);
 
-    public Foom(IEventBus modBus) {
+    public Foom(IEventBus modBus, net.neoforged.fml.ModContainer container) {
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, FoomClientConfig.SPEC);
         ENTITY_TYPES.register(modBus);
         ITEMS.register(modBus);
         MENUS.register(modBus);

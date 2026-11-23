@@ -27,7 +27,6 @@ public final class ContractMarkers {
     private static final int SUBPIXELS = 3;
     private static final float STROKE = 1.0F / SUBPIXELS;
     private static final Glyph EXCLAMATION = Glyph.create("##", "##", "##", "##", "##", "..", "##");
-    private static final Glyph QUESTION = Glyph.create(".###.", "##.##", "...##", "..##.", "..##.", ".....", "..##.");
     private static final RenderType OUTLINE = layer("foom_contract_outline", RenderStateShard.NO_DEPTH_TEST);
     private static final RenderType FILL = layer("foom_contract_fill", RenderStateShard.LEQUAL_DEPTH_TEST);
 
@@ -39,10 +38,13 @@ public final class ContractMarkers {
             return;
         }
         var view = ContractClient.view();
+        if (view == null) return;
         Villager villager = ContractClient.trackedVillager();
-        if (view == null || villager == null) {
+        if (view.marker() == Marker.RECIPIENT) {
+            DeliveryMarker.render(event, view, villager);
             return;
         }
+        if (villager == null) return;
         var camera = event.getCamera();
         Vec3 offset = villager.getPosition(event.getPartialTick().getGameTimeDeltaPartialTick(false))
                 .subtract(camera.getPosition());
@@ -50,7 +52,7 @@ public final class ContractMarkers {
             return;
         }
 
-        Glyph glyph = view.marker() == Marker.SENDER ? EXCLAMATION : QUESTION;
+        Glyph glyph = EXCLAMATION;
         float scale = 0.9F / (glyph.height + 2 * STROKE);
         var poses = event.getPoseStack();
         poses.pushPose();

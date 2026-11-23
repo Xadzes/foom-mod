@@ -1,4 +1,11 @@
 {
+  "key.foom.contract_hud": "Toggle delivery HUD",
+  "foom.contract.distance": "%s blocks",
+  "foom.contract.hud_direction": "%s · %s",
+  "foom.contract.hud_overworld": "Delivery in the Overworld",
+  "foom.contract.hud_status": "%s · %s · %s",
+  "foom.contract.cargo_loaded": "Loaded",
+  "foom.contract.cargo_waiting": "Awaiting cargo",
   "block.foom.crystal_beacon": "Crystal Beacon",
   "foom.contract.beacon_inactive": "This beacon is not connected to a station.",
   "foom.contract.station_loading": "The destination is still loading. Try again when its residents are available.",

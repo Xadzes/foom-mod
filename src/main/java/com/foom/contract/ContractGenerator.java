@@ -4,6 +4,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Collection;
+import java.util.function.Predicate;
+import com.foom.crystal.CrystalNetworkData;
+import net.minecraft.world.level.Level;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -162,11 +166,11 @@ final class ContractGenerator {
 
     private Board board(ServerLevel level, UUID player, ContractSavedData data, ContractSavedData.Progress progress,
                         ContractVillageDirectory.Resident origin, long day, ContractVillageRoutes.Request request) {
-        var destinations = routes.lookup(level, origin.village(), request);
+        var destinations = routes.choices(level, origin.village(), request);
         if (destinations == null) {
             return null;
         }
-        Board result = generateBoard(level, player, origin, data.villages, destinations, day);
+        Board result = generateBoard(level, player, origin, data.villages, destinations, progress.recentVillages, day);
         if (!result.offers().isEmpty()) {
             progress.boards.values().removeIf(board -> board.day() != day);
             progress.boards.put(origin.id(), result);
@@ -175,16 +179,28 @@ final class ContractGenerator {
         return result;
     }
 
+    static UUID destinationId(CargoContract contract) {
+        return contract.villageId != null ? contract.villageId : CrystalNetworkData.nodeId(Level.OVERWORLD, contract.destination);
+    }
+
     static Board generateBoard(ServerLevel level, UUID owner, ContractVillageDirectory.Resident origin,
-                               ContractVillageDirectory villages, Map<ContractDifficulty, BlockPos> destinations, long day) {
+                               ContractVillageDirectory villages, Map<ContractDifficulty, List<BlockPos>> destinations,
+                               Collection<UUID> recent, long day) {
         List<CargoContract> offers = new ArrayList<>(3);
         RandomSource random = RandomSource.create(day ^ origin.id().getMostSignificantBits()
                 ^ origin.id().getLeastSignificantBits() ^ owner.getLeastSignificantBits());
         for (ContractDifficulty difficulty : ContractDifficulty.values()) {
-            var recipient = villages.destination(level, origin, difficulty);
-            BlockPos discovered = destinations.get(difficulty);
-            BlockPos destination = discovered != null ? discovered : recipient == null ? null : recipient.village();
-            if (recipient != null && !recipient.village().equals(destination)) recipient = null;
+            Predicate<BlockPos> fresh = pos -> !recent.contains(CrystalNetworkData.nodeId(level.dimension(), pos));
+            var routes = destinations.getOrDefault(difficulty, List.of());
+            BlockPos destination = routes.stream().filter(fresh).findFirst().orElse(null);
+            var recipient = villages.destination(level, origin, difficulty,
+                    destination == null ? fresh : destination::equals);
+            if (destination == null && recipient != null) destination = recipient.village();
+            if (destination == null && !routes.isEmpty()) destination = routes.getFirst();
+            if (destination == null) {
+                recipient = villages.destination(level, origin, difficulty, pos -> true);
+                if (recipient != null) destination = recipient.village();
+            }
             if (destination == null) {
                 continue;
             }
@@ -194,7 +210,7 @@ final class ContractGenerator {
                     origin.village(), destination, CargoContract.Goods.IRON, recipient == null ? "" : recipient.profession(),
                     5 + random.nextInt(26), difficulty.rewardAt(distance));
             offer.villageDestination = true;
-            offer.villageId = com.foom.crystal.CrystalNetworkData.nodeId(level.dimension(), destination);
+            offer.villageId = CrystalNetworkData.nodeId(level.dimension(), destination);
             offer.villageDimension = level.dimension().location();
             offer.difficulty = difficulty;
             offer.remaining = difficulty.deliveryTicks();

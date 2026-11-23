@@ -8,6 +8,7 @@ import com.foom.contract.ContractNetwork.View;
 import com.foom.contract.ContractVillagers;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.Objects;
+import java.util.Locale;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -41,6 +42,10 @@ public final class ContractClient {
                     && isConflictContextAndModifierActive();
         }
     };
+    private static final KeyMapping HUD_TOGGLE = new KeyMapping("key.foom.contract_hud", KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F8, "key.categories.foom");
+    private static final String[] HEADINGS = {"s", "sw", "w", "nw", "n", "ne", "e", "se"};
+    private static boolean hudVisible = true;
     private static View view;
     private static Villager trackedVillager;
     private static Vec3 lastRecipientPosition;
@@ -107,6 +112,7 @@ public final class ContractClient {
     @SubscribeEvent
     public static void registerKey(RegisterKeyMappingsEvent event) {
         event.register(INTERACT);
+        event.register(HUD_TOGGLE);
     }
 
     @SubscribeEvent
@@ -133,6 +139,7 @@ public final class ContractClient {
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
+        while (HUD_TOGGLE.consumeClick()) hudVisible = !hudVisible;
         while (INTERACT.consumeClick()) {
             // The GLFW press is handled above. Drain click counts from key repeats.
         }
@@ -171,17 +178,37 @@ public final class ContractClient {
 
     private static void renderHud(GuiGraphics graphics, float partialTick) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (view == null || view.marker() != Marker.RECIPIENT || minecraft.options.hideGui) {
-            return;
+        if (!hudVisible || view == null || view.marker() != Marker.RECIPIENT || minecraft.options.hideGui
+                || minecraft.player == null) return;
+        boolean overworld = minecraft.player.level().dimension() == Level.OVERWORLD;
+        Vec3 player = minecraft.player.getPosition(partialTick);
+        Vec3 target = recipientPosition(partialTick);
+        Component direction = overworld
+                ? Component.translatable("foom.contract.hud_direction", Component.translatable(
+                        "foom.crystal_network.direction." + heading(player, target)),
+                        Component.translatable("foom.contract.distance", distanceTo(player, target)))
+                : Component.translatable("foom.contract.hud_overworld");
+        String tier = view.details().difficulty();
+        Component difficulty = Component.translatable(tier.isEmpty() ? "foom.contract.legacy"
+                : "foom.contract.difficulty." + tier.toLowerCase(Locale.ROOT));
+        Component status = Component.translatable("foom.contract.hud_status", difficulty,
+                CargoContract.formatTime(view.remaining()),
+                Component.translatable(view.loaded() ? "foom.contract.cargo_loaded" : "foom.contract.cargo_waiting"));
+        int width = Math.max(minecraft.font.width(direction), minecraft.font.width(status));
+        graphics.fill(7, 7, 15 + width, 35, 0xAC170D21);
+        graphics.drawString(minecraft.font, direction, 11, 11, 0xFFF0D9FF);
+        graphics.drawString(minecraft.font, status, 11, 23, view.remaining() <= 1200 ? 0xFFFF7777 : 0xFFE9B9FF);
+        if (view.loaded() && overworld) {
+            ContractCompass.render(graphics, player, target, minecraft.gameRenderer.getMainCamera().getYRot());
         }
-        Component line = Component.translatable(view.loaded() ? "foom.contract.hud_loaded" : "foom.contract.hud_waiting",
-                CargoContract.formatTime(view.remaining()));
-        int width = minecraft.font.width(line);
-        graphics.fill(7, 7, 15 + width, 23, 0xAC170D21);
-        graphics.drawString(minecraft.font, line, 11, 11, view.remaining() <= 1200 ? 0xFFFF7777 : 0xFFE9B9FF);
-        if (view.loaded() && minecraft.player != null && minecraft.player.level().dimension() == Level.OVERWORLD) {
-            ContractCompass.render(graphics, minecraft.player.getPosition(partialTick), recipientPosition(partialTick),
-                    minecraft.gameRenderer.getMainCamera().getYRot());
-        }
+    }
+
+    static int distanceTo(Vec3 source, Vec3 target) {
+        return (int) Math.round(Math.hypot(target.x - source.x, target.z - source.z));
+    }
+
+    private static String heading(Vec3 source, Vec3 target) {
+        double angle = Math.atan2(source.x - target.x, target.z - source.z);
+        return HEADINGS[Math.floorMod((int) Math.round(angle / (Math.PI / 4)), HEADINGS.length)];
     }
 }

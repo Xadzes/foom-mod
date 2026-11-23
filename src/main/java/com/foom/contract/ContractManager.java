@@ -422,6 +422,7 @@ public final class ContractManager {
         mount.setContractCargo(contract.berth.segment(), ItemStack.EMPTY);
         contract.berth = null;
         contract.status = CargoContract.Status.COMPLETED;
+        progress.rememberVillage(ContractGenerator.destinationId(contract));
         contract.finishedAt = player.server.overworld().getGameTime();
         ContractAmbushes.finish(player.server.overworld(), contract);
         int featherChance = contract.featherChance();

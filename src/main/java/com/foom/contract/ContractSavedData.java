@@ -1,7 +1,9 @@
 package com.foom.contract;
 
 import com.mojang.logging.LogUtils;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -30,6 +32,12 @@ final class ContractSavedData extends SavedData {
         long stationOfferUntil;
         BlockPos stationOfferBeacon;
         UUID stationOffer;
+        final Deque<UUID> recentVillages = new ArrayDeque<>(3);
+
+        void rememberVillage(UUID village) {
+            recentVillages.addFirst(village);
+            if (recentVillages.size() > 3) recentVillages.removeLast();
+        }
         final Map<UUID, ContractGenerator.Board> boards = new HashMap<>();
     }
 
@@ -93,6 +101,9 @@ final class ContractSavedData extends SavedData {
                 boards.add(saved);
             });
             entry.put("Boards", boards);
+            ListTag recent = new ListTag();
+            progress.recentVillages.forEach(village -> recent.add(new net.minecraft.nbt.IntArrayTag(net.minecraft.core.UUIDUtil.uuidToIntArray(village))));
+            entry.put("RecentVillages", recent);
             entries.add(entry);
         });
         tag.put("Players", entries);
@@ -143,6 +154,14 @@ final class ContractSavedData extends SavedData {
                     }
                 }
                 progress.boards.put(sender, new ContractGenerator.Board(saved.getLong("Day"), List.copyOf(offers)));
+            }
+            var recent = entry.getList("RecentVillages", Tag.TAG_INT_ARRAY);
+            for (int index = Math.min(3, recent.size()) - 1; index >= 0; index--) {
+                int[] id = recent.getIntArray(index);
+                if (id.length == 4) progress.rememberVillage(net.minecraft.core.UUIDUtil.uuidFromIntArray(id));
+            }
+            if (recent.isEmpty() && progress.contract != null && progress.contract.status == CargoContract.Status.COMPLETED) {
+                progress.rememberVillage(ContractGenerator.destinationId(progress.contract));
             }
             data.players.put(owner, progress);
         }

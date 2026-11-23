@@ -1,4 +1,11 @@
 {
+  "key.foom.contract_hud": "Показать или скрыть HUD доставки",
+  "foom.contract.distance": "%s бл.",
+  "foom.contract.hud_direction": "%s · %s",
+  "foom.contract.hud_overworld": "Доставка в Верхнем мире",
+  "foom.contract.hud_status": "%s · %s · %s",
+  "foom.contract.cargo_loaded": "Груз погружен",
+  "foom.contract.cargo_waiting": "Ожидает груза",
   "block.foom.crystal_beacon": "Кристальный маяк",
   "foom.contract.beacon_inactive": "Этот маяк не подключён к станции.",
   "foom.contract.station_loading": "Деревня ещё загружается. Попробуй снова, когда жители загрузятся.",

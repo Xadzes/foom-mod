@@ -242,6 +242,26 @@ public final class CaterpillarChecks {
         return mob;
     }
 
+    @GameTest(template = "caterpillar_check", timeoutTicks = 140)
+    public static void riddenCaterpillarCannotAutoClimbFences(GameTestHelper helper) {
+        for (int x = 1; x <= 9; x++) {
+            for (int z = 1; z <= 8; z++) {
+                helper.setBlock(x, 0, z, Blocks.STONE);
+                if (x == 7) helper.setBlock(x, 1, z, Blocks.OAK_FENCE);
+            }
+        }
+        Caterpillar mob = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
+        Player rider = mount(helper, mob);
+        double levelY = mob.getY();
+        double fenceX = helper.absolutePos(new BlockPos(7, 1, 4)).getX() + 0.375;
+        rider.zza = 1.0F;
+        helper.succeedWhen(() -> {
+            helper.assertTrue(helper.getTick() > 80, "Waiting for the mount to reach the fence");
+            helper.assertTrue(Math.abs(mob.getY() - levelY) < 0.01 && mob.getBoundingBox().maxX <= fenceX + 0.001
+                    && mob.getBoundingBox().maxX > fenceX - 0.3, "The mount climbed or clipped through a fence");
+        });
+    }
+
     @GameTest(template = "caterpillar_check", timeoutTicks = 160)
     public static void tailOverlapDoesNotCancelOneBlockClimb(GameTestHelper helper) {
         assertTailOverlapDoesNotCancelClimb(helper, 1);

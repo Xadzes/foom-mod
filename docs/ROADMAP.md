@@ -33,7 +33,7 @@ FOOM is a game about **dangerous deliveries through a magical post-apocalyptic w
 
 ## 3. Current status
 
-**Current local build** — FOOM **0.6.6**, Minecraft Java **1.21.1**, NeoForge **21.1.266**.
+**Current local build** — FOOM **0.6.7**, Minecraft Java **1.21.1**, NeoForge **21.1.266**.
 
 ### Rideable fooms and equipment
 
@@ -45,7 +45,8 @@ FOOM is a game about **dangerous deliveries through a magical post-apocalyptic w
 
 ### Delivery contracts and economy
 
-- The starter quest leads to village contracts with sender `!` and recipient `?` markers, Shift+T interaction, a contract screen, and a HUD. Marker outlines are visible through blocks within **64 blocks** while the villager is tracked. Loaded cargo activates the direction compass with a gold tip and outline.
+- The starter quest uses a sender `!` marker and Shift+T interaction. Active deliveries show a rotating marker with distance within **72 blocks** of the recipient or the destination village. The HUD shows direction, distance, server time, difficulty, and cargo state. **F8** toggles the HUD and compass by default.
+- New offers prefer confirmed destinations outside the player's last three successful deliveries. History is saved per player. Existing offers keep their original routes and repeats are allowed when the search finds no alternative.
 - All 13 working vanilla professions and the Foom Master use a shared catalog of **84 localized cargo templates**, split evenly between three difficulties. Personal boards offer up to one job per difficulty per server game day. Accepting a new job requires a nearby owned foom with a free contract slot.
 - New contracts use **15 / 25 / 40 minutes** of running server game time, including time offline. Existing contracts retain their **24,000 online ticks** and original reward rules. Sealed cargo remains bound to its owner and module slot. Successful delivery pays emeralds once and can award one Aether Feather at **0% / 15% / 35%**, respectively.
 - The first village can offer a route to an unvisited village. The server caches a bounded search for confirmed village structures and checks at most one candidate per tick. Unknown candidates are checked up to the structure-start stage through Minecraft’s scheduled chunk tasks, with one such probe in flight on the server. When no resident is known, the delivery is assigned to the village and a real villager is picked on arrival. Delivery validates the original target village.
@@ -60,6 +61,8 @@ FOOM is a game about **dangerous deliveries through a magical post-apocalyptic w
 - While ridden, fooms clear obstructing natural leaves near the head and trailing segments, subject to block protection, loaded chunks, and the `foomCaterpillarClearsVegetation` gamerule, which is enabled by default in new worlds. Clearing leaves produces no drops, experience, or healing. The eating sound has a 30-tick cooldown.
 - Owners can heal their tamed fooms with small, medium, and large crystals for **4 / 10 / 20 HP**, capped at maximum health. Successful healing consumes one crystal in survival.
 - Fooms can climb ledges up to **two blocks on land** and **three blocks from water**. Water climbing checks clearance for the mount and rider. Head rotation is limited to **65° per side**. In 0.5.5, lateral sway runs at half the previous rate and peaks at **0.035 blocks**.
+- Third-person riding zoom increases by **35%** over **400 ms** and recedes when dismounting. The vanilla camera still clips against walls. The effect can be disabled with `mountCameraZoom` in the client config.
+- Land climbing rises in smaller increments and cancels when the rider stops or turns away. Fences, fence gates with blocking collision, and walls cannot serve as automatic step surfaces.
 - Automatic trunk avoidance while ridden is still planned. Dense-forest trips with three- and five-segment fooms still need manual verification.
 
 ### Crystal ecology
@@ -70,6 +73,7 @@ FOOM is a game about **dangerous deliveries through a magical post-apocalyptic w
 
 ### Verification
 
+- `gradlew build` and all **74 GameTests** passed for the local 0.6.7 P0 build. A client test scene confirmed a third-person distance of 4.0 blocks on foot and 5.4 blocks mounted, vanilla wall clipping, and a return to 4.0 blocks after dismount. The marker and HUD were visible during the test contract and cleared after completion.
 - `gradlew build` and all **71 GameTests** passed for 0.6.6. The dedicated GameTest server covered village generation, station registration and persistence, the Master’s job site, route authorization, and one-time fallback delivery. The full hand-played station-to-station ride in a fresh world remains open.
 - The 0.6.6 station integration check found one non-overlapping station, a live Foom Master, and an active node at each of 14 sampled vanilla villages. The three fresh normal-world seeds were `13731`, `420660`, and `-4381902`, covering all five village styles.
 - `gradlew build` and all **68 GameTests** passed for the local 0.6.5 build with first-village routing. A fresh normal world also verified that a farmer offers a delivery before the destination chunk and villager load, that a native villager is assigned on arrival, and that delivery pays out. This client test used teleportation between villages. GitHub Actions is configured to run both automated checks on pushes and pull requests.

@@ -90,11 +90,11 @@ final class ContractVillageDirectory {
                 && resident.village.equals(villageOf(level, villager));
     }
 
-    Resident destination(ServerLevel level, Resident sender, ContractDifficulty difficulty) {
+    Resident destination(ServerLevel level, Resident sender, ContractDifficulty difficulty, java.util.function.Predicate<BlockPos> eligible) {
         return residents.values().stream()
                 .filter(resident -> !resident.village.equals(sender.village))
                 .filter(resident -> difficulty.accepts(Math.sqrt(VillageSearch.distanceSquared(sender.village, resident.village))))
-                .filter(resident -> available(level, resident))
+                .filter(resident -> eligible.test(resident.village) && available(level, resident))
                 .min(Comparator.<Resident, Boolean>comparing(resident -> !resident.profession.equals(sender.profession))
                         .thenComparingLong(resident -> VillageSearch.distanceSquared(sender.village, resident.village))
                         .thenComparing(Resident::id))

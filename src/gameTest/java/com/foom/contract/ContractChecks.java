@@ -473,7 +473,7 @@ public final class ContractChecks {
         for (String profession : PROFESSION_IDS) {
             UUID sender = UUID.randomUUID();
             var origin = new ContractVillageDirectory.Resident(sender, BlockPos.ZERO, profession, null);
-            helper.assertTrue(ContractGenerator.generateBoard(helper.getLevel(), owner, origin, data.villages, Map.of(), 9).offers().isEmpty(),
+            helper.assertTrue(ContractGenerator.generateBoard(helper.getLevel(), owner, origin, data.villages, Map.of(), List.of(), 9).offers().isEmpty(),
                     "Created an offer without a known destination");
         }
         UUID sameProfession = UUID.randomUUID();
@@ -488,7 +488,7 @@ public final class ContractChecks {
         for (String profession : PROFESSION_IDS) {
             UUID sender = UUID.randomUUID();
             var origin = new ContractVillageDirectory.Resident(sender, BlockPos.ZERO, profession, null);
-            var board = ContractGenerator.generateBoard(helper.getLevel(), owner, origin, data.villages, Map.of(), 9);
+            var board = ContractGenerator.generateBoard(helper.getLevel(), owner, origin, data.villages, Map.of(), List.of(), 9);
             helper.assertTrue(board.offers().size() == 3 && board.offers().get(0).recipient.equals(
                     profession.equals("minecraft:farmer") ? sameProfession : fallback),
                     "Wrong route count or same-profession priority");
@@ -621,6 +621,50 @@ public final class ContractChecks {
         ContractAmbushes.finish(helper.getLevel(), setup.contract);
         helper.assertTrue(enemy.isRemoved() && setup.contract.ambush.activeGroupMembers().isEmpty(),
                 "Ending an encounter left a live member or pending state");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void newBoardsAvoidLastThreeDeliveriesAndAllowRepeatsWhenNeeded(GameTestHelper helper) {
+        var data = new ContractSavedData();
+        UUID owner = UUID.randomUUID();
+        UUID stranger = UUID.randomUUID();
+        data.begin(owner);
+        data.begin(stranger);
+        var level = helper.getLevel();
+        var anchor = BlockPos.ZERO;
+        var origin = new ContractVillageDirectory.Resident(UUID.randomUUID(), anchor, "minecraft:farmer", null);
+        var choices = List.of(anchor.offset(240, 0, 0), anchor.offset(320, 0, 0),
+                anchor.offset(400, 0, 0), anchor.offset(480, 0, 0));
+        var history = data.players.get(owner);
+        history.rememberVillage(CrystalNetworkData.nodeId(level.dimension(), anchor.offset(560, 0, 0)));
+        for (BlockPos choice : choices.subList(0, 3)) {
+            history.rememberVillage(CrystalNetworkData.nodeId(level.dimension(), choice));
+        }
+        var restored = reload(helper, data);
+        var recent = restored.players.get(owner).recentVillages;
+        var routes = Map.of(ContractDifficulty.EASY, choices);
+        var offer = ContractGenerator.generateBoard(level, owner, origin, data.villages, routes, recent, 0).offers().getFirst();
+        var other = ContractGenerator.generateBoard(level, stranger, origin, data.villages, routes,
+                restored.players.get(stranger).recentVillages, 0).offers().getFirst();
+        var repeat = ContractGenerator.generateBoard(level, owner, origin, data.villages,
+                Map.of(ContractDifficulty.EASY, choices.subList(0, 3)), recent, 0).offers().getFirst();
+        helper.assertTrue(recent.size() == 3 && offer.destination.equals(choices.getLast())
+                && other.destination.equals(choices.getFirst()) && repeat.destination.equals(choices.getFirst()),
+                "Route choice did not respect private recent history or the fallback rule");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void activePresentationUsesServerTimeAndClearsOnCompletion(GameTestHelper helper) {
+        Setup setup = setup(helper);
+        setup.contract.remaining = 897;
+        var active = ContractNetwork.view(setup.contract, false);
+        helper.assertTrue(active.marker() == Marker.RECIPIENT && active.remaining() == 897
+                && active.details().remaining() == 897, "Delivery presentation differs from the server timer");
+        setup.contract.status = Status.COMPLETED;
+        helper.assertTrue(ContractNetwork.view(setup.contract, false).marker() == Marker.NONE,
+                "The delivery marker or HUD survived completion");
         helper.succeed();
     }
 
