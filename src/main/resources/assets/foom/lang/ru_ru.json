@@ -1,4 +1,5 @@
 {
+  "itemGroup.foom": "FOOM",
   "container.foom.equipment": "Снаряжение фуума",
   "foom.equipment.segments": "Сегменты",
   "foom.equipment.segment_count": "Сегментов тела: %s",

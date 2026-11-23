@@ -9,7 +9,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
@@ -18,7 +17,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -76,26 +74,6 @@ public final class FoomEconomy {
         SERIALIZERS.register(bus);
         FoomMaster.register(bus);
         PlacedLogs.register(bus);
-        bus.addListener(FoomEconomy::creativeTabs);
-    }
-
-    private static void creativeTabs(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey().equals(CreativeModeTabs.INGREDIENTS)) {
-            event.accept(FOOM_CRYSTAL.get());
-            event.accept(LIVING_FOLIAGE.get());
-            event.accept(AETHER_FEATHER.get());
-            event.accept(CRYSTAL_CORE.get());
-        } else if (event.getTabKey().equals(CreativeModeTabs.NATURAL_BLOCKS)) {
-            event.accept(FOOM_CRYSTAL_ORE_ITEM.get());
-        } else if (event.getTabKey().equals(CreativeModeTabs.TOOLS_AND_UTILITIES)) {
-            event.accept(TREE_EATER.get());
-            event.accept(WATER_WALKERS.get());
-            event.accept(FEATHER_GLIDER.get());
-            event.accept(LAVA_WALKERS.get());
-            event.accept(ICARUS_WINGS.get());
-        } else if (event.getTabKey().equals(CreativeModeTabs.FUNCTIONAL_BLOCKS)) {
-            event.accept(CRYSTAL_WORKBENCH_ITEM.get());
-        }
     }
 
     private FoomEconomy() {}

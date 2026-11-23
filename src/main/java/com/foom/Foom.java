@@ -12,14 +12,17 @@ import com.foom.item.CargoModuleItem.Type;
 import com.foom.item.MagicCrystalItem;
 import com.foom.menu.CargoMenu;
 import com.foom.menu.EquipmentMenu;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.SpawnPlacementTypes;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.inventory.MenuType;
-import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -27,7 +30,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -44,6 +46,17 @@ public final class Foom {
             DeferredRegister.create(Registries.ENTITY_TYPE, MOD_ID);
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MOD_ID);
     private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MOD_ID);
+    private static final DeferredRegister<CreativeModeTab> CREATIVE_TABS =
+            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MOD_ID);
+
+    private static final DeferredHolder<CreativeModeTab, CreativeModeTab> FOOM_TAB =
+            CREATIVE_TABS.register("foom", () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.foom"))
+                    .icon(() -> new ItemStack(FoomEconomy.FOOM_CRYSTAL.get()))
+                    .displayItems((parameters, output) -> BuiltInRegistries.ITEM.entrySet().stream()
+                            .filter(entry -> MOD_ID.equals(entry.getKey().location().getNamespace()))
+                            .forEach(entry -> output.accept(entry.getValue())))
+                    .build());
 
     public static final DeferredHolder<EntityType<?>, EntityType<Caterpillar>> CATERPILLAR =
             ENTITY_TYPES.register("caterpillar", id -> EntityType.Builder
@@ -105,10 +118,10 @@ public final class Foom {
         ENTITY_TYPES.register(modBus);
         ITEMS.register(modBus);
         MENUS.register(modBus);
+        CREATIVE_TABS.register(modBus);
         FoomSounds.register(modBus);
         FoomEconomy.register(modBus);
         modBus.addListener(Foom::registerAttributes);
-        modBus.addListener(Foom::addCreativeItems);
         modBus.addListener(Foom::registerSpawnPlacements);
         modBus.addListener(ContractNetwork::register);
     }
@@ -126,21 +139,5 @@ public final class Foom {
                 Animal::checkAnimalSpawnRules, RegisterSpawnPlacementsEvent.Operation.REPLACE);
         event.register(CRYSTALLIX.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 net.minecraft.world.entity.monster.Monster::checkMonsterSpawnRules, RegisterSpawnPlacementsEvent.Operation.REPLACE);
-    }
-
-    private static void addCreativeItems(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey().equals(CreativeModeTabs.SPAWN_EGGS)) {
-            event.accept(CATERPILLAR_SPAWN_EGG.get());
-            event.accept(BONE_GUARDIAN_FOOM_SPAWN_EGG.get());
-            event.accept(CRYSTALLIX_SPAWN_EGG.get());
-        } else if (event.getTabKey().equals(CreativeModeTabs.TOOLS_AND_UTILITIES)) {
-            event.accept(CARGO_MODULE.get());
-            event.accept(IRON_CARGO_MODULE.get());
-            event.accept(DIAMOND_CARGO_MODULE.get());
-        } else if (event.getTabKey().equals(CreativeModeTabs.INGREDIENTS)) {
-            event.accept(SMALL_MAGIC_CRYSTAL.get());
-            event.accept(SATURATED_MAGIC_CRYSTAL.get());
-            event.accept(CONCENTRATED_MAGIC_CRYSTAL.get());
-        }
     }
 }
