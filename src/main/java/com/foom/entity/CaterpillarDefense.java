@@ -8,7 +8,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.level.ClipContext;
@@ -37,6 +36,10 @@ final class CaterpillarDefense {
         guardian = mount instanceof BoneGuardianFoom;
     }
 
+    boolean defending() {
+        return threat != null && threat.isAlive() && (canShoot() || spikes());
+    }
+
     void tick(ServerLevel level) {
         long now = level.getGameTime();
         if (now >= nextScan) {
@@ -59,6 +62,7 @@ final class CaterpillarDefense {
             }
         }
         if (threat == null || !isThreat(threat, mount.getOwner())) {
+            threat = null;
             cancelCharge();
             return;
         }
@@ -71,7 +75,7 @@ final class CaterpillarDefense {
             cancelCharge();
             if (now >= nextAttack) {
                 mount.doHurtTarget(threat);
-                nextAttack = now + (guardian ? 50 : 40);
+                nextAttack = now + CaterpillarStats.defenseCooldown(mount);
             }
             return;
         }
@@ -85,9 +89,9 @@ final class CaterpillarDefense {
             releaseAt = Math.max(now + HORN_CHARGE_TIME, nextAttack);
         } else if (now >= releaseAt) {
             cancelCharge();
-            float damage = guardian ? (float) mount.getAttributeValue(Attributes.ATTACK_DAMAGE) : CrystallixShard.DAMAGE;
+            float damage = CaterpillarStats.defenseShotDamage(mount);
             if (CrystallixShard.fireDefense(level, mount, threat, shotOrigin(), damage)) {
-                nextAttack = now + (guardian ? 50 : 40);
+                nextAttack = now + CaterpillarStats.defenseCooldown(mount);
             }
         }
     }

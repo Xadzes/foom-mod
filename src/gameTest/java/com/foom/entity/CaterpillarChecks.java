@@ -49,6 +49,9 @@ public final class CaterpillarChecks {
                 new BlockHitResult(start, Direction.UP, floor, false))).consumesAction() && egg.isEmpty(),
                 "Egg did not spawn and consume itself");
         Caterpillar mob = helper.findOneEntity(Foom.CATERPILLAR.get());
+        mob.setGenome(CaterpillarGenome.LEGACY);
+        mob.setSegmentCounts(3, 3);
+        mob.setHealth(mob.getMaxHealth());
         ItemStack saddle = new ItemStack(Items.SADDLE);
         saddle.set(DataComponents.CUSTOM_NAME, Component.literal("Courier saddle"));
         stranger.setItemInHand(HAND, saddle.copy());

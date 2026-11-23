@@ -50,7 +50,9 @@ final class CaterpillarAppearance {
     static void write(Caterpillar caterpillar, CompoundTag tag) {
         tag.putString("Variant", caterpillar.getVariant().id());
         tag.putString("EyeShape", caterpillar.getEyeShape().id());
-        if (caterpillar.hasBombardierOrgan()) tag.putBoolean("BombardierOrgan", true);
+        if (!caterpillar.genome().equals(CaterpillarGenome.LEGACY)) {
+            tag.put("Genome", caterpillar.genome().save());
+        }
         ListTag traits = new ListTag();
         int mask = caterpillar.getVisualTraitMask();
         for (var trait : TRAIT_TYPES) {
@@ -75,7 +77,22 @@ final class CaterpillarAppearance {
             }
         }
         caterpillar.setAppearance(CaterpillarVariant.byId(tag.getString("Variant")), mask);
-        caterpillar.setHeadAnatomy(CaterpillarEyeShape.byId(tag.getString("EyeShape")),
-                tag.getBoolean("BombardierOrgan"));
+        var genome = CaterpillarGenome.load(tag.getCompound("Genome"));
+        caterpillar.setEyeShape(CaterpillarEyeShape.byId(tag.getString("EyeShape")));
+        if (tag.getBoolean("BombardierOrgan")) genome = genome.withBombardier(true);
+        int fixed = genome.form().fixedSegments;
+        if (fixed != 0 && (hasEquipmentPast(tag, "CargoModules", fixed)
+                || hasEquipmentPast(tag, "MountedEquipment", fixed))) {
+            genome = new CaterpillarGenome(genome.body(), CaterpillarGenome.Form.LAND, genome.organs(), genome.scale());
+        }
+        caterpillar.setGenome(genome);
+    }
+
+    private static boolean hasEquipmentPast(CompoundTag tag, String key, int segmentCount) {
+        for (var value : tag.getList(key, Tag.TAG_COMPOUND)) {
+            int segment = ((CompoundTag) value).getInt("Segment");
+            if (segment >= segmentCount && segment < Caterpillar.MAX_BODY_SEGMENTS) return true;
+        }
+        return false;
     }
 }

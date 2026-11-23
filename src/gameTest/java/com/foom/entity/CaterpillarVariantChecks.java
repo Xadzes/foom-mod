@@ -114,9 +114,9 @@ public final class CaterpillarVariantChecks {
             counts[count]++;
             masks.add(mask);
         }
-        int[] expectedColors = {30, 27, 27, 15, 1};
+        double[] expectedColors = {23.10, 20.79, 20.79, 11.55, 0.77, 8, 5, 10};
         for (CaterpillarVariant variant : CaterpillarVariant.values()) {
-            int expected = samples * expectedColors[variant.ordinal()] / 100;
+            double expected = samples * expectedColors[variant.ordinal()] / 100;
             int tolerance = variant == CaterpillarVariant.ECLIPSE ? 60 : 320;
             helper.assertTrue(Math.abs(colors.getOrDefault(variant, 0) - expected) < tolerance,
                     "Unexpected color distribution: " + colors);

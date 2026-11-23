@@ -22,7 +22,7 @@ final class CaterpillarTaming {
             return heal(caterpillar, player, held, crystal);
         }
         int requiredTier = caterpillar instanceof BoneGuardianFoom ? 3
-                : caterpillar.getSegmentCount() - Caterpillar.MIN_BODY_SEGMENTS + 1;
+                : Math.max(1, caterpillar.getSegmentCount() - Caterpillar.MIN_BODY_SEGMENTS + 1);
         if (crystal.tier() < requiredTier) {
             return InteractionResult.PASS;
         }
@@ -34,6 +34,7 @@ final class CaterpillarTaming {
             if (success) {
                 caterpillar.tame(player);
                 caterpillar.getNavigation().stop();
+                caterpillar.cueContent();
             }
             caterpillar.level().broadcastEntityEvent(caterpillar, success ? (byte) 7 : (byte) 6);
         }
@@ -60,6 +61,7 @@ final class CaterpillarTaming {
             if (caterpillar.getHealth() > before) {
                 held.consume(1, player);
                 caterpillar.playCaterpillarSound(FoomSounds.EAT.get(), 0.45F);
+                caterpillar.cueContent();
             }
         }
         // Claim the interaction even at full health so the client does not also try the other hand.

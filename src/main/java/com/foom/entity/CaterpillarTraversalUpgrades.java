@@ -12,7 +12,6 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 
 final class CaterpillarTraversalUpgrades {
     private static final double GLIDE_DESCENT = -0.16;
-    private static final double FLIGHT_SPEED = 0.34;
     private static final double FLIGHT_VERTICAL_SPEED = 0.22;
 
     private CaterpillarTraversalUpgrades() {}
@@ -34,7 +33,7 @@ final class CaterpillarTraversalUpgrades {
         if (mount.isControlledByLocalInstance()) {
             float yaw = rider.getYRot() * Mth.DEG_TO_RAD;
             float pitch = rider.getXRot() * Mth.DEG_TO_RAD;
-            Vec3 horizontal = new Vec3(input.x, 0.0, input.z).yRot(-yaw).scale(FLIGHT_SPEED);
+            Vec3 horizontal = new Vec3(input.x, 0.0, input.z).yRot(-yaw).scale(CaterpillarStats.equippedFlightSpeed());
             double rise = -Mth.sin(pitch) * input.z * FLIGHT_VERTICAL_SPEED;
             mount.setDeltaMovement(Vec3.ZERO);
             mount.move(MoverType.SELF, horizontal.add(0.0, rise, 0.0));

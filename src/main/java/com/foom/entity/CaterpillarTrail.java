@@ -23,8 +23,10 @@ final class CaterpillarTrail {
     }
 
     double length() {
-        return mount.segmentSpacing(current.length - 1) + 0.5;
+        return mount.segmentSpacing(mount.getSegmentCount() - 1) + 0.5;
     }
+
+    void reset() { lastHead = null; }
 
     boolean isInitialized() {
         return lastHead != null;
@@ -67,7 +69,7 @@ final class CaterpillarTrail {
         Vec3 newer = head;
         for (Vec3 older : samples) {
             double length = newer.distanceTo(older);
-            if (distance <= length) {
+            if (length > 0 && distance <= length) {
                 return newer.lerp(older, distance / length);
             }
             distance -= length;

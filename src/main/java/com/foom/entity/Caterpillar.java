@@ -24,11 +24,13 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.HasCustomInventoryScreen;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -82,8 +84,10 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
             SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<String> EYE_SHAPE =
             SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.STRING);
-    private static final EntityDataAccessor<Boolean> BOMBARDIER_ORGAN =
-            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<CompoundTag> GENOME =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<Byte> MOOD =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.BYTE);
 
     private final CaterpillarTrail trail = new CaterpillarTrail(this);
     private final CaterpillarPart[] bodyParts = new CaterpillarPart[bodyCapacity()];
@@ -93,9 +97,11 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     private ItemStack saddle = ItemStack.EMPTY;
     private final CaterpillarEquipment equipment = new CaterpillarEquipment(this);
     private final CaterpillarDefense defense = new CaterpillarDefense(this);
+    private final CaterpillarMood.State mood = new CaterpillarMood.State();
     private boolean guardianPending;
     private boolean applyingCheckedMovement;
     private boolean appearanceInitialized;
+    private CaterpillarGenome genome = CaterpillarGenome.LEGACY;
     private long nextAmbientSoundTime;
     private long nextStepSoundTime;
     private Vec3 movementStart = Vec3.ZERO;
@@ -131,11 +137,11 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     }
 
     public float segmentSize(int segment) {
-        return segmentScale(segment);
+        return segmentScale(segment) * getScale();
     }
 
     double segmentSpacing(int segment) {
-        return segmentDistance(segment);
+        return segmentDistance(segment) * getScale() * genome().body().length;
     }
 
     @Override
@@ -162,6 +168,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
                 .add(Attributes.MAX_HEALTH, 16.0)
                 .add(Attributes.MOVEMENT_SPEED, BASE_SPEED)
                 .add(Attributes.ATTACK_DAMAGE, 3.0)
+                .add(net.neoforged.neoforge.common.NeoForgeMod.SWIM_SPEED)
                 .add(Attributes.FOLLOW_RANGE, 24.0)
                 .add(Attributes.STEP_HEIGHT, CLIMB_HEIGHT);
     }
@@ -191,7 +198,10 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
                 guardianPending = getRandom().nextInt(20) == 0;
             }
             if (getType() == Foom.CATERPILLAR.get()) {
-                setHeadAnatomy(CaterpillarEyeShape.random(getRandom()), false);
+                setEyeShape(CaterpillarEyeShape.random(getRandom()));
+                setGenome(CaterpillarGenome.random(getRandom()));
+                setSegmentCounts(MIN_BODY_SEGMENTS, maxSegments);
+                setHealth(getMaxHealth());
             }
         }
         return super.finalizeSpawn(level, difficulty, spawnType, group);
@@ -209,7 +219,8 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
         builder.define(VISUAL_TRAITS, 0);
         builder.define(HORNS_CHARGED, false);
         builder.define(EYE_SHAPE, CaterpillarEyeShape.ROUND.id());
-        builder.define(BOMBARDIER_ORGAN, false);
+        builder.define(GENOME, new CompoundTag());
+        builder.define(MOOD, (byte) CaterpillarMood.NEUTRAL.ordinal());
     }
 
     @Override
@@ -226,6 +237,9 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         CaterpillarSaveData.read(this, tag);
+        if (tag.contains("Health", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC)) {
+            setHealth(tag.getFloat("Health"));
+        }
         guardianPending = !(this instanceof BoneGuardianFoom) && tag.getBoolean("GuardianPending");
         defense.load(tag);
     }
@@ -239,6 +253,12 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     }
 
     void setSegmentCounts(int count, int maximum) {
+        int fixed = genome().form().fixedSegments;
+        if (fixed != 0) {
+            entityData.set(MAX_SEGMENTS, fixed);
+            entityData.set(SEGMENT_COUNT, fixed);
+            return;
+        }
         int minimum = minimumBodySegments();
         int max = Mth.clamp(maximum, minimum, bodyCapacity());
         entityData.set(MAX_SEGMENTS, max);
@@ -270,13 +290,65 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     }
 
     public boolean hasBombardierOrgan() {
-        return entityData.get(BOMBARDIER_ORGAN);
+        return genome().has(CaterpillarGenome.Organ.BOMBARDIER);
     }
 
-    void setHeadAnatomy(CaterpillarEyeShape eyes, boolean bombardierOrgan) {
+    void setEyeShape(CaterpillarEyeShape eyes) {
         if (this instanceof BoneGuardianFoom) return;
         entityData.set(EYE_SHAPE, eyes.id());
-        entityData.set(BOMBARDIER_ORGAN, bombardierOrgan);
+    }
+
+    public CaterpillarMood mood() {
+        return CaterpillarMood.byIndex(entityData.get(MOOD));
+    }
+
+    void cueContent() {
+        mood.feed(level().getGameTime());
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        float before = getHealth();
+        boolean applied = super.hurt(source, amount);
+        if (applied && !level().isClientSide() && before - getHealth() >= 3) {
+            mood.startle(level().getGameTime());
+        }
+        return applied;
+    }
+
+    public CaterpillarGenome genome() {
+        // Minecraft may query dimensions before subclass fields are initialized.
+        return genome == null ? CaterpillarGenome.LEGACY : genome;
+    }
+
+    void setGenome(CaterpillarGenome value) {
+        if (this instanceof BoneGuardianFoom) return;
+        entityData.set(GENOME, value.equals(CaterpillarGenome.LEGACY) ? new CompoundTag() : value.save());
+        if (!level().isClientSide()) CaterpillarStats.of(value).apply(this);
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
+        super.onSyncedDataUpdated(accessor);
+        if (GENOME.equals(accessor)) {
+            genome = CaterpillarGenome.load(entityData.get(GENOME));
+            refreshDimensions();
+            for (var part : bodyParts) part.refreshDimensions();
+            trail.reset();
+        }
+    }
+
+    @Override
+    public float getScale() {
+        return super.getScale() * genome().scale();
+    }
+
+    @Override
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        var dimensions = super.getDefaultDimensions(pose);
+        float width = genome().body().width;
+        return width == 1 ? dimensions : new EntityDimensions(dimensions.width() * width, dimensions.height(),
+                dimensions.eyeHeight(), dimensions.attachments().scale(width, 1, 1), dimensions.fixed());
     }
 
     public boolean hasVisualTrait(CaterpillarVisualTrait trait) {
@@ -445,6 +517,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
             return taming;
         }
         InteractionResult mounting = CaterpillarMounting.interact(this, player, hand);
+        if (mounting.consumesAction() && !level().isClientSide() && isOwner(player)) cueContent();
         return mounting.consumesAction() ? mounting : super.mobInteract(player, hand);
     }
 
@@ -668,6 +741,9 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
                 defense.tick(serverLevel);
             } else if (!isAlive() && areHornsCharged()) {
                 defense.cancelCharge();
+            }
+            if (isAlive() && !(this instanceof BoneGuardianFoom) && tickCount % 5 == 0) {
+                entityData.set(MOOD, (byte) mood.update(this, serverLevel.getGameTime(), defense.defending()).ordinal());
             }
             tickAmbientSound(serverLevel.getGameTime());
             if (getControllingPassenger() instanceof Player rider) {

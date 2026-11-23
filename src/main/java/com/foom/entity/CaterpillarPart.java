@@ -15,14 +15,11 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.entity.PartEntity;
 
 final class CaterpillarPart extends PartEntity<Caterpillar> {
-    private final EntityDimensions dimensions;
     private final int segment;
 
     CaterpillarPart(Caterpillar parent, int segment) {
         super(parent);
         this.segment = segment;
-        float scale = parent.segmentSize(segment);
-        dimensions = EntityDimensions.fixed(Caterpillar.HEAD_WIDTH * scale, 1.96F * scale);
         refreshDimensions();
         collapseInactiveBox(position());
     }
@@ -47,7 +44,10 @@ final class CaterpillarPart extends PartEntity<Caterpillar> {
 
     @Override
     public EntityDimensions getDimensions(Pose pose) {
-        return dimensions;
+        var parent = getParent();
+        if (parent == null) return EntityDimensions.fixed(Caterpillar.HEAD_WIDTH, 1.96F);
+        float scale = parent.segmentSize(segment);
+        return EntityDimensions.fixed(Caterpillar.HEAD_WIDTH * scale * parent.genome().body().width, 1.96F * scale);
     }
 
     @Override

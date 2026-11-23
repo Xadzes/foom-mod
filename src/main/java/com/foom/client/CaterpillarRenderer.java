@@ -30,6 +30,7 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
 
     private final CaterpillarModel model = new CaterpillarModel();
     private final BoneGuardianModel guardianModel = new BoneGuardianModel();
+    private final CaterpillarOrganModel organs = new CaterpillarOrganModel();
 
     public CaterpillarRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -68,7 +69,8 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
             poses.pushPose();
             poses.mulPose(Axis.YP.rotationDegrees(headRotation));
             poses.translate(sway * Mth.sin(phase), 0.0, 0.0);
-            poses.scale(Caterpillar.MODEL_SCALE, Caterpillar.MODEL_SCALE, Caterpillar.MODEL_SCALE);
+            float headScale = Caterpillar.MODEL_SCALE * caterpillar.getScale();
+            poses.scale(headScale * caterpillar.genome().body().width, headScale, headScale);
             if (guardian) {
                 guardianModel.head(poses, vertices, light, overlay);
                 CaterpillarEquipmentRenderer.renderSegment(model, caterpillar, EquipmentLayout.HEAD, poses,
@@ -78,7 +80,8 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                         -0.09F, 0.09F);
                 float antennaSway = 0.12F * walking * Mth.sin(phase + 0.5F) + turning;
                 model.renderHead(poses, vertices, light, overlay, variant, traits, caterpillar.getEyeShape(),
-                        caterpillar.hasBombardierOrgan(), antennaSway, caterpillar.areHornsCharged());
+                        caterpillar.genome(), caterpillar.mood(), antennaSway, caterpillar.areHornsCharged());
+                organs.head(poses, vertices, light, overlay, caterpillar.genome());
             }
             if (caterpillar.isSaddled()) {
                 model.renderSaddle(poses, vertices, light, overlay);
@@ -86,6 +89,7 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
             poses.popPose();
 
             Vec3 ahead = head;
+            int symbiontSegment = symbiontSegment(caterpillar);
             for (int segment = 0; segment < caterpillar.getSegmentCount(); segment++) {
                 Vec3 position = segment == 0 ? firstSegment : caterpillar.getSegmentPosition(segment, partialTick);
                 float segmentRotation = trailRotation(ahead, position, bodyRotation);
@@ -95,7 +99,8 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                 poses.translate(position.x - head.x, position.y - head.y, position.z - head.z);
                 poses.mulPose(Axis.YP.rotationDegrees(segmentRotation));
                 poses.translate(sway * Mth.sin(phase - SEGMENT_PHASE * (segment + 1)), 0.0, 0.0);
-                poses.scale(scale, scale, scale);
+                poses.scale(scale * caterpillar.genome().body().width, scale,
+                        scale * caterpillar.genome().body().length);
                 boolean left = hasEquipment(caterpillar, segment, Point.LEFT);
                 boolean right = hasEquipment(caterpillar, segment, Point.RIGHT);
                 if (guardian) {
@@ -104,6 +109,8 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                 } else {
                     boolean top = caterpillar.getCargoModuleType(segment) != null || hasEquipment(caterpillar, segment, Point.TOP);
                     model.renderSegment(poses, vertices, light, overlay, segment, variant, traits, top, left, right);
+                    organs.segment(poses, vertices, light, overlay, caterpillar.genome(),
+                            segment, caterpillar.getSegmentCount(), symbiontSegment, top, left, right);
                 }
                 CaterpillarEquipmentRenderer.renderSegment(model, caterpillar, segment, poses, buffers, renderType, light, overlay);
                 poses.popPose();
@@ -115,6 +122,14 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
 
     private static boolean hasEquipment(Caterpillar caterpillar, int segment, Point point) {
         return caterpillar.equipment().visualItem(new Address(segment, point)) != null;
+    }
+
+    private static int symbiontSegment(Caterpillar foom) {
+        if (!foom.genome().has(com.foom.entity.CaterpillarGenome.Organ.SYMBIONT)) return -1;
+        for (int segment = foom.getSegmentCount() - 1; segment >= 0; segment--) {
+            if (foom.getCargoModuleType(segment) == null && !hasEquipment(foom, segment, Point.TOP)) return segment;
+        }
+        return foom.getSegmentCount() - 1;
     }
 
     private static float trailRotation(Vec3 ahead, Vec3 position, float fallback) {

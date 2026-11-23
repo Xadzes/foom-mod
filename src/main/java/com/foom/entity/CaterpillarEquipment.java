@@ -83,7 +83,7 @@ public final class CaterpillarEquipment {
         cargo[segment] = module;
     }
 
-    boolean hasUpgrade(Upgrade upgrade) {
+    public boolean hasUpgrade(Upgrade upgrade) {
         if (mount instanceof BoneGuardianFoom) {
             return hasUpgrade(EquipmentLayout.HEAD, Point.LEFT, upgrade)
                     || hasUpgrade(BoneGuardianFoom.TAIL_SEGMENT, Point.LEFT, upgrade);

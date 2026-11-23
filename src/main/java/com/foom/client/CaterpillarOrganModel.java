@@ -1,0 +1,133 @@
+package com.foom.client;
+
+import static com.foom.entity.CaterpillarGenome.Organ.*;
+
+import com.foom.entity.CaterpillarGenome;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.client.renderer.LightTexture;
+
+final class CaterpillarOrganModel {
+    private final ModelPart root;
+
+    CaterpillarOrganModel() {
+        var mesh = new MeshDefinition();
+        var parts = mesh.getRoot();
+        for (int side : new int[]{-1, 1}) {
+            String suffix = side < 0 ? "_left" : "_right";
+            add(parts, "armor" + suffix, box()
+                    .addBox(-1.1F, -1.35F, -4.7F, 2.2F, 3.1F, 9.4F)
+                    .addBox(-0.95F, 1.55F, -3.65F, 1.9F, 1.0F, 7.3F),
+                    PartPose.offsetAndRotation(side * 6.66F, 11.9F, 0, 0, 0, side * 0.33F));
+            var gill = add(parts, "gill" + suffix, box().addBox(-0.75F, -1.72F, -1.2F, 1.5F, 3.44F, 2.4F),
+                    PartPose.offset(side * 7.85F, 10.2F, -5.9F));
+            for (int i = -1; i <= 1; i++) {
+                add(gill, "frond_" + i, box().addBox(side < 0 ? -2.7F : 0, -0.34F, -0.4F, 2.7F, 0.68F, 0.8F),
+                        PartPose.offsetAndRotation(0, i * 1.03F, 0, 0, side * -0.45F, side * i * 0.25F));
+            }
+            add(parts, "fin" + suffix, box()
+                    .addBox(side < 0 ? -5.2F : 0, -0.36F, -3.0F, 5.2F, 0.72F, 6.0F)
+                    .addBox(side < 0 ? -7.0F : 4.7F, -0.32F, -2.8F, 2.3F, 0.64F, 4.4F)
+                    .addBox(side < 0 ? -7.8F : 6.8F, -0.26F, -2.43F, 1.0F, 0.52F, 2.8F),
+                    PartPose.offsetAndRotation(side * 5.6F, 4.0F, 0, 0, side * 0.46F, -side * 0.12F));
+            add(parts, "claw" + suffix, box()
+                    .addBox(-1.0F, -0.9F, -1.5F, 2.0F, 1.8F, 4.7F)
+                    .addBox(-1.35F, -0.7F, 2.7F, 0.91F, 1.45F, 2.4F)
+                    .addBox(0.44F, -0.7F, 2.7F, 0.91F, 1.45F, 2.4F),
+                    PartPose.offsetAndRotation(side * 5.8F, 3.1F, 6.5F, 0.18F, side * 0.20F, 0));
+            add(parts, "scanner" + suffix, box()
+                    .addBox(-0.34F, 0, -0.34F, 0.68F, 5.0F, 0.68F)
+                    .addBox(-1.25F, 4.0F, -0.56F, 2.5F, 0.75F, 1.12F)
+                    .addBox(-1.4F, 4.65F, -0.44F, 0.52F, 1.8F, 0.9F)
+                    .addBox(0.88F, 4.65F, -0.44F, 0.52F, 1.8F, 0.9F),
+                    PartPose.offsetAndRotation(side * 5.1F, 16.0F, 2.45F, -0.20F, 0, -side * 0.43F));
+            add(parts, "glow_scan" + suffix, box().addBox(-0.84F, -0.65F, -0.65F, 1.68F, 1.3F, 1.3F),
+                    PartPose.offset(side * 7.74F, 21.6F, 1.15F));
+            add(parts, "electric" + suffix, crystal(1.6F, 3.7F),
+                    PartPose.offsetAndRotation(side * 6.97F, 12.3F, -2.84F, 0.19F, 0, -side * 0.25F));
+            add(parts, "spring" + suffix, box()
+                    .addBox(-0.84F, -1.85F, -0.94F, 1.68F, 3.35F, 1.88F)
+                    .addBox(-1.12F, -3.15F, -2.35F, 2.24F, 1.25F, 3.6F),
+                    PartPose.offsetAndRotation(side * 6.5F, 3.2F, -3.2F, 0.62F, 0, -side * 0.21F));
+            add(parts, "wing" + suffix, box()
+                    .addBox(side < 0 ? -13.5F : 0, -0.24F, -1.5F, 13.5F, 0.48F, 6.0F)
+                    .addBox(side < 0 ? -19.0F : 12.8F, -0.19F, -1.1F, 6.2F, 0.38F, 4.3F)
+                    .addBox(side < 0 ? -15.5F : 4.1F, -0.21F, -5.5F, 11.4F, 0.42F, 4.0F),
+                    PartPose.offsetAndRotation(side * 7.72F, 14.2F, 1.3F, 0.12F, side * 0.19F, side * 0.47F));
+            add(parts, "wing_spar" + suffix, box()
+                    .addBox(side < 0 ? -18.7F : 0, -0.12F, 3.68F, 18.7F, 0.7F, 0.7F)
+                    .addBox(side < 0 ? -13.35F : 2.9F, 0.19F, -1.24F, 10.45F, 0.28F, 0.55F),
+                    PartPose.offsetAndRotation(side * 7.72F, 14.2F, 1.3F, 0.12F, side * 0.19F, side * 0.47F));
+        }
+        add(parts, "symbiont", crystal(3.35F, 6.3F),
+                PartPose.offsetAndRotation(0, 14.2F, -1.0F, 0.24F, 0.52F, 0));
+        add(parts, "camouflage", box()
+                .addBox(-7.72F, 7.3F, -3.85F, 0.09F, 2.8F, 3.5F)
+                .addBox(-7.72F, 8.2F, 0.55F, 0.09F, 2.2F, 2.7F)
+                .addBox(7.63F, 7.1F, -4.7F, 0.09F, 1.9F, 3.5F)
+                .addBox(7.63F, 9.1F, -1.3F, 0.09F, 2.1F, 2.9F)
+                .addBox(7.63F, 6.9F, 2.4F, 0.09F, 1.4F, 2.4F), PartPose.ZERO);
+        root = LayerDefinition.create(mesh, 128, 64).bakeRoot();
+    }
+
+    void head(PoseStack pose, VertexConsumer buffer, int light, int overlay, CaterpillarGenome genome) {
+        if (genome.has(GILLS)) pair("gill", pose, buffer, light, overlay, 0xFFDB837C);
+        if (genome.has(SCANNER)) {
+            pair("scanner", pose, buffer, light, overlay, 0xFF48A9A9);
+            if (genome.has(GLOW_TIPS)) pair("glow_scan", pose, buffer, LightTexture.FULL_BRIGHT, overlay, 0xFFCCFFF0);
+        }
+    }
+
+    void segment(PoseStack pose, VertexConsumer buffer, int light, int overlay, CaterpillarGenome genome,
+                 int index, int count, int symbiontSegment, boolean top, boolean left, boolean right) {
+        if (genome.has(ARMOR)) {
+            if (!left) draw("armor_left", pose, buffer, light, overlay, 0xFF9E849F);
+            if (!right) draw("armor_right", pose, buffer, light, overlay, 0xFFAE97AF);
+        }
+        if (genome.has(CAMOUFLAGE)) draw("camouflage", pose, buffer, light, overlay, 0xFF52653D);
+        if (genome.has(FINS)) pair("fin", pose, buffer, light, overlay, 0xFF6BBBAB);
+        if (genome.has(FRONT_CLAWS) && index == 0) pair("claw", pose, buffer, light, overlay, 0xFFAD7A5E);
+        if (genome.has(SPRING_LEGS) && index == count - 1) pair("spring", pose, buffer, light, overlay, 0xFF664961);
+        if (genome.has(WINGS) && index < 2) {
+            pair("wing", pose, buffer, light, overlay, index == 0 ? 0xFFA383DE : 0xFFBF95E3);
+            pair("wing_spar", pose, buffer, light, overlay, 0xFF674E9F);
+        }
+        if (genome.has(ELECTRIC_SPINES) && index % 2 == 0) {
+            if (!left) draw("electric_left", pose, buffer, light, overlay, 0xFFA3B2FF);
+            if (!right) draw("electric_right", pose, buffer, light, overlay, 0xFF84DDFF);
+        }
+        if (index == symbiontSegment) {
+            pose.pushPose();
+            if (top) pose.translate(0, 0.04, -0.38);
+            draw("symbiont", pose, buffer, light, overlay, 0xFF54E7C1);
+            pose.popPose();
+        }
+    }
+
+    private void pair(String part, PoseStack pose, VertexConsumer buffer, int light, int overlay, int color) {
+        draw(part + "_left", pose, buffer, light, overlay, color);
+        draw(part + "_right", pose, buffer, light, overlay, color);
+    }
+
+    private void draw(String part, PoseStack pose, VertexConsumer buffer, int light, int overlay, int color) {
+        root.getChild(part).render(pose, buffer, light, overlay, color);
+    }
+
+    private static CubeListBuilder crystal(float width, float height) {
+        return box().addBox(-width / 2, 0, -width / 2, width, height * 0.56F, width)
+                .addBox(-width * 0.32F, height * 0.54F, -width * 0.32F, width * 0.64F, height * 0.29F, width * 0.64F)
+                .addBox(-width * 0.16F, height * 0.81F, -width * 0.16F, width * 0.32F, height * 0.19F, width * 0.32F);
+    }
+
+    private static CubeListBuilder box() { return CubeListBuilder.create().texOffs(0, 0); }
+
+    private static PartDefinition add(PartDefinition parts, String name, CubeListBuilder cubes, PartPose pose) {
+        return parts.addOrReplaceChild(name, cubes, pose);
+    }
+}

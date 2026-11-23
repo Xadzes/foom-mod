@@ -14,11 +14,13 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.common.NeoForgeMod;
 
 public final class EquipmentMenu extends AbstractContainerMenu {
     public static final int OPEN_CARGO_BUTTON = 0;
@@ -40,6 +42,9 @@ public final class EquipmentMenu extends AbstractContainerMenu {
     private final DataSlot selection = DataSlot.standalone();
     private final DataSlot health = DataSlot.standalone();
     private final DataSlot maxHealth = DataSlot.standalone();
+    private final DataSlot landSpeed = DataSlot.standalone();
+    private final DataSlot swimSpeed = DataSlot.standalone();
+    private final DataSlot attackDamage = DataSlot.standalone();
     private final int equipmentY;
     private final int detailsY;
     private final int inventoryY;
@@ -91,10 +96,13 @@ public final class EquipmentMenu extends AbstractContainerMenu {
         for (int col = 0; col < 9; col++) {
             addSlot(new Slot(inventory, col, PLAYER_X + col * 18, inventoryY + 58));
         }
-        refreshHealth();
+        refreshStats();
         addDataSlot(selection);
         addDataSlot(health);
         addDataSlot(maxHealth);
+        addDataSlot(landSpeed);
+        addDataSlot(swimSpeed);
+        addDataSlot(attackDamage);
     }
 
     private static int rows(int entries, int columns) {
@@ -129,6 +137,10 @@ public final class EquipmentMenu extends AbstractContainerMenu {
         return maxHealth.get() / 10F;
     }
 
+    public double landSpeed() { return landSpeed.get() / 1000.0; }
+    public double swimSpeed() { return swimSpeed.get() / 1000.0; }
+    public double attackDamage() { return attackDamage.get() / 100.0; }
+
     public List<EquipmentSlot> equipmentSlots() {
         return List.copyOf(equipmentSlots);
     }
@@ -149,14 +161,17 @@ public final class EquipmentMenu extends AbstractContainerMenu {
 
     @Override
     public void broadcastChanges() {
-        refreshHealth();
+        refreshStats();
         super.broadcastChanges();
     }
 
-    private void refreshHealth() {
+    private void refreshStats() {
         if (mount != null) {
             health.set(Math.round(mount.getHealth() * 10));
             maxHealth.set(Math.round(mount.getMaxHealth() * 10));
+            landSpeed.set((int) Math.round(mount.getAttributeValue(Attributes.MOVEMENT_SPEED) * 1000));
+            swimSpeed.set((int) Math.round(mount.getAttributeValue(NeoForgeMod.SWIM_SPEED) * 1000));
+            attackDamage.set((int) Math.round(mount.getAttributeValue(Attributes.ATTACK_DAMAGE) * 100));
         }
     }
 

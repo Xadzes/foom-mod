@@ -60,6 +60,12 @@ final class EquipmentScreen extends AbstractContainerScreen<EquipmentMenu> {
         cargoButton = addRenderableWidget(Button.builder(Component.translatable("foom.equipment.open_cargo"),
                 button -> sendButton(EquipmentMenu.OPEN_CARGO_BUTTON))
                 .bounds(leftPos + EquipmentMenu.SELECTOR_X, topPos + menu.detailsY() + 14, 127, 19).build());
+        if (minecraft.level != null && minecraft.level.getEntity(menu.mountId()) instanceof Caterpillar foom
+                && !(foom instanceof BoneGuardianFoom)) {
+            addRenderableWidget(Button.builder(Component.translatable("foom.anatomy.title"),
+                    button -> minecraft.setScreen(new FoomAnatomyScreen(this, foom)))
+                    .bounds(leftPos + imageWidth - 85, topPos + 3, 76, 15).build());
+        }
         refreshButtons();
     }
 

@@ -7,10 +7,12 @@ public enum CaterpillarVariant {
     TWILIGHT("twilight", 27),
     AZURE("azure", 27),
     SAND("sand", 15),
-    ECLIPSE("eclipse", 1);
+    ECLIPSE("eclipse", 1),
+    AMETHYST("amethyst", 8),
+    OBSIDIAN("obsidian", 5),
+    TURQUOISE("turquoise", 10);
 
     private static final CaterpillarVariant[] VARIANTS = values();
-    private static final int TOTAL_WEIGHT = java.util.Arrays.stream(VARIANTS).mapToInt(variant -> variant.weight).sum();
     private final String id;
     private final int weight;
 
@@ -24,7 +26,11 @@ public enum CaterpillarVariant {
     }
 
     static CaterpillarVariant random(RandomSource random) {
-        int roll = random.nextInt(TOTAL_WEIGHT);
+        int roll = random.nextInt(100);
+        if (roll < AMETHYST.weight) return AMETHYST;
+        if (roll < AMETHYST.weight + OBSIDIAN.weight) return OBSIDIAN;
+        if (roll < AMETHYST.weight + OBSIDIAN.weight + TURQUOISE.weight) return TURQUOISE;
+        roll = random.nextInt(100);
         for (CaterpillarVariant variant : VARIANTS) {
             roll -= variant.weight;
             if (roll < 0) {
@@ -41,6 +47,9 @@ public enum CaterpillarVariant {
             case "blue_lime", "azure" -> AZURE;
             case "sand" -> SAND;
             case "eclipse" -> ECLIPSE;
+            case "amethyst" -> AMETHYST;
+            case "obsidian" -> OBSIDIAN;
+            case "turquoise" -> TURQUOISE;
             default -> FOREST;
         };
     }

@@ -36,7 +36,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class GuideScreen extends Screen {
-    private enum Page { HOME, FOOMS, DELIVERY, WORLD, HELP, UPGRADES, UPGRADES_2, MATERIALS, MINE }
+    private enum Page { HOME, FOOMS, DELIVERY, WORLD, HELP, UPGRADES, UPGRADES_2, MATERIALS, MINE, ANATOMY }
 
     private final Deque<Page> previous = new ArrayDeque<>();
     private Page page = Page.HOME;
@@ -102,6 +102,9 @@ public final class GuideScreen extends Screen {
         }).active = page != Page.HOME;
         if (page == Page.HOME) homeButtons();
         if (page == Page.MINE) deliveryButtons();
+        if (page == Page.FOOMS) {
+            button(label("anatomy"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.ANATOMY));
+        }
         var contract = active();
         displayedContract = contract == null ? null : contract.contract();
     }

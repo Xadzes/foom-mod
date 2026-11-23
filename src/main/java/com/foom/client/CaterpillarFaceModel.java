@@ -1,6 +1,7 @@
 package com.foom.client;
 
 import com.foom.entity.CaterpillarEyeShape;
+import com.foom.entity.CaterpillarMood;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.EnumMap;
@@ -90,6 +91,7 @@ final class CaterpillarFaceModel {
         add(socket, "hood", box()
                 .addBox(-width * 0.53F, 0.35F, -0.13F, width * 1.06F, height * 0.45F, 0.94F)
                 .addBox(-width * 0.39F, 0.23F, 0.56F, width * 0.78F, 0.27F, 0.27F), PartPose.ZERO);
+        add(socket, "lid", disc(width + 0.09F, height + 0.09F, 0.40F, 0.15F), PartPose.ZERO);
         add(socket, "chitin", box()
                 .addBox(-width * 0.60F, -height * 0.57F, -0.21F, width * 1.2F, 0.64F, 0.82F)
                 .addBox(-width * 0.60F, -height * 0.24F, -0.15F, 0.40F, height * 0.88F, 0.95F)
@@ -106,7 +108,8 @@ final class CaterpillarFaceModel {
     }
 
     void render(PoseStack poses, VertexConsumer buffer, int light, int overlay, CaterpillarEyeShape shape,
-                int shell, int mandibles, int iris, boolean eclipse, boolean bombardier) {
+                int shell, int mandibles, int iris, boolean eclipse, boolean bombardier, boolean diggingJaws,
+                CaterpillarMood mood) {
         if (bombardier) {
             draw("throat", poses, buffer, light, overlay, 0xFF241324);
             draw("nozzle", poses, buffer, light, overlay, 0xFF722C44);
@@ -115,13 +118,27 @@ final class CaterpillarFaceModel {
         } else {
             draw("mouth", poses, buffer, light, overlay, 0xFF312731);
             draw("labrum", poses, buffer, light, overlay, shell);
-            draw("left_jaw", poses, buffer, light, overlay, mandibles);
-            draw("right_jaw", poses, buffer, light, overlay, mandibles);
+            if (diggingJaws) {
+                poses.pushPose();
+                poses.translate(0, -0.13, -0.17);
+                poses.scale(1.28F, 1.35F, 1.42F);
+                draw("left_jaw", poses, buffer, light, overlay, 0xFFC19869);
+                draw("right_jaw", poses, buffer, light, overlay, 0xFFC19869);
+                poses.popPose();
+            } else {
+                float spread = mood == CaterpillarMood.DEFENSIVE ? 0.035F : 0;
+                poses.pushPose();
+                poses.translate(-spread, 0, 0);
+                draw("left_jaw", poses, buffer, light, overlay, mandibles);
+                poses.translate(spread * 2, 0, 0);
+                draw("right_jaw", poses, buffer, light, overlay, mandibles);
+                poses.popPose();
+            }
         }
         int eyeLight = eclipse || bombardier ? LightTexture.pack(12, LightTexture.sky(light)) : light;
         var pair = eyes.get(shape);
-        pair.left.render(poses, buffer, light, overlay, eyeLight, shape, shell, iris, eclipse, bombardier);
-        pair.right.render(poses, buffer, light, overlay, eyeLight, shape, shell, iris, eclipse, bombardier);
+        pair.left.render(poses, buffer, light, overlay, eyeLight, shape, shell, iris, eclipse, bombardier, mood);
+        pair.right.render(poses, buffer, light, overlay, eyeLight, shape, shell, iris, eclipse, bombardier, mood);
     }
 
     private void draw(String part, PoseStack poses, VertexConsumer buffer, int light, int overlay, int color) {
@@ -132,7 +149,8 @@ final class CaterpillarFaceModel {
 
     private record Eye(ModelPart anchor) {
         void render(PoseStack poses, VertexConsumer buffer, int light, int overlay, int eyeLight,
-                    CaterpillarEyeShape shape, int shell, int iris, boolean eclipse, boolean bombardier) {
+                    CaterpillarEyeShape shape, int shell, int iris, boolean eclipse, boolean bombardier,
+                    CaterpillarMood mood) {
             poses.pushPose();
             anchor.translateAndRotate(poses);
             anchor.getChild("temple").render(poses, buffer, light, overlay, shell);
@@ -145,8 +163,15 @@ final class CaterpillarFaceModel {
             if (shape != CaterpillarEyeShape.HOODED) {
                 socket.getChild("glint").render(poses, buffer, eyeLight, overlay, 0xFFFFE5CF);
             }
-            if (shape == CaterpillarEyeShape.HOODED || bombardier) {
+            if ((shape == CaterpillarEyeShape.HOODED || bombardier) && mood != CaterpillarMood.FRIGHTENED) {
                 socket.getChild("hood").render(poses, buffer, light, overlay, bombardier ? 0xFF492635 : shell);
+            }
+            if (mood == CaterpillarMood.DROWSY) {
+                poses.pushPose();
+                poses.translate(0, 0.045, 0);
+                poses.scale(1, 0.65F, 1);
+                socket.getChild("lid").render(poses, buffer, light, overlay, shell);
+                poses.popPose();
             }
             if (bombardier) {
                 socket.getChild("chitin").render(poses, buffer, light, overlay, 0xFF662F43);
