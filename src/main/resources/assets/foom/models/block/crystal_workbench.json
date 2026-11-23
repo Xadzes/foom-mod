@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "foom:block/crystal_workbench_side",
+    "north": "foom:block/crystal_workbench_front",
+    "south": "foom:block/crystal_workbench_side",
+    "west": "foom:block/crystal_workbench_side",
+    "east": "foom:block/crystal_workbench_side",
+    "up": "foom:block/crystal_workbench_top",
+    "down": "minecraft:block/spruce_planks"
+  }
+}

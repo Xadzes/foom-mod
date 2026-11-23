@@ -8,6 +8,8 @@ import com.foom.equipment.EquipmentLayout.Point;
 import com.foom.equipment.EquipmentLayout.Segment;
 import com.foom.equipment.FoomEquipmentItem;
 import com.foom.item.CargoModuleItem;
+import com.foom.item.FoomUpgradeItem;
+import com.foom.item.FoomUpgradeItem.Upgrade;
 import com.foom.menu.EquipmentMenu;
 import java.util.HashMap;
 import java.util.Map;
@@ -24,13 +26,14 @@ import net.minecraft.world.item.ItemStack;
 
 public final class CaterpillarEquipment {
     private final Caterpillar mount;
-    private final CaterpillarCargo[] cargo = new CaterpillarCargo[Caterpillar.MAX_BODY_SEGMENTS];
+    private final CaterpillarCargo[] cargo;
     private final Map<Address, ItemStack> extra = new HashMap<>();
     private EquipmentLayout layout;
     private int layoutSize;
 
     CaterpillarEquipment(Caterpillar mount) {
         this.mount = mount;
+        cargo = new CaterpillarCargo[mount.bodyCapacity()];
     }
 
     public EquipmentLayout layout() {
@@ -75,6 +78,37 @@ public final class CaterpillarEquipment {
 
     void setCargo(int segment, CaterpillarCargo module) {
         cargo[segment] = module;
+    }
+
+    boolean hasUpgrade(Upgrade upgrade) {
+        for (int segment = 0; segment < mount.getSegmentCount(); segment++) {
+            if (hasUpgrade(segment, Point.LEFT, upgrade) || hasUpgrade(segment, Point.RIGHT, upgrade)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasUpgrade(int segment, Point point, Upgrade upgrade) {
+        Address address = new Address(segment, point);
+        if (mount.level().isClientSide()) {
+            return upgrade.itemId().equals(visualItem(address));
+        }
+        return extra.getOrDefault(address, ItemStack.EMPTY).getItem() instanceof FoomUpgradeItem item
+                && item.upgrade() == upgrade;
+    }
+
+    void collectOrDrop(ItemStack stack) {
+        for (int segment = 0; segment < mount.getSegmentCount(); segment++) {
+            CaterpillarCargo module = cargo(segment);
+            if (module != null) {
+                module.collectOne(stack);
+                if (stack.isEmpty()) {
+                    return;
+                }
+            }
+        }
+        mount.spawnAtLocation(stack);
     }
 
     public ItemStack display(Address address) {

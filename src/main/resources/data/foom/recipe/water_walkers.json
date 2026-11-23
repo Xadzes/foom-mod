@@ -1,0 +1,25 @@
+{
+  "type": "foom:crystal_shaped",
+  "pattern": [
+    "PLP",
+    "ICI",
+    "PLP"
+  ],
+  "key": {
+    "P": {
+      "item": "minecraft:prismarine_shard"
+    },
+    "L": {
+      "item": "minecraft:lily_pad"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "foom:foom_crystal"
+    }
+  },
+  "result": {
+    "id": "foom:water_walkers"
+  }
+}

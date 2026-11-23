@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "foom:block/foom_crystal_ore"
+    }
+  }
+}

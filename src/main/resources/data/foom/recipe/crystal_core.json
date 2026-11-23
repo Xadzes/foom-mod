@@ -1,0 +1,22 @@
+{
+  "type": "foom:crystal_shaped",
+  "pattern": [
+    "SCS",
+    "CDC",
+    "SCS"
+  ],
+  "key": {
+    "S": {
+      "item": "foom:small_magic_crystal"
+    },
+    "C": {
+      "item": "foom:foom_crystal"
+    },
+    "D": {
+      "item": "minecraft:diamond"
+    }
+  },
+  "result": {
+    "id": "foom:crystal_core"
+  }
+}

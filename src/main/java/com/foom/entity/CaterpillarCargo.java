@@ -45,6 +45,24 @@ final class CaterpillarCargo extends SimpleContainer implements MenuProvider, Ca
         return type;
     }
 
+    void collectOne(ItemStack stack) {
+        for (int slot = 0; slot < type.capacity(); slot++) {
+            ItemStack stored = getItem(slot);
+            if (ItemStack.isSameItemSameComponents(stored, stack) && stored.getCount() < stored.getMaxStackSize()) {
+                stored.grow(1);
+                stack.shrink(1);
+                setChanged();
+                return;
+            }
+        }
+        for (int slot = 0; slot < type.capacity(); slot++) {
+            if (getItem(slot).isEmpty()) {
+                setItem(slot, stack.split(1));
+                return;
+            }
+        }
+    }
+
     ItemStack installedItem() {
         return module;
     }

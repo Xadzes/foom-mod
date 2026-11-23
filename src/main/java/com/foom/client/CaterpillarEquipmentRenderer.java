@@ -1,5 +1,6 @@
 package com.foom.client;
 
+import com.foom.entity.BoneGuardianFoom;
 import com.foom.entity.Caterpillar;
 import com.foom.equipment.EquipmentLayout.Address;
 import com.foom.equipment.EquipmentLayout.Mount;
@@ -42,7 +43,8 @@ final class CaterpillarEquipmentRenderer {
                 if (visual != null) {
                     BuiltInRegistries.ITEM.getOptional(visual).ifPresent(item -> {
                         poses.pushPose();
-                        poses.translate(attachment.x, attachment.y, attachment.z);
+                        float armorOffset = foom instanceof BoneGuardianFoom ? Math.signum(attachment.x) * 0.07F : 0;
+                        poses.translate(attachment.x + armorOffset, attachment.y, attachment.z);
                         poses.mulPose(Axis.YP.rotationDegrees(attachment.yaw));
                         poses.scale(0.33F, 0.33F, 0.33F);
                         Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(item), ItemDisplayContext.FIXED,

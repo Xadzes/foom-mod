@@ -390,17 +390,17 @@ public final class CaterpillarChecks {
 
     @GameTest(template = "caterpillar_check")
     public static void trailFollowsTurnAndResetsOnTeleport(GameTestHelper helper) {
-        CaterpillarTrail trail = new CaterpillarTrail();
-        trail.update(Vec3.ZERO, 0, () -> CaterpillarTrail.TRAIL_LENGTH);
+        CaterpillarTrail trail = new CaterpillarTrail(Foom.CATERPILLAR.get().create(helper.getLevel()));
+        trail.update(Vec3.ZERO, 0, trail::length);
         for (int step = 1; step <= 24; step++) {
-            trail.update(new Vec3(0, 0, step * 0.15), 0, () -> CaterpillarTrail.TRAIL_LENGTH);
+            trail.update(new Vec3(0, 0, step * 0.15), 0, trail::length);
         }
         for (int step = 1; step <= 4; step++) {
-            trail.update(new Vec3(step * 0.15, 0, 3.6), -90, () -> CaterpillarTrail.TRAIL_LENGTH);
+            trail.update(new Vec3(step * 0.15, 0, 3.6), -90, trail::length);
         }
         Vec3 tail = trail.getPosition(1, 1);
         helper.assertTrue(Math.abs(tail.x) < 0.001 && Math.abs(tail.z - 0.96) < 0.001, "Tail shortcut the turn");
-        trail.update(new Vec3(20, 0, 20), 0, () -> CaterpillarTrail.TRAIL_LENGTH);
+        trail.update(new Vec3(20, 0, 20), 0, trail::length);
         helper.assertTrue(trail.getPosition(1, 0.5f).distanceToSqr(new Vec3(20, 0, 16.76)) < 0.001, "Tail did not reset");
         helper.succeed();
     }

@@ -1,0 +1,102 @@
+package com.foom.economy;
+
+import com.foom.Foom;
+import com.foom.item.FoomUpgradeItem;
+import com.foom.item.FoomUpgradeItem.Upgrade;
+import com.foom.menu.CrystalWorkbenchMenu;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+public final class FoomEconomy {
+    private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(Foom.MOD_ID);
+    private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Foom.MOD_ID);
+    private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, Foom.MOD_ID);
+    private static final DeferredRegister<RecipeType<?>> RECIPE_TYPES =
+            DeferredRegister.create(Registries.RECIPE_TYPE, Foom.MOD_ID);
+    private static final DeferredRegister<RecipeSerializer<?>> SERIALIZERS =
+            DeferredRegister.create(Registries.RECIPE_SERIALIZER, Foom.MOD_ID);
+
+    public static final DeferredBlock<Block> CRYSTAL_WORKBENCH = BLOCKS.register("crystal_workbench",
+            () -> new CrystalWorkbenchBlock(BlockBehaviour.Properties.of().strength(2.5F).sound(SoundType.WOOD)));
+    public static final DeferredItem<BlockItem> CRYSTAL_WORKBENCH_ITEM =
+            ITEMS.registerSimpleBlockItem(CRYSTAL_WORKBENCH);
+    public static final DeferredHolder<MenuType<?>, MenuType<CrystalWorkbenchMenu>> CRYSTAL_MENU =
+            MENUS.register("crystal_workbench", () -> new MenuType<>(CrystalWorkbenchMenu::new, FeatureFlags.DEFAULT_FLAGS));
+    public static final DeferredHolder<RecipeType<?>, RecipeType<CraftingRecipe>> CRYSTAL_CRAFTING =
+            RECIPE_TYPES.register("crystal_crafting", id -> RecipeType.simple(id));
+    public static final DeferredHolder<RecipeSerializer<?>, CrystalRecipe.Serializer> CRYSTAL_SHAPED =
+            SERIALIZERS.register("crystal_shaped", CrystalRecipe.Serializer::new);
+
+    public static final DeferredBlock<Block> FOOM_CRYSTAL_ORE = BLOCKS.register("foom_crystal_ore",
+            () -> new Block(BlockBehaviour.Properties.of().strength(3.0F, 3.0F)
+                    .sound(SoundType.STONE).requiresCorrectToolForDrops()));
+    public static final DeferredItem<BlockItem> FOOM_CRYSTAL_ORE_ITEM =
+            ITEMS.registerSimpleBlockItem(FOOM_CRYSTAL_ORE);
+    public static final DeferredItem<Item> FOOM_CRYSTAL = ITEMS.registerSimpleItem("foom_crystal");
+    public static final DeferredItem<Item> LIVING_FOLIAGE = ITEMS.registerSimpleItem("living_foliage");
+    public static final DeferredItem<Item> AETHER_FEATHER = ITEMS.registerSimpleItem("aether_feather");
+    public static final DeferredItem<Item> CRYSTAL_CORE = ITEMS.registerSimpleItem("crystal_core");
+    public static final DeferredItem<FoomUpgradeItem> TREE_EATER =
+            ITEMS.register("tree_eater", () -> new FoomUpgradeItem(Upgrade.TREE_EATER));
+    public static final DeferredItem<FoomUpgradeItem> WATER_WALKERS =
+            ITEMS.register("water_walkers", () -> new FoomUpgradeItem(Upgrade.WATER_WALKERS));
+    public static final DeferredItem<FoomUpgradeItem> FEATHER_GLIDER =
+            ITEMS.register("feather_glider", () -> new FoomUpgradeItem(Upgrade.FEATHER_GLIDER));
+    public static final DeferredItem<FoomUpgradeItem> LAVA_WALKERS =
+            ITEMS.register("lava_walkers", () -> new FoomUpgradeItem(Upgrade.LAVA_WALKERS));
+    public static final DeferredItem<FoomUpgradeItem> ICARUS_WINGS =
+            ITEMS.register("icarus_wings", () -> new FoomUpgradeItem(Upgrade.ICARUS_WINGS));
+
+    public static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, path);
+    }
+
+    public static void register(IEventBus bus) {
+        BLOCKS.register(bus);
+        ITEMS.register(bus);
+        MENUS.register(bus);
+        RECIPE_TYPES.register(bus);
+        SERIALIZERS.register(bus);
+        FoomMaster.register(bus);
+        PlacedLogs.register(bus);
+        bus.addListener(FoomEconomy::creativeTabs);
+    }
+
+    private static void creativeTabs(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey().equals(CreativeModeTabs.INGREDIENTS)) {
+            event.accept(FOOM_CRYSTAL.get());
+            event.accept(LIVING_FOLIAGE.get());
+            event.accept(AETHER_FEATHER.get());
+            event.accept(CRYSTAL_CORE.get());
+        } else if (event.getTabKey().equals(CreativeModeTabs.NATURAL_BLOCKS)) {
+            event.accept(FOOM_CRYSTAL_ORE_ITEM.get());
+        } else if (event.getTabKey().equals(CreativeModeTabs.TOOLS_AND_UTILITIES)) {
+            event.accept(TREE_EATER.get());
+            event.accept(WATER_WALKERS.get());
+            event.accept(FEATHER_GLIDER.get());
+            event.accept(LAVA_WALKERS.get());
+            event.accept(ICARUS_WINGS.get());
+        } else if (event.getTabKey().equals(CreativeModeTabs.FUNCTIONAL_BLOCKS)) {
+            event.accept(CRYSTAL_WORKBENCH_ITEM.get());
+        }
+    }
+
+    private FoomEconomy() {}
+}

@@ -2,6 +2,9 @@ package com.foom.entity;
 
 import com.foom.Foom;
 import com.foom.FoomSounds;
+import com.foom.economy.FoomEconomy;
+import com.foom.equipment.EquipmentLayout.Address;
+import com.foom.equipment.EquipmentLayout.Point;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -21,6 +24,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.PlayLevelSoundEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -96,6 +100,7 @@ public final class CaterpillarFeedingChecks {
         Vec3 segmentEnd = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(1, 1, 6)));
         segment.follow(segmentEnd.add(-0.25, 0, 0), segmentEnd);
         mount.setHealth(4);
+        mount.getRandom().setSeed(42);
         BlockPos protectedLeaf = helper.absolutePos(new BlockPos(4, 2, 4));
         Consumer<BlockEvent.BreakEvent> protection = event -> {
             if (event.getLevel() == helper.getLevel() && event.getPos().equals(protectedLeaf) && event.getPlayer() == rider) {
@@ -127,6 +132,122 @@ public final class CaterpillarFeedingChecks {
                 && helper.getLevel().getEntitiesOfClass(ItemEntity.class, area).isEmpty()
                 && helper.getLevel().getEntitiesOfClass(ExperienceOrb.class, area).isEmpty(),
                 "Clearing generated healing, items or experience");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void foliageRewardUsesCargoAndTreeEaterProtectsPlacedLogs(GameTestHelper helper) {
+        Caterpillar mount = ridden(helper);
+        Player rider = (Player) mount.getControllingPassenger();
+        rider.zza = 1;
+        helper.assertTrue(mount.equipment().install(rider, new Address(0, Point.TOP),
+                new ItemStack(Foom.CARGO_MODULE.get())), "Could not install test cargo");
+        long seed = 0;
+        for (; seed < 100_000; seed++) {
+            mount.getRandom().setSeed(seed);
+            if (mount.getRandom().nextFloat() < 0.02F) {
+                break;
+            }
+        }
+        mount.getRandom().setSeed(seed);
+        helper.setBlock(4, 1, 4, Blocks.OAK_LEAVES);
+        withClearing(helper, () -> {
+            helper.assertTrue(CaterpillarVegetation.clearInFront(mount, helper.getLevel(), rider),
+                    "Blocking leaf was not cleared");
+            helper.assertTrue(!CaterpillarVegetation.clearInFront(mount, helper.getLevel(), rider)
+                    && mount.getCargo(0).countItem(FoomEconomy.LIVING_FOLIAGE.get()) == 1,
+                    "Leaf drop did not enter cargo or was collected twice");
+        });
+        helper.assertTrue(mount.equipment().install(rider, new Address(0, Point.LEFT),
+                new ItemStack(FoomEconomy.TREE_EATER.get())), "Could not equip the Tree Eater");
+        helper.setBlock(4, 0, 4, Blocks.DIRT);
+        for (int y = 1; y <= 4; y++) {
+            helper.setBlock(4, y, 4, Blocks.OAK_LOG);
+        }
+        helper.setBlock(4, 5, 4, Blocks.OAK_LEAVES);
+        withClearing(helper, () -> CaterpillarVegetation.clearInFront(mount, helper.getLevel(), rider));
+        helper.assertBlockPresent(Blocks.AIR, 4, 1, 4);
+        helper.assertBlockPresent(Blocks.OAK_LOG, 4, 2, 4);
+        helper.assertTrue(helper.getLevel().getEntitiesOfClass(ItemEntity.class, mount.getBoundingBox().inflate(6),
+                item -> item.getItem().is(Items.OAK_LOG)).size() == 1, "Felled log did not drop");
+
+        var level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(4, 1, 4));
+        BlockSnapshot snapshot = BlockSnapshot.create(level.dimension(), level, pos);
+        helper.setBlock(4, 1, 4, Blocks.OAK_LOG);
+        NeoForge.EVENT_BUS.post(new BlockEvent.EntityPlaceEvent(snapshot, Blocks.DIRT.defaultBlockState(), rider));
+        withClearing(helper, () -> CaterpillarVegetation.clearInFront(mount, level, rider));
+        helper.assertBlockPresent(Blocks.OAK_LOG, 4, 1, 4);
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void traversalEquipmentPersistsAndOnlyLavaContactIsProtected(GameTestHelper helper) {
+        Caterpillar mount = ridden(helper);
+        Player rider = (Player) mount.getControllingPassenger();
+        var water = Blocks.WATER.defaultBlockState().getFluidState();
+        var lava = Blocks.LAVA.defaultBlockState().getFluidState();
+        helper.assertTrue(!mount.canStandOnFluid(water) && !mount.canStandOnFluid(lava), "Unupgraded fluid support");
+        helper.assertTrue(mount.equipment().install(rider, new Address(0, Point.LEFT), new ItemStack(FoomEconomy.WATER_WALKERS.get()))
+                && mount.equipment().install(rider, new Address(0, Point.RIGHT), new ItemStack(FoomEconomy.LAVA_WALKERS.get()))
+                && mount.equipment().install(rider, new Address(1, Point.LEFT), new ItemStack(FoomEconomy.FEATHER_GLIDER.get()))
+                && mount.equipment().install(rider, new Address(1, Point.RIGHT), new ItemStack(FoomEconomy.ICARUS_WINGS.get())),
+                "Traversal equipment did not fit existing sockets");
+        Caterpillar restored = Foom.CATERPILLAR.get().create(helper.getLevel());
+        restored.load(mount.saveWithoutId(new net.minecraft.nbt.CompoundTag()));
+        helper.assertTrue(restored.canStandOnFluid(water) && restored.canStandOnFluid(lava)
+                && restored.equipment().display(new Address(1, Point.LEFT)).is(FoomEconomy.FEATHER_GLIDER.get())
+                && restored.equipment().display(new Address(1, Point.RIGHT)).is(FoomEconomy.ICARUS_WINGS.get()),
+                "Reload did not preserve traversal equipment");
+        float original = restored.getHealth();
+        restored.lavaHurt();
+        helper.assertTrue(restored.getHealth() == original && !restored.isOnFire(), "Direct lava contact harmed the mount");
+        helper.assertTrue(restored.hurt(restored.damageSources().inFire(), 2) && restored.getHealth() < original,
+                "Lava walkers granted immunity to other fire damage");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void glideAndFlightUseRiderInputAndKeepSolidCollisions(GameTestHelper helper) {
+        Caterpillar mount = ridden(helper);
+        Player rider = (Player) mount.getControllingPassenger();
+        Address left = new Address(0, Point.LEFT);
+        Address right = new Address(0, Point.RIGHT);
+        helper.assertTrue(mount.equipment().install(rider, left, new ItemStack(FoomEconomy.FEATHER_GLIDER.get())),
+                "Could not equip Feather Glider");
+        mount.setPos(mount.position().add(0, 2, 0));
+        mount.setOnGround(false);
+        mount.setDeltaMovement(0, -0.9, 0);
+        double beforeGlide = mount.getY();
+        mount.travel(new Vec3(0, 0, 1));
+        double glideDrop = beforeGlide - mount.getY();
+        helper.assertTrue(glideDrop > 0 && glideDrop < 0.3 && !mount.isNoGravity(),
+                "Feather Glider did not slow an ordinary descent");
+
+        helper.assertTrue(mount.equipment().install(rider, right, new ItemStack(FoomEconomy.ICARUS_WINGS.get())),
+                "Could not equip Wings of Icarus");
+        rider.setXRot(-45);
+        double beforeClimb = mount.getY();
+        mount.travel(new Vec3(0, 0, 1));
+        helper.assertTrue(mount.isNoGravity() && mount.getY() > beforeClimb, "Mounted flight did not climb");
+        Vec3 hover = mount.position();
+        for (int tick = 0; tick < 100; tick++) {
+            mount.travel(Vec3.ZERO);
+        }
+        helper.assertTrue(mount.position().distanceToSqr(hover) < 1.0E-8, "Icarus flight did not keep hovering");
+
+        for (int y = 1; y <= 6; y++) {
+            helper.setBlock(5, y, 4, Blocks.STONE);
+        }
+        rider.setXRot(0);
+        for (int tick = 0; tick < 20; tick++) {
+            mount.travel(new Vec3(0, 0, 1));
+        }
+        double wall = helper.absolutePos(new BlockPos(5, 1, 4)).getX();
+        helper.assertTrue(mount.getX() > hover.x && mount.getBoundingBox().maxX <= wall + 1.0E-6,
+                "Flight ignored a solid wall");
+        helper.assertTrue(!mount.equipment().remove(rider, right).isEmpty() && !mount.isNoGravity(),
+                "Removing Wings of Icarus did not restore gravity");
         helper.succeed();
     }
 

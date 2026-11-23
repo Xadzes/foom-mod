@@ -16,7 +16,7 @@ final class CaterpillarSaveData {
             tag.put("SaddleItem", saddle.save(caterpillar.registryAccess()));
         }
         ListTag modules = new ListTag();
-        for (int segment = 0; segment < Caterpillar.MAX_BODY_SEGMENTS; segment++) {
+        for (int segment = 0; segment < caterpillar.bodyCapacity(); segment++) {
             CaterpillarCargo cargo = caterpillar.getCargo(segment);
             if (cargo != null) {
                 CompoundTag entry = new CompoundTag();
@@ -49,7 +49,7 @@ final class CaterpillarSaveData {
     }
 
     private static void loadCargoModules(Caterpillar caterpillar, CompoundTag tag) {
-        for (int segment = 0; segment < Caterpillar.MAX_BODY_SEGMENTS; segment++) {
+        for (int segment = 0; segment < caterpillar.bodyCapacity(); segment++) {
             caterpillar.setCargo(segment, null);
         }
         if (!tag.contains("CargoModules", Tag.TAG_LIST)) {
@@ -61,7 +61,7 @@ final class CaterpillarSaveData {
             CompoundTag entry = modules.getCompound(index);
             int segment = entry.getInt("Segment");
             if (entry.contains("Segment", Tag.TAG_ANY_NUMERIC)
-                    && segment >= 0 && segment < Caterpillar.MAX_BODY_SEGMENTS && caterpillar.getCargo(segment) == null) {
+                    && segment >= 0 && segment < caterpillar.bodyCapacity() && caterpillar.getCargo(segment) == null) {
                 loadCargo(caterpillar, segment, entry.getCompound("Item"));
                 if (caterpillar.getCargo(segment) != null && entry.contains("ContractCargo", Tag.TAG_COMPOUND)) {
                     caterpillar.getCargo(segment).setContractCargo(

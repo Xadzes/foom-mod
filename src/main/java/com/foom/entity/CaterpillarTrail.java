@@ -10,12 +10,21 @@ import net.minecraft.world.phys.Vec3;
 
 final class CaterpillarTrail {
     private static final double SAMPLE_DISTANCE = 0.04;
-    static final double TRAIL_LENGTH = Caterpillar.segmentDistance(Caterpillar.MAX_BODY_SEGMENTS - 1) + 0.5;
-
     private final Deque<Vec3> samples = new ArrayDeque<>();
-    private final Vec3[] previous = new Vec3[Caterpillar.MAX_BODY_SEGMENTS];
-    private final Vec3[] current = new Vec3[Caterpillar.MAX_BODY_SEGMENTS];
+    private final Caterpillar mount;
+    private final Vec3[] previous;
+    private final Vec3[] current;
     private Vec3 lastHead;
+
+    CaterpillarTrail(Caterpillar mount) {
+        this.mount = mount;
+        previous = new Vec3[mount.bodyCapacity()];
+        current = new Vec3[mount.bodyCapacity()];
+    }
+
+    double length() {
+        return mount.segmentSpacing(current.length - 1) + 0.5;
+    }
 
     boolean isInitialized() {
         return lastHead != null;
@@ -28,7 +37,7 @@ final class CaterpillarTrail {
             samples.addLast(head);
             samples.addLast(head.add(behind(yaw, clearance)));
             for (int segment = 0; segment < current.length; segment++) {
-                double distance = Math.min(clearance, Caterpillar.segmentDistance(segment));
+                double distance = Math.min(clearance, mount.segmentSpacing(segment));
                 current[segment] = head.add(behind(yaw, distance));
                 previous[segment] = current[segment];
             }
@@ -39,7 +48,7 @@ final class CaterpillarTrail {
             }
             for (int segment = 0; segment < current.length; segment++) {
                 previous[segment] = current[segment];
-                current[segment] = sample(head, Caterpillar.segmentDistance(segment));
+                current[segment] = sample(head, mount.segmentSpacing(segment));
             }
         }
         lastHead = head;
@@ -73,7 +82,7 @@ final class CaterpillarTrail {
         double length = 0;
         while (iterator.hasNext()) {
             Vec3 older = iterator.next();
-            if (length >= TRAIL_LENGTH) {
+            if (length >= length()) {
                 iterator.remove();
             } else {
                 length += newer.distanceTo(older);

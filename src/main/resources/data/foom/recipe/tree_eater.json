@@ -1,0 +1,25 @@
+{
+  "type": "foom:crystal_shaped",
+  "pattern": [
+    "ILI",
+    "ICI",
+    "LA "
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "L": {
+      "item": "foom:living_foliage"
+    },
+    "C": {
+      "item": "foom:foom_crystal"
+    },
+    "A": {
+      "item": "minecraft:iron_axe"
+    }
+  },
+  "result": {
+    "id": "foom:tree_eater"
+  }
+}

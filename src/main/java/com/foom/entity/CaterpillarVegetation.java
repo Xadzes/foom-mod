@@ -2,16 +2,22 @@ package com.foom.entity;
 
 import com.foom.Foom;
 import com.foom.FoomSounds;
+import com.foom.economy.FoomEconomy;
+import com.foom.economy.PlacedLogs;
+import com.foom.item.FoomUpgradeItem.Upgrade;
 import java.util.HashSet;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
@@ -27,6 +33,8 @@ final class CaterpillarVegetation {
     private static final int EAT_SOUND_INTERVAL = 30;
     private static final double REACH = 0.4;
     private static final double EPSILON = 1.0E-6;
+    private static final float LIVING_FOLIAGE_CHANCE = 0.02F;
+    private static final int TREE_SCAN_HEIGHT = 12;
     private long nextEatSound;
 
     void tick(Caterpillar caterpillar, ServerLevel level, Player rider) {
@@ -71,7 +79,8 @@ final class CaterpillarVegetation {
         private final Caterpillar caterpillar;
         private final ServerLevel level;
         private final Player rider;
-        private final Set<BlockPos> checkedLeaves = new HashSet<>();
+        private final Set<BlockPos> checkedBlocks = new HashSet<>();
+        private final boolean treeEater;
         private int broken;
         private boolean ateLeaves;
 
@@ -79,6 +88,7 @@ final class CaterpillarVegetation {
             this.caterpillar = caterpillar;
             this.level = level;
             this.rider = rider;
+            treeEater = caterpillar.equipment().hasUpgrade(Upgrade.TREE_EATER);
         }
 
         void sweep(AABB box, Vec3 shift, boolean clearGrass) {
@@ -93,18 +103,24 @@ final class CaterpillarVegetation {
                 if (state == null) {
                     continue;
                 }
-                if (state.is(BlockTags.LEAVES) && state.getBlock() instanceof LeavesBlock
-                        && !state.getValue(LeavesBlock.PERSISTENT)) {
-                    if (checkedLeaves.contains(cursor)) {
+                boolean leaves = naturalLeaves(state);
+                if (leaves || treeEater && verticalLog(state)) {
+                    if (checkedBlocks.contains(cursor)) {
                         continue;
                     }
                     for (AABB shape : state.getCollisionShape(level, cursor, CollisionContext.of(caterpillar)).toAabbs()) {
                         if (intersectsSweep(box, shift, shape.move(cursor))) {
                             BlockPos pos = cursor.immutable();
-                            checkedLeaves.add(pos);
-                            if (mayBreak(pos, state) && level.destroyBlock(pos, false, caterpillar)) {
-                                ateLeaves = true;
+                            checkedBlocks.add(pos);
+                            if ((leaves || rootedTree(pos, state)) && mayBreak(pos, state)
+                                    && level.destroyBlock(pos, !leaves, caterpillar)) {
                                 broken++;
+                                if (leaves) {
+                                    ateLeaves = true;
+                                    if (caterpillar.getRandom().nextFloat() < LIVING_FOLIAGE_CHANCE) {
+                                        caterpillar.equipment().collectOrDrop(new ItemStack(FoomEconomy.LIVING_FOLIAGE.get()));
+                                    }
+                                }
                             }
                             break;
                         }
@@ -113,6 +129,46 @@ final class CaterpillarVegetation {
                     clearTallGrass(cursor, state);
                 }
             }
+        }
+
+        private boolean rootedTree(BlockPos pos, BlockState log) {
+            BlockPos root = pos;
+            BlockState soil = loadedState(root.below());
+            for (int depth = 0; depth < TREE_SCAN_HEIGHT && soil == log; depth++) {
+                if (PlacedLogs.contains(level, root)) {
+                    return false;
+                }
+                root = root.below();
+                soil = loadedState(root.below());
+            }
+            if (soil == null || !soil.is(BlockTags.DIRT) || PlacedLogs.contains(level, root)) {
+                return false;
+            }
+            for (int height = 0; height < TREE_SCAN_HEIGHT; height++) {
+                BlockPos trunk = pos.above(height);
+                if (loadedState(trunk) != log) {
+                    return naturalLeaves(loadedState(trunk));
+                }
+                if (PlacedLogs.contains(level, trunk)) {
+                    return false;
+                }
+                for (Direction side : Direction.Plane.HORIZONTAL) {
+                    if (naturalLeaves(loadedState(trunk.relative(side)))) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static boolean verticalLog(BlockState state) {
+            return state.is(BlockTags.LOGS_THAT_BURN) && state.hasProperty(RotatedPillarBlock.AXIS)
+                    && state.getValue(RotatedPillarBlock.AXIS) == Direction.Axis.Y;
+        }
+
+        private static boolean naturalLeaves(BlockState state) {
+            return state != null && state.is(BlockTags.LEAVES) && state.getBlock() instanceof LeavesBlock
+                    && !state.getValue(LeavesBlock.PERSISTENT);
         }
 
         private void clearTallGrass(BlockPos pos, BlockState state) {

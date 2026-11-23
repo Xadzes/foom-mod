@@ -21,7 +21,7 @@ final class CaterpillarPart extends PartEntity<Caterpillar> {
     CaterpillarPart(Caterpillar parent, int segment) {
         super(parent);
         this.segment = segment;
-        float scale = Caterpillar.segmentScale(segment);
+        float scale = parent.segmentSize(segment);
         dimensions = EntityDimensions.fixed(Caterpillar.HEAD_WIDTH * scale, 1.96F * scale);
         refreshDimensions();
         collapseInactiveBox(position());

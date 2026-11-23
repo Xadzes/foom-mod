@@ -1,0 +1,25 @@
+{
+  "type": "foom:crystal_shaped",
+  "pattern": [
+    "FMF",
+    "SCS",
+    "FMF"
+  ],
+  "key": {
+    "F": {
+      "item": "minecraft:feather"
+    },
+    "M": {
+      "item": "minecraft:phantom_membrane"
+    },
+    "S": {
+      "item": "foom:small_magic_crystal"
+    },
+    "C": {
+      "item": "foom:foom_crystal"
+    }
+  },
+  "result": {
+    "id": "foom:feather_glider"
+  }
+}

@@ -74,6 +74,8 @@ public final class CargoContract {
     Status status = Status.OFFERED;
     Berth berth;
     boolean rewardPaid;
+    boolean emeraldPaid;
+    boolean featherPending;
 
     CargoContract(UUID id, UUID owner, UUID sender, UUID recipient, BlockPos origin, BlockPos destination,
                   Goods goods, String profession, int volume, int reward) {
@@ -92,6 +94,13 @@ public final class CargoContract {
     static int rewardFor(int volume, BlockPos origin, BlockPos destination) {
         double distance = Math.hypot((double) origin.getX() - destination.getX(), (double) origin.getZ() - destination.getZ());
         return Mth.clamp(4 + volume + (int) (distance / 128), 1, 64);
+    }
+
+    int featherChance() {
+        if (reward >= 40) {
+            return 35;
+        }
+        return reward >= 28 ? 15 : 0;
     }
 
     public static String formatTime(int ticks) {
@@ -118,6 +127,8 @@ public final class CargoContract {
         tag.putInt("Remaining", remaining);
         tag.putString("Status", status.name());
         tag.putBoolean("RewardPaid", rewardPaid);
+        tag.putBoolean("EmeraldPaid", emeraldPaid);
+        tag.putBoolean("FeatherPending", featherPending);
         if (berth != null) {
             tag.put("Berth", berth.save());
         }
@@ -133,6 +144,8 @@ public final class CargoContract {
         contract.remaining = Mth.clamp(tag.getInt("Remaining"), 0, DELIVERY_TICKS);
         contract.status = Status.valueOf(tag.getString("Status"));
         contract.rewardPaid = tag.getBoolean("RewardPaid");
+        contract.emeraldPaid = contract.rewardPaid || tag.getBoolean("EmeraldPaid");
+        contract.featherPending = !contract.rewardPaid && tag.getBoolean("FeatherPending");
         if (tag.contains("Berth")) {
             contract.berth = Berth.load(tag.getCompound("Berth"));
         }

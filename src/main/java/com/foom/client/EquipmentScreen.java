@@ -116,7 +116,7 @@ final class EquipmentScreen extends AbstractContainerScreen<EquipmentMenu> {
     private void drawMountPanel(GuiGraphics graphics) {
         int x = leftPos + 9;
         int y = topPos + 43;
-        int previewEnd = Math.min(y + 67, topPos + menu.inventoryY() - 25);
+        int previewEnd = Math.min(y + 67, topPos + menu.inventoryY() - 34);
         Caterpillar mount = minecraft.level != null && minecraft.level.getEntity(menu.mountId()) instanceof Caterpillar foom
                 ? foom : null;
         Component name = mount == null ? Component.translatable("entity.foom.caterpillar") : mount.getDisplayName();

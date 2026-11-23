@@ -1,0 +1,207 @@
+package com.foom.economy;
+
+import com.foom.Foom;
+import com.foom.menu.CrystalWorkbenchMenu;
+import com.mojang.authlib.GameProfile;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.OptionalInt;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.ShapedRecipe;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@GameTestHolder(Foom.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class EconomyChecks {
+    private static final String TEMPLATE = "caterpillar_check";
+
+    @GameTest(template = TEMPLATE)
+    public static void recipesAreIsolatedAndWorkbenchConsumesOnlyOneCraft(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var manager = level.getRecipeManager();
+        for (String id : List.of("crystal_core", "tree_eater", "water_walkers", "feather_glider", "lava_walkers", "icarus_wings")) {
+            var entry = manager.byKey(FoomEconomy.id(id)).orElseThrow();
+            var pattern = (ShapedRecipe) entry.value();
+            List<ItemStack> grid = new ArrayList<>();
+            for (var ingredient : pattern.getIngredients()) {
+                grid.add(ingredient.isEmpty() ? ItemStack.EMPTY : ingredient.getItems()[0].copy());
+            }
+            var input = CraftingInput.of(pattern.getWidth(), pattern.getHeight(), grid);
+            helper.assertTrue(manager.getRecipeFor(FoomEconomy.CRYSTAL_CRAFTING.get(), input, level)
+                    .filter(recipe -> recipe.id().equals(entry.id())).isPresent(), "Workbench recipe did not match " + id);
+            helper.assertTrue(manager.getRecipeFor(RecipeType.CRAFTING, input, level).isEmpty(),
+                    "Workbench recipe leaked into vanilla crafting: " + id);
+        }
+
+        ItemStack iron = new ItemStack(Items.IRON_INGOT);
+        ItemStack plank = new ItemStack(Items.BIRCH_PLANKS);
+        ItemStack crystal = new ItemStack(FoomEconomy.FOOM_CRYSTAL.get());
+        ItemStack diamond = new ItemStack(Items.DIAMOND);
+        CraftingInput table = CraftingInput.of(3, 3, List.of(iron, crystal, iron, plank, diamond, plank, plank, plank, plank));
+        helper.assertTrue(manager.getRecipeFor(RecipeType.CRAFTING, table, level)
+                .filter(recipe -> recipe.id().equals(FoomEconomy.id("crystal_workbench"))).isPresent(),
+                "Vanilla crafting could not create the workbench");
+
+        BlockPos pos = helper.absolutePos(new BlockPos(4, 1, 4));
+        level.setBlockAndUpdate(pos, FoomEconomy.CRYSTAL_WORKBENCH.get().defaultBlockState());
+        TestPlayer player = new TestPlayer(helper);
+        player.setPos(Vec3.atBottomCenterOf(pos.north()));
+        var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.NORTH, pos, false);
+        helper.assertTrue(level.getBlockState(pos).useWithoutItem(level, player, hit).consumesAction()
+                && player.containerMenu instanceof CrystalWorkbenchMenu, "Workbench did not open its menu");
+        CrystalWorkbenchMenu menu = (CrystalWorkbenchMenu) player.containerMenu;
+        helper.assertTrue(menu.slots.size() == 46 && menu.stillValid(player), "Wrong slots or access for the workbench");
+        for (int index = 0; index < 9; index++) {
+            ItemStack ingredient = index % 2 != 0 ? crystal.copyWithCount(2)
+                    : index == 4 ? diamond.copy() : new ItemStack(Foom.SMALL_MAGIC_CRYSTAL.get(), 2);
+            menu.getSlot(index + 1).set(ingredient);
+        }
+        helper.assertTrue(menu.getSlot(0).getItem().is(FoomEconomy.CRYSTAL_CORE.get()), "Workbench preview missing");
+        menu.clicked(0, 0, ClickType.QUICK_MOVE, player);
+        helper.assertTrue(menu.getSlot(0).getItem().isEmpty() && menu.getSlot(5).getItem().isEmpty(),
+                "Shift-click did not consume a diamond");
+        for (int slot = 1; slot <= 9; slot++) {
+            if (slot != 5) {
+                helper.assertTrue(menu.getSlot(slot).getItem().getCount() == 1, "Shift-click consumed the wrong amount");
+            }
+        }
+        menu.clicked(0, 0, ClickType.QUICK_MOVE, player);
+        helper.assertTrue(player.getInventory().countItem(FoomEconomy.CRYSTAL_CORE.get()) == 1,
+                "Duplicate output from shift-click");
+        menu.removed(player);
+        helper.assertTrue(player.getInventory().countItem(Foom.SMALL_MAGIC_CRYSTAL.get()) == 4
+                && player.getInventory().countItem(FoomEconomy.FOOM_CRYSTAL.get()) == 4, "Close lost unused ingredients");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 500)
+    public static void villagerClaimsWorkbenchAndTradesAllLevels(GameTestHelper helper) {
+        for (int x = 2; x < 7; x++) {
+            for (int z = 2; z < 7; z++) {
+                helper.setBlock(x, 0, z, Blocks.STONE);
+            }
+        }
+        var level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(4, 1, 4));
+        level.setBlockAndUpdate(pos, FoomEconomy.CRYSTAL_WORKBENCH.get().defaultBlockState());
+        Villager villager = helper.spawn(EntityType.VILLAGER, 4, 1, 5);
+        helper.succeedWhen(() -> {
+            helper.assertTrue(level.getPoiManager().getType(pos).filter(poi -> poi.is(FoomMaster.WORKBENCH_POI)).isPresent(),
+                    "Workbench was not recorded as a POI");
+            helper.assertTrue(villager.getVillagerData().getProfession() == FoomMaster.PROFESSION.get()
+                    && villager.getBrain().getMemory(MemoryModuleType.JOB_SITE).filter(site -> site.pos().equals(pos)).isPresent(),
+                    "Villager did not claim the Crystal Workbench");
+            helper.assertTrue(villager.getOffers().size() == 3, "Novice is missing offers");
+            for (int rank = 1; rank <= 5; rank++) {
+                Villager merchant = EntityType.VILLAGER.create(level);
+                merchant.setVillagerData(merchant.getVillagerData().setProfession(FoomMaster.PROFESSION.get()).setLevel(rank));
+                var offers = merchant.getOffers();
+                helper.assertTrue(offers.size() == 3 && offers.stream().noneMatch(
+                        offer -> offer.getResult().is(FoomEconomy.ICARUS_WINGS.get())), "Wrong trade set at rank " + rank);
+                if (rank >= 4) {
+                    int price = rank == 4 ? 32 : 24;
+                    helper.assertTrue(offers.stream().anyMatch(offer -> offer.getResult().is(FoomEconomy.AETHER_FEATHER.get())
+                            && offer.getBaseCostA().is(Items.EMERALD) && offer.getBaseCostA().getCount() == price
+                            && offer.getMaxUses() == 2), "Missing feather trade at rank " + rank);
+                }
+            }
+            villager.getOffers().getFirst().increaseUses();
+            villager.setVillagerXp(2);
+            Villager restored = EntityType.VILLAGER.create(level);
+            restored.load(villager.saveWithoutId(new CompoundTag()));
+            helper.assertTrue(restored.getVillagerData().getProfession() == FoomMaster.PROFESSION.get()
+                    && restored.getVillagerXp() == 2 && restored.getOffers().getFirst().getUses() == 1,
+                    "Villager profession, XP or offer uses did not persist");
+        });
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void crystallixLootAndOreDrops(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var mob = Foom.CRYSTALLIX.get().create(level);
+        int[] limits = {1, 2};
+        for (int min : limits) {
+            CompoundTag variant = new CompoundTag();
+            variant.putString("Variant", min == 1 ? "melee" : "ranged");
+            mob.readAdditionalSaveData(variant);
+            var params = new LootParams.Builder(level).withParameter(LootContextParams.THIS_ENTITY, mob)
+                    .withParameter(LootContextParams.ORIGIN, mob.position())
+                    .withParameter(LootContextParams.DAMAGE_SOURCE, mob.damageSources().generic())
+                    .create(LootContextParamSets.ENTITY);
+            var table = level.getServer().reloadableRegistries().getLootTable(mob.getLootTable());
+            for (int roll = 0; roll < 20; roll++) {
+                List<ItemStack> drops = table.getRandomItems(params);
+                helper.assertTrue(drops.size() == 1 && drops.getFirst().is(Foom.SMALL_MAGIC_CRYSTAL.get())
+                        && drops.getFirst().getCount() >= min && drops.getFirst().getCount() <= min + 1, "Wrong Crystallix loot");
+            }
+        }
+        var ore = FoomEconomy.FOOM_CRYSTAL_ORE.get().defaultBlockState();
+        helper.assertTrue(ore.is(BlockTags.NEEDS_IRON_TOOL) && ore.is(BlockTags.MINEABLE_WITH_PICKAXE), "Incorrect mining tier");
+        helper.assertTrue(!new ItemStack(Items.STONE_PICKAXE).isCorrectToolForDrops(ore)
+                && new ItemStack(Items.IRON_PICKAXE).isCorrectToolForDrops(ore), "Incorrect ore harvest tool");
+        var baseDrops = ore.getDrops(new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
+                .withParameter(LootContextParams.TOOL, new ItemStack(Items.IRON_PICKAXE)));
+        helper.assertTrue(baseDrops.size() == 1 && baseDrops.getFirst().is(FoomEconomy.FOOM_CRYSTAL.get()),
+                "Unenchanted ore did not drop a foom crystal");
+        var enchantments = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT);
+        ItemStack silk = new ItemStack(Items.IRON_PICKAXE);
+        silk.enchant(enchantments.getHolderOrThrow(Enchantments.SILK_TOUCH), 1);
+        var silkDrops = ore.getDrops(new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
+                .withParameter(LootContextParams.TOOL, silk));
+        helper.assertTrue(silkDrops.size() == 1 && silkDrops.getFirst().is(FoomEconomy.FOOM_CRYSTAL_ORE_ITEM.get()),
+                "Silk Touch did not drop the ore");
+        ItemStack fortune = new ItemStack(Items.IRON_PICKAXE);
+        fortune.enchant(enchantments.getHolderOrThrow(Enchantments.FORTUNE), 3);
+        boolean increased = false;
+        for (int attempt = 0; attempt < 32 && !increased; attempt++) {
+            var drops = ore.getDrops(new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
+                    .withParameter(LootContextParams.TOOL, fortune));
+            increased = drops.stream().anyMatch(stack -> stack.is(FoomEconomy.FOOM_CRYSTAL.get()) && stack.getCount() > 1);
+        }
+        helper.assertTrue(increased, "Fortune never increased crystal drops");
+        helper.succeed();
+    }
+
+    private static final class TestPlayer extends FakePlayer {
+        TestPlayer(GameTestHelper helper) {
+            super(helper.getLevel(), new GameProfile(UUID.randomUUID(), "workbench-test"));
+        }
+
+        @Override
+        public OptionalInt openMenu(MenuProvider provider) {
+            containerMenu = provider.createMenu(1, getInventory(), this);
+            return OptionalInt.of(1);
+        }
+
+        @Override
+        public int awardRecipes(java.util.Collection<RecipeHolder<?>> recipes) {
+            return 0;
+        }
+    }
+}

@@ -1,0 +1,28 @@
+{
+  "type": "foom:crystal_shaped",
+  "pattern": [
+    "EFE",
+    "NSN",
+    "CFC"
+  ],
+  "key": {
+    "E": {
+      "item": "minecraft:elytra"
+    },
+    "F": {
+      "item": "foom:aether_feather"
+    },
+    "N": {
+      "item": "minecraft:netherite_ingot"
+    },
+    "S": {
+      "item": "minecraft:nether_star"
+    },
+    "C": {
+      "item": "foom:crystal_core"
+    }
+  },
+  "result": {
+    "id": "foom:icarus_wings"
+  }
+}

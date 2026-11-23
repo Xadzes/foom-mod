@@ -1,5 +1,6 @@
 package com.foom.contract;
 
+import com.foom.economy.FoomEconomy;
 import com.foom.entity.Caterpillar;
 import java.util.Objects;
 import java.util.UUID;
@@ -139,7 +140,7 @@ public final class ContractManager {
     }
 
     static void reconcileMount(Caterpillar mount) {
-        for (int segment = 0; segment < Caterpillar.MAX_BODY_SEGMENTS; segment++) {
+        for (int segment = 0; segment < mount.bodyCapacity(); segment++) {
             validateSlot(mount, segment);
         }
         UUID owner = mount.getOwnerUUID();
@@ -252,6 +253,8 @@ public final class ContractManager {
         mount.setContractCargo(contract.berth.segment(), ItemStack.EMPTY);
         contract.berth = null;
         contract.status = CargoContract.Status.COMPLETED;
+        int featherChance = contract.featherChance();
+        contract.featherPending = featherChance > 0 && player.getRandom().nextInt(100) < featherChance;
         progress.village = null;
         progress.nextSearch = player.level().getGameTime() + 200;
         data.setDirty();
@@ -294,21 +297,36 @@ public final class ContractManager {
         if (contract == null || contract.status != CargoContract.Status.COMPLETED || contract.rewardPaid) {
             return;
         }
-        contract.rewardPaid = true;
-        ItemStack reward = new ItemStack(Items.EMERALD, contract.reward);
-        int slot = player.getInventory().getFreeSlot();
-        if (slot < 0 || !player.getInventory().add(slot, reward)) {
-            ItemEntity drop = new ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(), reward);
-            drop.setDefaultPickUpDelay();
-            drop.setTarget(player.getUUID());
-            if (!player.level().addFreshEntity(drop)) {
-                contract.rewardPaid = false;
-                data.setDirty();
+        if (!contract.emeraldPaid) {
+            if (!giveReward(player, new ItemStack(Items.EMERALD, contract.reward))) {
                 return;
             }
+            contract.emeraldPaid = true;
+            data.setDirty();
+            player.sendSystemMessage(Component.translatable("foom.contract.completed", contract.reward)
+                    .withStyle(ChatFormatting.GREEN));
         }
+        if (contract.featherPending) {
+            if (!giveReward(player, new ItemStack(FoomEconomy.AETHER_FEATHER.get()))) {
+                return;
+            }
+            contract.featherPending = false;
+            player.sendSystemMessage(Component.translatable("foom.contract.aether_feather_reward")
+                    .withStyle(ChatFormatting.LIGHT_PURPLE));
+        }
+        contract.rewardPaid = true;
         data.setDirty();
-        player.sendSystemMessage(Component.translatable("foom.contract.completed", contract.reward).withStyle(ChatFormatting.GREEN));
+    }
+
+    private static boolean giveReward(ServerPlayer player, ItemStack reward) {
+        int slot = player.getInventory().getFreeSlot();
+        if (slot >= 0 && player.getInventory().add(slot, reward)) {
+            return true;
+        }
+        ItemEntity drop = new ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(), reward);
+        drop.setDefaultPickUpDelay();
+        drop.setTarget(player.getUUID());
+        return player.level().addFreshEntity(drop);
     }
 
     static void sync(ServerPlayer player, CargoContract contract, boolean open) {

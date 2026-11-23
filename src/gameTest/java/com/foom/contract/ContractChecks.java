@@ -1,5 +1,7 @@
 package com.foom.contract;
 
+import com.foom.economy.FoomEconomy;
+
 import com.foom.Foom;
 import com.foom.contract.CargoContract.Status;
 import com.foom.contract.ContractNetwork.Marker;
@@ -137,11 +139,46 @@ public final class ContractChecks {
                     && !ContractManager.deliver(setup.player, setup.recipient, setup.data, setup.progress),
                     "Delivery failed or was accepted twice");
             helper.assertTrue(setup.contract.rewardPaid && setup.contract.status == Status.COMPLETED
-                    && setup.player.getInventory().countItem(Items.EMERALD) == setup.contract.reward,
+                    && setup.player.getInventory().countItem(Items.EMERALD) == setup.contract.reward
+                    && setup.player.getInventory().countItem(FoomEconomy.AETHER_FEATHER.get()) == 0,
                     "An incorrect emerald reward was issued");
             helper.assertTrue(setup.mount.getContractCargo(1).isEmpty() && second.getSlot(0).getItem().getCount() == 7
                     && ContractNetwork.view(setup.contract, false).marker() == Marker.NONE,
                     "Delivery kept the marker or changed ordinary cargo");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void difficultDeliveryPaysAtMostOneFeather(GameTestHelper helper) {
+        Setup setup = setup(helper);
+        CargoContract hard = new CargoContract(UUID.randomUUID(), setup.player.getUUID(), UUID.randomUUID(),
+                setup.recipient.getUUID(), BlockPos.ZERO, new BlockPos(1536, 0, 0),
+                CargoContract.Goods.WHEAT, "farmer", 30, 46);
+        setup.progress.contract = hard;
+        ContractManager.accept(setup.data, hard);
+        helper.assertTrue(hard.featherChance() == 35 && setup.contract.featherChance() == 0,
+                "Contract difficulty ranges are incorrect");
+        helper.runAfterDelay(3, () -> {
+            var menu = installAndOpen(helper, setup, 0);
+            helper.assertTrue(menu.clickMenuButton(setup.player, CargoMenu.LOAD_CONTRACT_BUTTON), "Could not load hard contract");
+            setup.recipient.setPos(setup.mount.position().add(2, 0, 0));
+            long seed = 0;
+            for (; seed < 1000; seed++) {
+                setup.player.getRandom().setSeed(seed);
+                if (setup.player.getRandom().nextInt(100) < hard.featherChance()) {
+                    break;
+                }
+            }
+            setup.player.getRandom().setSeed(seed);
+            helper.assertTrue(ContractManager.deliver(setup.player, setup.recipient, setup.data, setup.progress)
+                    && !ContractManager.deliver(setup.player, setup.recipient, setup.data, setup.progress),
+                    "Hard contract could not be delivered exactly once");
+            var restored = reload(helper, setup.data).players.get(setup.player.getUUID()).contract;
+            helper.assertTrue(restored.emeraldPaid && restored.rewardPaid && !restored.featherPending
+                    && setup.player.getInventory().countItem(Items.EMERALD) == 46
+                    && setup.player.getInventory().countItem(FoomEconomy.AETHER_FEATHER.get()) == 1,
+                    "Feather reward or persisted payout state is incorrect");
             helper.succeed();
         });
     }

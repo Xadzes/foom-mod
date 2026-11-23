@@ -1,0 +1,25 @@
+{
+  "type": "foom:crystal_shaped",
+  "pattern": [
+    "MBM",
+    "NCN",
+    "MBM"
+  ],
+  "key": {
+    "M": {
+      "item": "minecraft:magma_block"
+    },
+    "B": {
+      "item": "minecraft:blaze_rod"
+    },
+    "N": {
+      "item": "minecraft:netherite_scrap"
+    },
+    "C": {
+      "item": "foom:crystal_core"
+    }
+  },
+  "result": {
+    "id": "foom:lava_walkers"
+  }
+}

@@ -8,6 +8,7 @@ import com.foom.FoomSounds;
 import com.foom.equipment.EquipmentLayout.Address;
 import com.foom.equipment.EquipmentLayout.Point;
 import com.foom.item.CargoModuleItem.Type;
+import com.foom.item.FoomUpgradeItem.Upgrade;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -41,21 +42,24 @@ import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.DismountHelper;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.entity.PartEntity;
 
-public final class Caterpillar extends TamableAnimal implements HasCustomInventoryScreen {
+public class Caterpillar extends TamableAnimal implements HasCustomInventoryScreen {
     public static final float MODEL_SCALE = 2.0F;
     public static final float HEAD_WIDTH = 1.98F;
     public static final float HEAD_HEIGHT = 1.875F;
     public static final int MIN_BODY_SEGMENTS = 3;
     public static final int MAX_BODY_SEGMENTS = 5;
-    private static final float[] SEGMENT_SCALES = {0.96F, 0.84F, 0.80F, 0.77F, 0.74F};
-    private static final double[] SEGMENT_DISTANCES = {1.62, 3.24, 4.72, 6.15, 7.53};
+    private static final float[] SEGMENT_SCALES = {0.96F, 0.84F, 0.80F, 0.77F, 0.74F, 0.72F};
+    private static final double[] SEGMENT_DISTANCES = {1.62, 3.24, 4.72, 6.15, 7.53, 8.88};
+    private static final double BASE_SPEED = 0.22;
     private static final float CLIMB_HEIGHT = 2.0F;
     private static final int MIN_AMBIENT_INTERVAL = 15 * 20;
     private static final int MAX_AMBIENT_INTERVAL = 35 * 20;
@@ -74,14 +78,18 @@ public final class Caterpillar extends TamableAnimal implements HasCustomInvento
             SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> VISUAL_TRAITS =
             SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> HORNS_CHARGED =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.BOOLEAN);
 
-    private final CaterpillarTrail trail = new CaterpillarTrail();
-    private final CaterpillarPart[] bodyParts = new CaterpillarPart[MAX_BODY_SEGMENTS];
+    private final CaterpillarTrail trail = new CaterpillarTrail(this);
+    private final CaterpillarPart[] bodyParts = new CaterpillarPart[bodyCapacity()];
     private final CaterpillarMovement movement = new CaterpillarMovement(this);
     private final CaterpillarVegetation vegetation = new CaterpillarVegetation();
     private final CaterpillarVehicleSync vehicleSync = new CaterpillarVehicleSync();
     private ItemStack saddle = ItemStack.EMPTY;
     private final CaterpillarEquipment equipment = new CaterpillarEquipment(this);
+    private final CaterpillarDefense defense = new CaterpillarDefense(this);
+    private boolean guardianPending;
     private boolean applyingCheckedMovement;
     private boolean appearanceInitialized;
     private long nextAmbientSoundTime;
@@ -106,6 +114,22 @@ public final class Caterpillar extends TamableAnimal implements HasCustomInvento
         return SEGMENT_DISTANCES[segment];
     }
 
+    public int bodyCapacity() {
+        return MAX_BODY_SEGMENTS;
+    }
+
+    int minimumBodySegments() {
+        return MIN_BODY_SEGMENTS;
+    }
+
+    public float segmentSize(int segment) {
+        return segmentScale(segment);
+    }
+
+    double segmentSpacing(int segment) {
+        return segmentDistance(segment);
+    }
+
     @Override
     public void setId(int id) {
         super.setId(id);
@@ -128,9 +152,16 @@ public final class Caterpillar extends TamableAnimal implements HasCustomInvento
     public static AttributeSupplier.Builder createAttributes() {
         return createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 16.0)
-                .add(Attributes.MOVEMENT_SPEED, 0.22)
+                .add(Attributes.MOVEMENT_SPEED, BASE_SPEED)
+                .add(Attributes.ATTACK_DAMAGE, 3.0)
                 .add(Attributes.FOLLOW_RANGE, 24.0)
                 .add(Attributes.STEP_HEIGHT, CLIMB_HEIGHT);
+    }
+
+    public static AttributeSupplier.Builder guardianAttributes() {
+        return createAttributes().add(Attributes.MAX_HEALTH, 60.0).add(Attributes.ARMOR, 12.0)
+                .add(Attributes.MOVEMENT_SPEED, BASE_SPEED * 0.7).add(Attributes.ATTACK_DAMAGE, 7.0)
+                .add(Attributes.FOLLOW_RANGE, 20.0);
     }
 
     @Override
@@ -147,6 +178,10 @@ public final class Caterpillar extends TamableAnimal implements HasCustomInvento
         setSegmentCounts(MIN_BODY_SEGMENTS, maxSegments);
         if (variant != null) {
             setAppearance(variant, CaterpillarAppearance.randomTraits(getRandom()));
+            if (getType() == Foom.CATERPILLAR.get()
+                    && (spawnType == MobSpawnType.NATURAL || spawnType == MobSpawnType.CHUNK_GENERATION)) {
+                guardianPending = getRandom().nextInt(20) == 0;
+            }
         }
         return super.finalizeSpawn(level, difficulty, spawnType, group);
     }
@@ -158,21 +193,28 @@ public final class Caterpillar extends TamableAnimal implements HasCustomInvento
         builder.define(MODULE_TYPES, 0);
         builder.define(EQUIPMENT_VISUALS, new CompoundTag());
         builder.define(VARIANT, CaterpillarVariant.FOREST.id());
-        builder.define(SEGMENT_COUNT, MIN_BODY_SEGMENTS);
-        builder.define(MAX_SEGMENTS, MIN_BODY_SEGMENTS);
+        builder.define(SEGMENT_COUNT, minimumBodySegments());
+        builder.define(MAX_SEGMENTS, minimumBodySegments());
         builder.define(VISUAL_TRAITS, 0);
+        builder.define(HORNS_CHARGED, false);
     }
 
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         CaterpillarSaveData.write(this, tag);
+        if (guardianPending) {
+            tag.putBoolean("GuardianPending", true);
+        }
+        defense.save(tag);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         CaterpillarSaveData.read(this, tag);
+        guardianPending = !(this instanceof BoneGuardianFoom) && tag.getBoolean("GuardianPending");
+        defense.load(tag);
     }
 
     public int getSegmentCount() {
@@ -184,9 +226,22 @@ public final class Caterpillar extends TamableAnimal implements HasCustomInvento
     }
 
     void setSegmentCounts(int count, int maximum) {
-        int max = Mth.clamp(maximum, MIN_BODY_SEGMENTS, MAX_BODY_SEGMENTS);
+        int minimum = minimumBodySegments();
+        int max = Mth.clamp(maximum, minimum, bodyCapacity());
         entityData.set(MAX_SEGMENTS, max);
-        entityData.set(SEGMENT_COUNT, Mth.clamp(count, MIN_BODY_SEGMENTS, max));
+        entityData.set(SEGMENT_COUNT, Mth.clamp(count, minimum, max));
+    }
+
+    public boolean areHornsCharged() {
+        return entityData.get(HORNS_CHARGED);
+    }
+
+    void setHornsCharged(boolean charged) {
+        entityData.set(HORNS_CHARGED, charged);
+    }
+
+    CaterpillarDefense defense() {
+        return defense;
     }
 
     public CaterpillarVariant getVariant() {
@@ -257,12 +312,12 @@ public final class Caterpillar extends TamableAnimal implements HasCustomInvento
     }
 
     public ItemStack getContractCargo(int segment) {
-        return segment >= 0 && segment < MAX_BODY_SEGMENTS && getCargo(segment) != null
+        return segment >= 0 && segment < bodyCapacity() && getCargo(segment) != null
                 ? getCargo(segment).contractCargo() : ItemStack.EMPTY;
     }
 
     public boolean setContractCargo(int segment, ItemStack stack) {
-        if (segment < 0 || segment >= MAX_BODY_SEGMENTS || getCargo(segment) == null
+        if (segment < 0 || segment >= bodyCapacity() || getCargo(segment) == null
                 || !stack.isEmpty() && (segment >= getSegmentCount() || !stack.is(Foom.SEALED_CARGO.get()))) {
             return false;
         }
@@ -344,9 +399,13 @@ public final class Caterpillar extends TamableAnimal implements HasCustomInvento
     @Override
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
-        goalSelector.addGoal(1, new WaterAvoidingRandomStrollGoal(this, 1.0));
-        goalSelector.addGoal(2, new LookAtPlayerGoal(this, Player.class, 5.0F));
-        goalSelector.addGoal(3, new RandomLookAroundGoal(this));
+        goalSelector.addGoal(1, new CaterpillarDefense.Movement(this));
+        if (this instanceof BoneGuardianFoom guardian) {
+            goalSelector.addGoal(2, new GuardianHerd.Follow(guardian));
+        }
+        goalSelector.addGoal(3, new WaterAvoidingRandomStrollGoal(this, 1.0));
+        goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 5.0F));
+        goalSelector.addGoal(5, new RandomLookAroundGoal(this));
     }
 
     @Override
@@ -465,6 +524,42 @@ public final class Caterpillar extends TamableAnimal implements HasCustomInvento
     }
 
     @Override
+    public void travel(Vec3 input) {
+        if (CaterpillarTraversalUpgrades.fly(this, input)) {
+            return;
+        }
+        CaterpillarTraversalUpgrades.glide(this, input);
+        super.travel(input);
+        CaterpillarTraversalUpgrades.floatInSupportedFluid(this);
+    }
+
+    @Override
+    public boolean canStandOnFluid(FluidState fluid) {
+        return CaterpillarTraversalUpgrades.supportsFluid(this, fluid);
+    }
+
+    @Override
+    public boolean isNoGravity() {
+        return super.isNoGravity() || CaterpillarTraversalUpgrades.mountedFlight(this);
+    }
+
+    @Override
+    public void lavaHurt() {
+        if (!equipment().hasUpgrade(Upgrade.LAVA_WALKERS)) {
+            super.lavaHurt();
+        }
+    }
+
+    @Override
+    public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
+        if (CaterpillarTraversalUpgrades.mountedFlight(this)) {
+            return false;
+        }
+        return super.causeFallDamage(distance,
+                equipment().hasUpgrade(Upgrade.FEATHER_GLIDER) ? multiplier * 0.35F : multiplier, source);
+    }
+
+    @Override
     public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
         BlockPos origin = blockPosition();
         for (int[] offset : DismountHelper.offsetsForDirection(getMotionDirection())) {
@@ -533,6 +628,17 @@ public final class Caterpillar extends TamableAnimal implements HasCustomInvento
             bodyParts[segment].follow(trail.getPosition(segment, 0.0F), trail.getPosition(segment, 1.0F));
         }
         if (level() instanceof ServerLevel serverLevel) {
+            if (guardianPending) {
+                guardianPending = false;
+                if (!isTame() && isAlive() && serverLevel.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)) {
+                    GuardianHerd.spawnNear(this, serverLevel);
+                }
+            }
+            if (!isNoAi() && isAlive()) {
+                defense.tick(serverLevel);
+            } else if (!isAlive() && areHornsCharged()) {
+                defense.cancelCharge();
+            }
             tickAmbientSound(serverLevel.getGameTime());
             if (getControllingPassenger() instanceof Player rider) {
                 vegetation.tick(this, serverLevel, rider);
@@ -546,16 +652,16 @@ public final class Caterpillar extends TamableAnimal implements HasCustomInvento
     }
 
     private double initialTailClearance() {
-        Vec3 back = CaterpillarTrail.behind(yBodyRot, CaterpillarTrail.TRAIL_LENGTH);
+        Vec3 back = CaterpillarTrail.behind(yBodyRot, trail.length());
         Vec3 allowed = Entity.collideBoundingBox(this, back, getBoundingBox(), level(), List.of());
         double xFraction = Math.abs(back.x) < 1.0E-6 ? 1.0 : allowed.x / back.x;
         double zFraction = Math.abs(back.z) < 1.0E-6 ? 1.0 : allowed.z / back.z;
-        return CaterpillarTrail.TRAIL_LENGTH * Mth.clamp(Math.min(xFraction, zFraction), 0.0, 1.0);
+        return trail.length() * Mth.clamp(Math.min(xFraction, zFraction), 0.0, 1.0);
     }
 
     @Override
     public AABB getBoundingBoxForCulling() {
-        return super.getBoundingBoxForCulling().inflate(segmentDistance(getSegmentCount() - 1));
+        return super.getBoundingBoxForCulling().inflate(segmentSpacing(getSegmentCount() - 1));
     }
 
     public Vec3 getSegmentPosition(int segment, float partialTick) {
@@ -563,6 +669,6 @@ public final class Caterpillar extends TamableAnimal implements HasCustomInvento
             return trail.getPosition(segment, partialTick);
         }
         float yaw = Mth.rotLerp(partialTick, yBodyRotO, yBodyRot);
-        return getPosition(partialTick).add(CaterpillarTrail.behind(yaw, segmentDistance(segment)));
+        return getPosition(partialTick).add(CaterpillarTrail.behind(yaw, segmentSpacing(segment)));
     }
 }

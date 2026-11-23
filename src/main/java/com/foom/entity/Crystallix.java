@@ -1,15 +1,17 @@
 package com.foom.entity;
 
 import com.foom.Foom;
+import com.foom.economy.FoomEconomy;
 import javax.annotation.Nullable;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.DifficultyInstance;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -26,12 +28,12 @@ import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.storage.loot.LootTable;
 
 public final class Crystallix extends Monster {
     public static final float HEAD_WIDTH = 1.05F;
@@ -40,6 +42,8 @@ public final class Crystallix extends Monster {
     private static final int SHOT_INTERVAL = 40;
     private static final int ATTACK_ANIMATION_LENGTH = 8;
     private static final byte ATTACK_EVENT = 80;
+    private static final ResourceKey<LootTable> RANGED_LOOT =
+            ResourceKey.create(Registries.LOOT_TABLE, FoomEconomy.id("entities/crystallix_ranged"));
     private static final EntityDataAccessor<Boolean> RANGED =
             SynchedEntityData.defineId(Crystallix.class, EntityDataSerializers.BOOLEAN);
     private int attackCooldown;
@@ -212,9 +216,7 @@ public final class Crystallix extends Monster {
     }
 
     @Override
-    protected void dropCustomDeathLoot(ServerLevel level, DamageSource damageSource, boolean recentlyHit) {
-        super.dropCustomDeathLoot(level, damageSource, recentlyHit);
-        int count = random.nextFloat() < 0.20F ? 2 : 1;
-        spawnAtLocation(new ItemStack(Foom.SMALL_MAGIC_CRYSTAL.get(), count));
+    protected ResourceKey<LootTable> getDefaultLootTable() {
+        return getVariant() == CrystallixVariant.RANGED ? RANGED_LOOT : super.getDefaultLootTable();
     }
 }

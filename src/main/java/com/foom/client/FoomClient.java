@@ -2,6 +2,7 @@ package com.foom.client;
 
 import com.foom.Foom;
 import com.foom.FoomSounds;
+import com.foom.economy.FoomEconomy;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
@@ -21,12 +22,14 @@ public final class FoomClient {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(Foom.CATERPILLAR.get(), CaterpillarRenderer::new);
+        event.registerEntityRenderer(Foom.BONE_GUARDIAN_FOOM.get(), CaterpillarRenderer::new);
         event.registerEntityRenderer(Foom.CRYSTALLIX.get(), CrystallixRenderer::new);
         event.registerEntityRenderer(Foom.CRYSTALLIX_SHARD.get(), ThrownItemRenderer::new);
     }
 
     @SubscribeEvent
     public static void registerScreens(RegisterMenuScreensEvent event) {
+        event.register(FoomEconomy.CRYSTAL_MENU.get(), CrystalWorkbenchScreen::new);
         event.register(Foom.CARGO_MENU.get(), CargoScreen::new);
         event.register(Foom.EQUIPMENT_MENU.get(), EquipmentScreen::new);
     }
