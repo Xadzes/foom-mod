@@ -27,7 +27,6 @@ import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
-import net.neoforged.neoforge.client.settings.KeyModifier;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
@@ -35,13 +34,7 @@ import org.lwjgl.glfw.GLFW;
 @EventBusSubscriber(modid = Foom.MOD_ID, value = Dist.CLIENT)
 public final class ContractClient {
     private static final KeyMapping INTERACT = new KeyMapping("key.foom.contract", KeyConflictContext.IN_GAME,
-            KeyModifier.SHIFT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_T, "key.categories.foom") {
-        @Override
-        public boolean isActiveAndMatches(InputConstants.Key key) {
-            return getKeyModifier() != KeyModifier.NONE && getKey().equals(key) && key != InputConstants.UNKNOWN
-                    && isConflictContextAndModifierActive();
-        }
-    };
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, "key.categories.foom");
     private static final KeyMapping HUD_TOGGLE = new KeyMapping("key.foom.contract_hud", KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F8, "key.categories.foom");
     private static final String[] HEADINGS = {"s", "sw", "w", "nw", "n", "ne", "e", "se"};
@@ -131,14 +124,6 @@ public final class ContractClient {
     public static void key(InputEvent.Key event) {
         if (event.getAction() == GLFW.GLFW_PRESS
                 && INTERACT.isActiveAndMatches(InputConstants.getKey(event.getKey(), event.getScanCode()))) {
-            interactionQueued = true;
-        }
-    }
-
-    @SubscribeEvent
-    public static void mouse(InputEvent.MouseButton.Post event) {
-        if (event.getAction() == GLFW.GLFW_PRESS
-                && INTERACT.isActiveAndMatches(InputConstants.Type.MOUSE.getOrCreate(event.getButton()))) {
             interactionQueued = true;
         }
     }

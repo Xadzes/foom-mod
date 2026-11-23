@@ -77,7 +77,8 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                 float turning = Mth.clamp(Mth.wrapDegrees(caterpillar.yHeadRot - caterpillar.yHeadRotO) * 0.006F,
                         -0.09F, 0.09F);
                 float antennaSway = 0.12F * walking * Mth.sin(phase + 0.5F) + turning;
-                model.renderHead(poses, vertices, light, overlay, variant, traits, antennaSway, caterpillar.areHornsCharged());
+                model.renderHead(poses, vertices, light, overlay, variant, traits, caterpillar.getEyeShape(),
+                        caterpillar.hasBombardierOrgan(), antennaSway, caterpillar.areHornsCharged());
             }
             if (caterpillar.isSaddled()) {
                 model.renderSaddle(poses, vertices, light, overlay);

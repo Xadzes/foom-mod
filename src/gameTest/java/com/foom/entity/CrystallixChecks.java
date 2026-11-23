@@ -2,18 +2,20 @@ package com.foom.entity;
 
 import com.foom.Foom;
 import java.util.List;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.tags.BiomeTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.SpawnPlacementTypes;
 import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -57,15 +59,81 @@ public final class CrystallixChecks {
     @GameTest(template = TEMPLATE)
     public static void naturalSpawnRegistration(GameTestHelper helper) {
         var biomes = helper.getLevel().registryAccess().registryOrThrow(Registries.BIOME);
-        for (var biome : List.of(Biomes.PLAINS, Biomes.FOREST, Biomes.BIRCH_FOREST, Biomes.DARK_FOREST, Biomes.MEADOW)) {
-            var spawn = biomes.getHolderOrThrow(biome).value().getMobSettings().getMobs(MobCategory.MONSTER).unwrap()
-                    .stream().filter(entry -> entry.type == Foom.CRYSTALLIX.get()).findFirst();
-            helper.assertTrue(spawn.isPresent() && spawn.get().minCount == 1 && spawn.get().maxCount == 3,
-                    "Missing group spawn for " + biome.location());
+        var overworldBiomes = biomes.holders().filter(holder -> holder.is(BiomeTags.IS_OVERWORLD)).toList();
+        helper.assertTrue(!overworldBiomes.isEmpty(), "Overworld biome tag is empty");
+        for (var biome : overworldBiomes) {
+            var settings = biome.value().getMobSettings();
+            var foom = settings.getMobs(MobCategory.CREATURE).unwrap().stream()
+                    .filter(entry -> entry.type == Foom.CATERPILLAR.get()).findFirst();
+            helper.assertTrue(foom.isPresent() && foom.get().getWeight().asInt() == 8
+                            && foom.get().minCount == 1 && foom.get().maxCount == 1,
+                    "Missing foom spawn for " + biome.unwrapKey().orElseThrow().location());
+            for (var type : List.of(Foom.CRYSTALLIX.get(), Foom.FLYING_CRYSTALLIX.get())) {
+                var spawn = settings.getMobs(MobCategory.MONSTER).unwrap().stream()
+                        .filter(entry -> entry.type == type).findFirst();
+                helper.assertTrue(spawn.isPresent() && spawn.get().getWeight().asInt() == 12
+                                && spawn.get().minCount == 1 && spawn.get().maxCount == 3,
+                        "Missing Crystallix group spawn for " + biome.unwrapKey().orElseThrow().location());
+            }
         }
         helper.assertTrue(SpawnPlacements.getPlacementType(Foom.CRYSTALLIX.get()) == SpawnPlacementTypes.ON_GROUND,
-                "Natural spawns must use ground placement");
+                "Ground Crystallix must use ground placement");
+        helper.assertTrue(SpawnPlacements.getPlacementType(Foom.FLYING_CRYSTALLIX.get()) == SpawnPlacementTypes.ON_GROUND,
+                "Flying Crystallix must spawn above a valid surface");
         helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void flyingCrystallixSpawnsInDaylightAndAtNight(GameTestHelper helper) {
+        var level = helper.getLevel();
+        helper.setBlock(4, 0, 4, Blocks.STONE);
+        BlockPos spawnPos = helper.absolutePos(new BlockPos(4, 1, 4));
+        level.setDayTime(6000);
+        boolean daytime = SpawnPlacements.checkSpawnRules(Foom.FLYING_CRYSTALLIX.get(), level,
+                MobSpawnType.NATURAL, spawnPos, level.getRandom());
+        level.setDayTime(18000);
+        boolean nighttime = SpawnPlacements.checkSpawnRules(Foom.FLYING_CRYSTALLIX.get(), level,
+                MobSpawnType.NATURAL, spawnPos, level.getRandom());
+        helper.assertTrue(daytime && nighttime, "Flying Crystallix spawn rules must be independent of time and light");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 130)
+    public static void flyingCrystallixHasFourHealthAndFiresEveryHundredTicks(GameTestHelper helper) {
+        for (int x = 0; x <= 9; x++) {
+            helper.setBlock(x, 0, 4, Blocks.STONE);
+        }
+        FlyingCrystallix shooter = helper.spawn(Foom.FLYING_CRYSTALLIX.get(), 0, 1, 4);
+        var target = helper.spawn(EntityType.COW, 8, 1, 4);
+        shooter.setNoAi(true);
+        target.setNoAi(true);
+        helper.assertTrue(shooter.getHealth() == 4.0F && shooter.getMaxHealth() == 4.0F,
+                "Flying Crystallix must have four health");
+        helper.assertTrue(shooter.tryShoot(target), "Flying Crystallix did not fire at a visible target");
+        helper.assertTrue(!shooter.tryShoot(target), "Flying Crystallix fired twice before its cooldown");
+        helper.runAfterDelay(99, () -> helper.assertTrue(!shooter.tryShoot(target),
+                "Flying Crystallix fired before 100 ticks"));
+        helper.runAfterDelay(100, () -> {
+            helper.assertTrue(shooter.tryShoot(target), "Flying Crystallix did not fire again after 100 ticks");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 50)
+    public static void flyingCrystallixMovesWithoutGrounding(GameTestHelper helper) {
+        FlyingCrystallix flyer = helper.spawn(Foom.FLYING_CRYSTALLIX.get(), 2, 3, 4);
+        var target = helper.spawn(EntityType.COW, 8, 3, 4);
+        flyer.setNoAi(false);
+        target.setNoAi(true);
+        flyer.setTarget(target);
+        var start = flyer.position();
+        helper.runAfterDelay(30, () -> {
+            helper.assertTrue(flyer.isNoGravity() && flyer.position().distanceToSqr(start) > 1.0,
+                    "Flying Crystallix did not move: start=" + start + ", current=" + flyer.position()
+                            + ", velocity=" + flyer.getDeltaMovement() + ", onGround=" + flyer.onGround()
+                            + ", moveControl=" + flyer.getMoveControl().getClass().getSimpleName());
+            helper.succeed();
+        });
     }
 
     @GameTest(template = TEMPLATE)

@@ -1,12 +1,26 @@
 package com.foom.client;
 
+import static com.foom.client.CrystalPalette.GOLD;
+import static com.foom.client.CrystalPalette.INK;
+import static com.foom.client.CrystalPalette.PANEL;
+import static com.foom.client.CrystalPalette.PURPLE;
+import static com.foom.client.CrystalPalette.RED;
+import static com.foom.client.CrystalPalette.SIDEBAR;
+import static com.foom.client.CrystalPalette.TEXT;
+import static com.foom.client.CrystalPalette.TURQUOISE;
+
+import com.foom.Foom;
 import com.foom.contract.CargoContract;
 import com.foom.contract.ContractNetwork;
+import com.foom.contract.GuideGear;
 import com.foom.contract.GuideNetwork;
 import com.foom.contract.GuideNetwork.Action;
 import com.foom.contract.GuideNetwork.View;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
@@ -15,11 +29,14 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class GuideScreen extends Screen {
-    private enum Page { HOME, FOOMS, DELIVERY, WORLD, HELP, MINE }
+    private enum Page { HOME, FOOMS, DELIVERY, WORLD, HELP, UPGRADES, UPGRADES_2, MATERIALS, MINE }
 
     private final Deque<Page> previous = new ArrayDeque<>();
     private Page page = Page.HOME;
@@ -31,6 +48,9 @@ public final class GuideScreen extends Screen {
     private int panelHeight;
     private int contentX;
     private int innerWidth;
+    private List<RecipeDisplay> displayedRecipes = List.of();
+    private List<ItemStack> starterItems = List.of();
+    private ItemStack hoveredRecipeItem = ItemStack.EMPTY;
 
     private GuideScreen(View state) {
         super(label("title"));
@@ -57,10 +77,18 @@ public final class GuideScreen extends Screen {
         int sidebar = Math.max(92, panelWidth / 4);
         contentX = left + sidebar + 17;
         innerWidth = panelWidth - sidebar - 30;
-        Page[] tabs = {Page.HOME, Page.FOOMS, Page.DELIVERY, Page.WORLD, Page.HELP};
+        displayedRecipes = switch (page) {
+            case UPGRADES -> recipes("upgrades", "tree_eater", "water_walkers", "feather_glider");
+            case UPGRADES_2 -> recipes("upgrades_2", "lava_walkers", "icarus_wings", "crystal_core");
+            case MATERIALS -> recipes("materials", "small_magic_crystal", "saturated_magic_crystal", "concentrated_magic_crystal");
+            default -> List.of();
+        };
+        starterItems = page == Page.HOME ? GuideGear.starterItems() : List.of();
+        Page[] tabs = {Page.HOME, Page.FOOMS, Page.DELIVERY, Page.WORLD, Page.HELP,
+                Page.UPGRADES, Page.UPGRADES_2, Page.MATERIALS};
         for (int index = 0; index < tabs.length; index++) {
             Page tab = tabs[index];
-            button(label(pageKey(tab)), left + 9, top + 41 + index * 23, sidebar - 7, () -> go(tab)).active = page != tab;
+            button(label(pageKey(tab)), left + 9, top + 41 + index * 20, sidebar - 7, () -> go(tab)).active = page != tab;
         }
         int footer = top + panelHeight - 25;
         button(label("back"), left + 9, footer, sidebar - 7, () -> {
@@ -131,14 +159,16 @@ public final class GuideScreen extends Screen {
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderTransparentBackground(graphics);
-        graphics.fill(left - 2, top - 2, left + panelWidth + 2, top + panelHeight + 2, 0xFF0A1C20);
-        graphics.fill(left, top, left + panelWidth, top + panelHeight, 0xFF112B2D);
-        graphics.renderOutline(left, top, panelWidth, panelHeight, 0xFF487F78);
-        graphics.fill(left + 1, top + 31, contentX - 12, top + panelHeight - 29, 0xFF183C3D);
-        graphics.hLine(left + 10, left + panelWidth - 10, top + 30, 0xFF487F78);
-        graphics.renderItem(new net.minecraft.world.item.ItemStack(com.foom.Foom.FOOM_GUIDE.get()), left + 10, top + 7);
-        graphics.drawString(font, title, left + 32, top + 12, 0xFFF0FADA, false);
-        graphics.drawString(font, label(pageKey(page)), contentX, top + 41, 0xFF91E6D1, false);
+        hoveredRecipeItem = ItemStack.EMPTY;
+        graphics.fill(left - 2, top - 2, left + panelWidth + 2, top + panelHeight + 2, INK);
+        graphics.fill(left, top, left + panelWidth, top + panelHeight, PANEL);
+        graphics.renderOutline(left, top, panelWidth, panelHeight, PURPLE);
+        graphics.fill(left + 1, top + 31, contentX - 12, top + panelHeight - 29, SIDEBAR);
+        graphics.hLine(left + 10, left + panelWidth - 10, top + 30, PURPLE);
+        graphics.fill(left + 10, top + 30, left + 26, top + 31, RED);
+        graphics.renderItem(new ItemStack(Foom.FOOM_GUIDE.get()), left + 10, top + 7);
+        graphics.drawString(font, title, left + 32, top + 12, GOLD, false);
+        graphics.drawString(font, label(pageKey(page)), contentX, top + 41, TURQUOISE, false);
         int y = top + 57;
         if (page == Page.HOME) {
             Component text = state.notice() == GuideNetwork.Notice.NONE ? label("intro")
@@ -150,8 +180,14 @@ public final class GuideScreen extends Screen {
                 var heading = Component.translatable("foom.crystal_network.direction." + ContractClient.heading(pos, target));
                 paragraph(graphics, label("found", heading, ContractClient.distanceTo(pos, target)), y + 2);
             }
+            int kitX = left + panelWidth - 72;
+            for (int slot = 0; slot < starterItems.size(); slot++) {
+                renderRecipeSlot(graphics, starterItems.get(slot), kitX + slot * 21, top + 6, 19, mouseX, mouseY);
+            }
         } else if (page == Page.MINE) {
             renderDelivery(graphics, y);
+        } else if (page == Page.UPGRADES || page == Page.UPGRADES_2 || page == Page.MATERIALS) {
+            renderUpgradeRecipes(graphics, mouseX, mouseY);
         } else {
             for (int section = 1; section <= 3; section++) {
                 y = paragraph(graphics, label(pageKey(page) + "." + section), y) + 6;
@@ -159,9 +195,94 @@ public final class GuideScreen extends Screen {
         }
     }
 
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        if (!hoveredRecipeItem.isEmpty()) {
+            graphics.renderTooltip(font, hoveredRecipeItem, mouseX, mouseY);
+        }
+    }
+
+    private void renderUpgradeRecipes(GuiGraphics graphics, int mouseX, int mouseY) {
+        hoveredRecipeItem = ItemStack.EMPTY;
+        String station = page == Page.MATERIALS ? "crafting_station.vanilla" : "crafting_station.crystal";
+        graphics.drawString(font, label(station), contentX, top + 52, GOLD, false);
+        int firstY = top + 62;
+        if (displayedRecipes.isEmpty()) paragraph(graphics, label("recipes_unavailable"), firstY + 5);
+        for (int index = 0; index < displayedRecipes.size(); index++) {
+            RecipeDisplay recipe = displayedRecipes.get(index);
+            int y = firstY + index * 48;
+            graphics.fill(contentX - 2, y + 47, contentX + innerWidth, y + 48, PURPLE);
+            for (int slot = 0; slot < recipe.ingredients().size(); slot++) {
+                int x = contentX + slot % 3 * 16;
+                int slotY = y + slot / 3 * 16;
+                renderRecipeSlot(graphics, recipe.ingredients().get(slot), x, slotY, 16, mouseX, mouseY);
+            }
+
+            int arrowX = contentX + 52;
+            int arrowY = y + 23;
+            graphics.fill(arrowX, arrowY, arrowX + 8, arrowY + 2, GOLD);
+            graphics.fill(arrowX + 6, arrowY - 2, arrowX + 9, arrowY + 4, GOLD);
+            renderRecipeSlot(graphics, recipe.output(), contentX + 64, y + 14, 20, mouseX, mouseY);
+
+            int textX = contentX + 88;
+            int textWidth = Math.max(1, innerWidth - (textX - contentX));
+            int sourceY = y + 1;
+            for (var line : font.split(recipe.output().getHoverName(), textWidth)) {
+                graphics.drawString(font, line, textX, sourceY, TURQUOISE, false);
+                sourceY += 9;
+            }
+            sourceY += 2;
+            for (var line : font.split(label(recipe.sourceKey()), textWidth)) {
+                if (sourceY + font.lineHeight > y + 47) break;
+                graphics.drawString(font, line, textX, sourceY, TEXT, false);
+                sourceY += 9;
+            }
+        }
+    }
+
+    private void renderRecipeSlot(GuiGraphics graphics, ItemStack stack, int x, int y, int size,
+                                  int mouseX, int mouseY) {
+        graphics.fill(x, y, x + size, y + size, PURPLE);
+        graphics.fill(x + 1, y + 1, x + size - 1, y + size - 1, INK);
+        if (!stack.isEmpty()) {
+            int itemX = x + (size - 16) / 2;
+            int itemY = y + (size - 16) / 2;
+            graphics.renderItem(stack, itemX, itemY);
+            graphics.renderItemDecorations(font, stack, itemX, itemY);
+            if (mouseX >= x && mouseX < x + size && mouseY >= y && mouseY < y + size) {
+                hoveredRecipeItem = stack;
+            }
+        }
+    }
+
+    private List<RecipeDisplay> recipes(String pageKey, String... ids) {
+        if (minecraft.level == null) return List.of();
+        var manager = minecraft.level.getRecipeManager();
+        List<RecipeDisplay> result = new ArrayList<>();
+        for (int index = 0; index < ids.length; index++) {
+            var entry = manager.byKey(ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, ids[index]));
+            if (entry.isEmpty()) continue;
+            var recipe = entry.get().value();
+            int width = recipe instanceof ShapedRecipe shaped ? shaped.getWidth() : 3;
+            var ingredients = recipe.getIngredients();
+            if (width < 1 || width > 3 || ingredients.size() > width * 3) continue;
+            var slots = new ArrayList<>(Collections.nCopies(9, ItemStack.EMPTY));
+            for (int slot = 0; slot < ingredients.size(); slot++) {
+                ItemStack[] matching = ingredients.get(slot).getItems();
+                if (matching.length > 0) slots.set(slot / width * 3 + slot % width, matching[0]);
+            }
+            result.add(new RecipeDisplay(recipe.getResultItem(minecraft.level.registryAccess()), slots,
+                    pageKey + "." + (index + 1)));
+        }
+        return result;
+    }
+
+    private record RecipeDisplay(ItemStack output, List<ItemStack> ingredients, String sourceKey) {}
+
     private int paragraph(GuiGraphics graphics, Component text, int y) {
         for (var line : font.split(text, innerWidth)) {
-            graphics.drawString(font, line, contentX, y, 0xFFDFE7CC, false);
+            graphics.drawString(font, line, contentX, y, TEXT, false);
             y += 11;
         }
         return y;

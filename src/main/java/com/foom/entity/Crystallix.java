@@ -1,6 +1,5 @@
 package com.foom.entity;
 
-import com.foom.Foom;
 import com.foom.contract.ContractManager;
 import java.util.ArrayList;
 import java.util.List;
@@ -199,7 +198,11 @@ public final class Crystallix extends Monster {
     }
 
     boolean isCombatTarget(@Nullable LivingEntity target) {
-        return target != null && !(target instanceof Crystallix) && target.isAlive() && canAttack(target);
+        return target != null && !isCrystallix(target) && target.isAlive() && canAttack(target);
+    }
+
+    static boolean isCrystallix(Entity entity) {
+        return entity instanceof Crystallix || entity instanceof FlyingCrystallix;
     }
 
     @Override
@@ -243,7 +246,7 @@ public final class Crystallix extends Monster {
 
     @Override
     public boolean doHurtTarget(Entity target) {
-        if (getVariant() != CrystallixVariant.MELEE || attackCooldown > 0 || target instanceof Crystallix) {
+        if (getVariant() != CrystallixVariant.MELEE || attackCooldown > 0 || isCrystallix(target)) {
             return false;
         }
         boolean hit = super.doHurtTarget(target);
@@ -271,12 +274,7 @@ public final class Crystallix extends Monster {
                 ClipContext.Fluid.NONE, this)).getType() != HitResult.Type.MISS) {
             return false;
         }
-        Vec3 direction = destination.subtract(origin);
-        CrystallixShard shard = new CrystallixShard(Foom.CRYSTALLIX_SHARD.get(), server);
-        shard.setOwner(this);
-        shard.setPos(origin);
-        shard.shoot(direction.x, direction.y, direction.z, CrystallixShard.SPEED, 0.0F);
-        if (!server.addFreshEntity(shard)) {
+        if (!CrystallixShard.fireHostile(server, this, target, origin)) {
             return false;
         }
         nextShotTick = server.getGameTime() + SHOT_INTERVAL;

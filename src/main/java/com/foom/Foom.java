@@ -7,6 +7,7 @@ import com.foom.entity.BoneGuardianFoom;
 import com.foom.entity.Caterpillar;
 import com.foom.entity.Crystallix;
 import com.foom.entity.CrystallixShard;
+import com.foom.entity.FlyingCrystallix;
 import com.foom.item.CargoModuleItem;
 import com.foom.item.CargoModuleItem.Type;
 import com.foom.item.MagicCrystalItem;
@@ -75,6 +76,12 @@ public final class Foom {
                     .of(Crystallix::new, MobCategory.MONSTER)
                     .sized(Crystallix.HEAD_WIDTH, Crystallix.HEAD_HEIGHT)
                     .build(id.toString()));
+    public static final DeferredHolder<EntityType<?>, EntityType<FlyingCrystallix>> FLYING_CRYSTALLIX =
+            ENTITY_TYPES.register("flying_crystallix", id -> EntityType.Builder
+                    .of(FlyingCrystallix::new, MobCategory.MONSTER)
+                    .sized(Crystallix.HEAD_WIDTH, Crystallix.HEAD_HEIGHT)
+                    .clientTrackingRange(8)
+                    .build(id.toString()));
     public static final DeferredHolder<EntityType<?>, EntityType<CrystallixShard>> CRYSTALLIX_SHARD =
             ENTITY_TYPES.register("crystallix_shard", id -> EntityType.Builder
                     .of(CrystallixShard::new, MobCategory.MISC)
@@ -93,6 +100,9 @@ public final class Foom {
     public static final DeferredItem<DeferredSpawnEggItem> CRYSTALLIX_SPAWN_EGG =
             ITEMS.register("crystallix_spawn_egg", () -> new DeferredSpawnEggItem(
                     CRYSTALLIX, 0x3A2638, 0x7DE8E4, new Item.Properties()));
+    public static final DeferredItem<DeferredSpawnEggItem> FLYING_CRYSTALLIX_SPAWN_EGG =
+            ITEMS.register("flying_crystallix_spawn_egg", () -> new DeferredSpawnEggItem(
+                    FLYING_CRYSTALLIX, 0x3A2638, 0xC89CFF, new Item.Properties()));
 
     // Preserve the original item ID so already packed modules also become wooden modules.
     public static final DeferredItem<CargoModuleItem> CARGO_MODULE =
@@ -136,6 +146,7 @@ public final class Foom {
         event.put(CATERPILLAR.get(), Caterpillar.createAttributes().build());
         event.put(BONE_GUARDIAN_FOOM.get(), Caterpillar.guardianAttributes().build());
         event.put(CRYSTALLIX.get(), Crystallix.createAttributes().build());
+        event.put(FLYING_CRYSTALLIX.get(), FlyingCrystallix.createAttributes().build());
     }
 
     private static void registerSpawnPlacements(RegisterSpawnPlacementsEvent event) {
@@ -145,5 +156,8 @@ public final class Foom {
                 Animal::checkAnimalSpawnRules, RegisterSpawnPlacementsEvent.Operation.REPLACE);
         event.register(CRYSTALLIX.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 net.minecraft.world.entity.monster.Monster::checkMonsterSpawnRules, RegisterSpawnPlacementsEvent.Operation.REPLACE);
+        event.register(FLYING_CRYSTALLIX.get(), SpawnPlacementTypes.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, FlyingCrystallix::checkSpawnRules,
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
     }
 }

@@ -82,7 +82,8 @@ public final class ContractChecks {
         var inventory = player.getInventory();
         helper.assertTrue(inventory.countItem(Foom.CATERPILLAR_SPAWN_EGG.get()) == 0
                 && inventory.countItem(Items.SADDLE) == 1
-                && inventory.countItem(Foom.CONCENTRATED_MAGIC_CRYSTAL.get()) == 3
+                && inventory.countItem(Foom.SMALL_MAGIC_CRYSTAL.get()) == 6
+                && inventory.countItem(FoomEconomy.FOOM_CRYSTAL.get()) == 0
                 && inventory.countItem(Foom.CARGO_MODULE.get()) == 1, "Starter kit contents are incorrect");
 
         for (int slot = 0; slot < inventory.items.size(); slot++) {
@@ -91,7 +92,7 @@ public final class ContractChecks {
         commands.performPrefixedCommand(operator, "foom kit start");
         var drops = level.getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(2))
                 .stream().map(ItemEntity::getItem).toList();
-        helper.assertTrue(drops.size() == 3 && drops.stream().mapToInt(ItemStack::getCount).sum() == 5,
+        helper.assertTrue(drops.size() == 3 && drops.stream().mapToInt(ItemStack::getCount).sum() == 8,
                 "An overflowing kit did not drop all its contents");
         helper.succeed();
     }
@@ -108,13 +109,14 @@ public final class ContractChecks {
         inventory.selected = 1;
         GuideNetwork.handle(player, request);
         helper.assertTrue(inventory.countItem(Foom.FOOM_GUIDE.get()) == 1
-                && inventory.countItem(Foom.CONCENTRATED_MAGIC_CRYSTAL.get()) == 0,
+                && inventory.countItem(Foom.SMALL_MAGIC_CRYSTAL.get()) == 0,
                 "Login duplicated the guide or a player claimed gear without holding it");
 
         inventory.selected = 0;
         GuideNetwork.handle(player, request);
         GuideNetwork.handle(player, request);
-        helper.assertTrue(inventory.countItem(Foom.CONCENTRATED_MAGIC_CRYSTAL.get()) == 3
+        helper.assertTrue(inventory.countItem(Foom.SMALL_MAGIC_CRYSTAL.get()) == 6
+                && inventory.countItem(FoomEconomy.FOOM_CRYSTAL.get()) == 0
                 && inventory.countItem(Items.SADDLE) == 1 && inventory.countItem(Foom.CARGO_MODULE.get()) == 1
                 && inventory.countItem(Foom.CATERPILLAR_SPAWN_EGG.get()) == 0,
                 "The non-operator kit was missing, repeated, or contained the spawn egg");

@@ -41,8 +41,8 @@ public final class CaterpillarVariantChecks {
                     "Missing natural caterpillar spawn at " + key.location());
         }
         helper.assertTrue(biomes.getHolderOrThrow(Biomes.DESERT).value().getMobSettings().getMobs(MobCategory.CREATURE)
-                .unwrap().stream().noneMatch(spawn -> spawn.type == Foom.CATERPILLAR.get()),
-                "Caterpillars were added to the desert");
+                .unwrap().stream().anyMatch(spawn -> spawn.type == Foom.CATERPILLAR.get()),
+                "Caterpillars were not added to the desert");
         helper.assertTrue(SpawnPlacements.getPlacementType(Foom.CATERPILLAR.get()) == SpawnPlacementTypes.ON_GROUND,
                 "Natural spawns are missing the ground placement restriction");
 
@@ -60,11 +60,42 @@ public final class CaterpillarVariantChecks {
         foom.finalizeSpawn(level, level.getCurrentDifficultyAt(grass), MobSpawnType.NATURAL, null);
         var color = foom.getVariant();
         int traits = foom.getVisualTraitMask();
+        var eyes = foom.getEyeShape();
         for (int sample = 0; sample < 20; sample++) {
             foom.finalizeSpawn(level, level.getCurrentDifficultyAt(grass), MobSpawnType.NATURAL, null);
-            helper.assertTrue(foom.getVariant() == color && foom.getVisualTraitMask() == traits,
+            helper.assertTrue(foom.getVariant() == color && foom.getVisualTraitMask() == traits && foom.getEyeShape() == eyes,
                     "An existing entity rerolled its appearance");
         }
+        helper.succeed();
+    }
+
+    @GameTest(template = "caterpillar_check")
+    public static void headAnatomyPersistsAndSynchronizes(GameTestHelper helper) {
+        var source = Foom.CATERPILLAR.get().create(helper.getLevel());
+        var copy = Foom.CATERPILLAR.get().create(helper.getLevel());
+        var legacy = source.saveWithoutId(new CompoundTag());
+        legacy.remove("EyeShape");
+        legacy.remove("BombardierOrgan");
+        for (var shape : CaterpillarEyeShape.values()) {
+            var anatomy = legacy.copy();
+            anatomy.putString("EyeShape", shape.id());
+            anatomy.putBoolean("BombardierOrgan", shape == CaterpillarEyeShape.HOODED);
+            source.load(anatomy);
+            copy.load(source.saveWithoutId(new CompoundTag()));
+            helper.assertTrue(copy.getEyeShape() == shape && copy.hasBombardierOrgan() == source.hasBombardierOrgan(),
+                    "Head anatomy did not survive save and load: " + shape);
+
+            copy.load(legacy);
+            helper.assertTrue(copy.getEyeShape() == CaterpillarEyeShape.ROUND && !copy.hasBombardierOrgan(),
+                    "A legacy save acquired a special head");
+            var updates = source.getEntityData().getNonDefaultValues();
+            if (updates != null) copy.getEntityData().assignValues(updates);
+            helper.assertTrue(copy.getEyeShape() == shape && copy.hasBombardierOrgan() == source.hasBombardierOrgan(),
+                    "Head anatomy did not synchronize: " + shape);
+        }
+        legacy.putString("EyeShape", "unknown");
+        copy.load(legacy);
+        helper.assertTrue(copy.getEyeShape() == CaterpillarEyeShape.ROUND, "Unknown eye shape did not fall back");
         helper.succeed();
     }
 

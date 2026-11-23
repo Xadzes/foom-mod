@@ -49,6 +49,8 @@ final class CaterpillarAppearance {
 
     static void write(Caterpillar caterpillar, CompoundTag tag) {
         tag.putString("Variant", caterpillar.getVariant().id());
+        tag.putString("EyeShape", caterpillar.getEyeShape().id());
+        if (caterpillar.hasBombardierOrgan()) tag.putBoolean("BombardierOrgan", true);
         ListTag traits = new ListTag();
         int mask = caterpillar.getVisualTraitMask();
         for (var trait : TRAIT_TYPES) {
@@ -73,5 +75,7 @@ final class CaterpillarAppearance {
             }
         }
         caterpillar.setAppearance(CaterpillarVariant.byId(tag.getString("Variant")), mask);
+        caterpillar.setHeadAnatomy(CaterpillarEyeShape.byId(tag.getString("EyeShape")),
+                tag.getBoolean("BombardierOrgan"));
     }
 }

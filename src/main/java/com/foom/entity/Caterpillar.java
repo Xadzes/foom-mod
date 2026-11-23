@@ -80,6 +80,10 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
             SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> HORNS_CHARGED =
             SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<String> EYE_SHAPE =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Boolean> BOMBARDIER_ORGAN =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.BOOLEAN);
 
     private final CaterpillarTrail trail = new CaterpillarTrail(this);
     private final CaterpillarPart[] bodyParts = new CaterpillarPart[bodyCapacity()];
@@ -186,6 +190,9 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
                     && (spawnType == MobSpawnType.NATURAL || spawnType == MobSpawnType.CHUNK_GENERATION)) {
                 guardianPending = getRandom().nextInt(20) == 0;
             }
+            if (getType() == Foom.CATERPILLAR.get()) {
+                setHeadAnatomy(CaterpillarEyeShape.random(getRandom()), false);
+            }
         }
         return super.finalizeSpawn(level, difficulty, spawnType, group);
     }
@@ -201,6 +208,8 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
         builder.define(MAX_SEGMENTS, minimumBodySegments());
         builder.define(VISUAL_TRAITS, 0);
         builder.define(HORNS_CHARGED, false);
+        builder.define(EYE_SHAPE, CaterpillarEyeShape.ROUND.id());
+        builder.define(BOMBARDIER_ORGAN, false);
     }
 
     @Override
@@ -254,6 +263,20 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
 
     public int getVisualTraitMask() {
         return entityData.get(VISUAL_TRAITS);
+    }
+
+    public CaterpillarEyeShape getEyeShape() {
+        return CaterpillarEyeShape.byId(entityData.get(EYE_SHAPE));
+    }
+
+    public boolean hasBombardierOrgan() {
+        return entityData.get(BOMBARDIER_ORGAN);
+    }
+
+    void setHeadAnatomy(CaterpillarEyeShape eyes, boolean bombardierOrgan) {
+        if (this instanceof BoneGuardianFoom) return;
+        entityData.set(EYE_SHAPE, eyes.id());
+        entityData.set(BOMBARDIER_ORGAN, bombardierOrgan);
     }
 
     public boolean hasVisualTrait(CaterpillarVisualTrait trait) {

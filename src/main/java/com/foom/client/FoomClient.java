@@ -25,6 +25,7 @@ public final class FoomClient {
         event.registerEntityRenderer(Foom.CATERPILLAR.get(), CaterpillarRenderer::new);
         event.registerEntityRenderer(Foom.BONE_GUARDIAN_FOOM.get(), CaterpillarRenderer::new);
         event.registerEntityRenderer(Foom.CRYSTALLIX.get(), CrystallixRenderer::new);
+        event.registerEntityRenderer(Foom.FLYING_CRYSTALLIX.get(), FlyingCrystallixRenderer::new);
         event.registerEntityRenderer(Foom.CRYSTALLIX_SHARD.get(), ThrownItemRenderer::new);
     }
 

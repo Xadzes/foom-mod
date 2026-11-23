@@ -12,11 +12,23 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 final class ContractCompass {
-    private static final float[][] OUTLINE = {{0, -17}, {13, 10}, {0, 6}, {-13, 10}};
-    private static final float[][] FACETS = {{0, -14}, {10, 7}, {0, 3}, {-10, 7}};
-    private static final float[] RIDGE = {0, -1};
-    private static final float[] TIP_RIGHT = {2.1F, -10};
-    private static final float[] TIP_LEFT = {-2.1F, -10};
+    private record Point(float x, float y, float z) {}
+
+    private static final Point TIP = new Point(0, -21, 0);
+    private static final Point LEFT = new Point(-10, 3, 0);
+    private static final Point RIGHT = new Point(10, 3, 0);
+    private static final Point TAIL = new Point(0, 19, 0);
+    private static final Point RIDGE = new Point(0, 0, 8);
+    private static final Point UNDER = new Point(0, 2, -4);
+    private static final Point GOLD_LEFT = between(TIP, LEFT, 0.47F);
+    private static final Point GOLD_RIGHT = between(TIP, RIGHT, 0.47F);
+    private static final Point GOLD_RIDGE = between(TIP, RIDGE, 0.47F);
+    private static final Point RED_LEFT = between(TAIL, LEFT, 0.40F);
+    private static final Point RED_RIGHT = between(TAIL, RIGHT, 0.40F);
+    private static final Point RED_RIDGE = between(TAIL, RIDGE, 0.40F);
+    private static final Point INLAY_START = new Point(0, 0, 8.1F);
+    private static final Point INLAY_END = new Point(0, 15, 1.8F);
+    private static final Point INLAY_EDGE = new Point(-1.3F, 3, 6.1F);
     private static long previousFrame;
     private static float heading;
 
@@ -29,7 +41,7 @@ final class ContractCompass {
         double dz = target.z - player.z;
         double distance = Math.hypot(dx, dz);
         long time = Util.getMillis();
-        float desired = (float) Math.toDegrees(Math.atan2(-dx, dz)) - playerYaw;
+        float desired = relativeHeading(dx, dz, playerYaw);
         if (previousFrame == 0 || time - previousFrame > 500) {
             heading = desired;
         } else if (distance >= 0.5) {
@@ -42,14 +54,14 @@ final class ContractCompass {
         var pose = graphics.pose();
         pose.pushPose();
         pose.translate(x, y, 0);
-        int trim = distance < 24 ? 0xFFC6FFDA : 0xFF67EDD8;
-        ring(graphics, trim);
+        int trim = distance < 24 ? 0xFFBAFFF3 : CrystalPalette.TURQUOISE;
+        dial(graphics);
         if (distance >= 0.5) {
             pose.pushPose();
             float wave = Mth.sin((time % 2400) * Mth.TWO_PI / 2400F);
-            pose.translate(0, wave * 0.9F, 2);
+            pose.translate(0, wave * 0.6F, 24);
             pose.mulPose(Axis.ZP.rotationDegrees(heading));
-            pose.mulPose(Axis.XP.rotationDegrees(20 + wave * 5));
+            pose.mulPose(Axis.XP.rotationDegrees(-29 + wave * 4));
             drawCrystal(graphics, trim);
             pose.popPose();
         }
@@ -58,50 +70,67 @@ final class ContractCompass {
         var font = Minecraft.getInstance().font;
         Component label = Component.translatable("foom.contract.distance", Math.round(distance));
         int width = font.width(label);
-        graphics.fill(x - width / 2 - 4, y + 22, x + width / 2 + 4, y + 34, 0xDE112C32);
-        graphics.drawCenteredString(font, label, x, y + 24, trim);
+        graphics.fill(x - width / 2 - 5, y + 23, x + width / 2 + 5, y + 35, CrystalPalette.INK);
+        graphics.hLine(x - width / 2 - 3, x + width / 2 + 3, y + 23, CrystalPalette.PURPLE);
+        graphics.drawCenteredString(font, label, x, y + 25, trim);
     }
 
-    private static void ring(GuiGraphics graphics, int color) {
-        for (int row = -18; row <= 18; row++) {
-            int edge = Math.round(17 - Math.max(0, Math.abs(row) - 9) * 0.65F);
-            graphics.fill(-edge, row, edge + 1, row + 1, 0xCF102D38);
+    static float relativeHeading(double dx, double dz, float playerYaw) {
+        return (float) Math.toDegrees(Math.atan2(-dx, dz)) - playerYaw;
+    }
+
+    private static void dial(GuiGraphics graphics) {
+        octagon(graphics, 21, 11, CrystalPalette.GOLD);
+        octagon(graphics, 20, 11, CrystalPalette.PURPLE);
+        octagon(graphics, 18, 10, CrystalPalette.PANEL);
+        octagon(graphics, 16, 9, CrystalPalette.INK);
+        graphics.fill(-1, -20, 2, -16, CrystalPalette.TURQUOISE);
+        graphics.fill(-1, 17, 2, 21, CrystalPalette.TURQUOISE);
+        graphics.fill(-20, -1, -16, 2, CrystalPalette.TURQUOISE);
+        graphics.fill(17, -1, 21, 2, CrystalPalette.TURQUOISE);
+    }
+
+    private static void octagon(GuiGraphics graphics, int radius, int shoulder, int color) {
+        graphics.fill(-radius, -shoulder, radius + 1, shoulder + 1, color);
+        for (int row = shoulder + 1; row <= radius; row++) {
+            int half = radius + shoulder - row;
+            graphics.fill(-half, -row, half + 1, 1 - row, color);
+            graphics.fill(-half, row, half + 1, row + 1, color);
         }
-        graphics.hLine(-8, 8, -18, color);
-        graphics.hLine(-8, 8, 18, 0xFF326C6D);
-        graphics.vLine(-17, -5, 5, 0xFF326C6D);
-        graphics.vLine(17, -5, 5, 0xFF326C6D);
     }
 
     private static void drawCrystal(GuiGraphics graphics, int trim) {
         Matrix4f pose = graphics.pose().last().pose();
         VertexConsumer buffer = graphics.bufferSource().getBuffer(RenderType.gui());
-        for (int edge = 0; edge < OUTLINE.length; edge++) {
-            var a = OUTLINE[edge];
-            var b = OUTLINE[(edge + 1) % OUTLINE.length];
-            vertex(buffer, pose, a, -3, 0xFF183651);
-            vertex(buffer, pose, b, -3, 0xFF183651);
-            vertex(buffer, pose, b, 1, 0xFF438DA5);
-            vertex(buffer, pose, a, 1, 0xFF438DA5);
-        }
-        triangle(buffer, pose, OUTLINE[0], OUTLINE[1], OUTLINE[2], 1, trim);
-        triangle(buffer, pose, OUTLINE[0], OUTLINE[2], OUTLINE[3], 1, trim);
-        triangle(buffer, pose, FACETS[0], FACETS[1], RIDGE, 2, 0xFF52A2C0);
-        triangle(buffer, pose, FACETS[0], RIDGE, FACETS[3], 2, 0xFFCBFFED);
-        triangle(buffer, pose, FACETS[1], FACETS[2], RIDGE, 2, 0xFF28518A);
-        triangle(buffer, pose, FACETS[2], FACETS[3], RIDGE, 2, 0xFF729FE2);
-        triangle(buffer, pose, FACETS[0], TIP_RIGHT, TIP_LEFT, 3, 0xFFFFDB72);
+        triangle(buffer, pose, TIP, LEFT, UNDER, 0xFF742C58);
+        triangle(buffer, pose, TIP, UNDER, RIGHT, CrystalPalette.RED);
+        triangle(buffer, pose, TAIL, UNDER, LEFT, 0xFF5B2147);
+        triangle(buffer, pose, TAIL, RIGHT, UNDER, 0xFFA43457);
+        triangle(buffer, pose, RED_LEFT, TAIL, RED_RIDGE, CrystalPalette.RED);
+        triangle(buffer, pose, RED_RIGHT, RED_RIDGE, TAIL, 0xFF8B2C53);
+        quad(buffer, pose, LEFT, RED_LEFT, RED_RIDGE, RIDGE, CrystalPalette.PURPLE);
+        quad(buffer, pose, RIGHT, RIDGE, RED_RIDGE, RED_RIGHT, 0xFF522772);
+        quad(buffer, pose, GOLD_LEFT, LEFT, RIDGE, GOLD_RIDGE, 0xFFA473CF);
+        quad(buffer, pose, GOLD_RIGHT, GOLD_RIDGE, RIDGE, RIGHT, 0xFF743E9D);
+        triangle(buffer, pose, TIP, GOLD_LEFT, GOLD_RIDGE, 0xFFFFE9AA);
+        triangle(buffer, pose, TIP, GOLD_RIDGE, GOLD_RIGHT, CrystalPalette.GOLD);
+        triangle(buffer, pose, INLAY_START, INLAY_END, INLAY_EDGE, trim);
         graphics.flush();
     }
 
-    private static void triangle(VertexConsumer buffer, Matrix4f pose, float[] a, float[] b, float[] c, float z, int color) {
-        vertex(buffer, pose, a, z, color);
-        vertex(buffer, pose, b, z, color);
-        vertex(buffer, pose, c, z, color);
-        vertex(buffer, pose, c, z, color);
+    private static Point between(Point start, Point end, float fraction) {
+        return new Point(Mth.lerp(fraction, start.x(), end.x()), Mth.lerp(fraction, start.y(), end.y()),
+                Mth.lerp(fraction, start.z(), end.z()));
     }
 
-    private static void vertex(VertexConsumer buffer, Matrix4f pose, float[] vertex, float z, int color) {
-        buffer.addVertex(pose, vertex[0], vertex[1], z).setColor(color);
+    private static void triangle(VertexConsumer buffer, Matrix4f pose, Point a, Point b, Point c, int color) {
+        quad(buffer, pose, a, b, c, c, color);
+    }
+
+    private static void quad(VertexConsumer buffer, Matrix4f pose, Point a, Point b, Point c, Point d, int color) {
+        buffer.addVertex(pose, a.x(), a.y(), a.z()).setColor(color);
+        buffer.addVertex(pose, b.x(), b.y(), b.z()).setColor(color);
+        buffer.addVertex(pose, c.x(), c.y(), c.z()).setColor(color);
+        buffer.addVertex(pose, d.x(), d.y(), d.z()).setColor(color);
     }
 }

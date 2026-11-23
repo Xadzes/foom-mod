@@ -7,7 +7,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 
-final class GuideGear {
+public final class GuideGear {
     private GuideGear() {}
 
     static void grantBook(ServerPlayer player, ContractSavedData data) {
@@ -28,9 +28,13 @@ final class GuideGear {
     }
 
     static void giveKit(ServerPlayer player) {
-        for (var stack : List.of(new ItemStack(Foom.CONCENTRATED_MAGIC_CRYSTAL.get(), 3),
-                new ItemStack(Items.SADDLE), new ItemStack(Foom.CARGO_MODULE.get()))) {
+        for (var stack : starterItems()) {
             ItemHandlerHelper.giveItemToPlayer(player, stack);
         }
+    }
+
+    public static List<ItemStack> starterItems() {
+        return List.of(new ItemStack(Foom.SMALL_MAGIC_CRYSTAL.get(), 6),
+                new ItemStack(Items.SADDLE), new ItemStack(Foom.CARGO_MODULE.get()));
     }
 }

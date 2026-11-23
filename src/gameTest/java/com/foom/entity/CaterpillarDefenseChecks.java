@@ -200,6 +200,26 @@ public final class CaterpillarDefenseChecks {
         });
     }
 
+    @GameTest(template = TEMPLATE, timeoutTicks = 50)
+    public static void foomHornsDefendAgainstFlyingCrystallix(GameTestHelper helper) {
+        Caterpillar mount = helper.spawn(Foom.CATERPILLAR.get(), 1, 1, 4);
+        FlyingCrystallix enemy = helper.spawn(Foom.FLYING_CRYSTALLIX.get(), 8, 1, 4);
+        keepStill(mount);
+        keepStill(enemy);
+        mount.setAppearance(CaterpillarVariant.AZURE, CaterpillarVisualTrait.CRYSTAL_HORNS.bit());
+        enemy.setTarget(mount);
+        mount.defense().tick(helper.getLevel());
+        helper.assertTrue(mount.areHornsCharged(), "Foom did not recognize the flying Crystallix as a threat");
+        helper.runAfterDelay(6, () -> {
+            mount.defense().tick(helper.getLevel());
+            helper.runAfterDelay(20, () -> {
+                helper.assertTrue(enemy.getHealth() == 1.0F && !mount.areHornsCharged(),
+                        "Foom's horns did not hit the flying Crystallix");
+                helper.succeed();
+            });
+        });
+    }
+
     @GameTest(template = TEMPLATE)
     public static void wildGuardianSpawnsByAndDefendsHerd(GameTestHelper helper) {
         var level = helper.getLevel();

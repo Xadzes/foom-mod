@@ -1,13 +1,9 @@
 package com.foom.client;
 
 import com.foom.contract.ContractNetwork.View;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.npc.Villager;
@@ -18,8 +14,10 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 final class DeliveryMarker {
     private static final int RANGE = 72;
-    private static final float[][] RING = {{0.75F, 0}, {0, 0.75F}, {-0.75F, 0}, {0, -0.75F}};
-    private static final int[] FACETS = {0xC6E695FF, 0xA88D45F0, 0xC4B971FF, 0xAE5835C9};
+    private static final float MARKER_SCALE = 0.06F;
+    private static final float DISTANCE_SCALE = 0.024F;
+    private static final int MARKER_COLOR = 0xFFF2D7FF;
+    private static final int MARKER_OUTLINE = 0xFF351847;
 
     private DeliveryMarker() {}
 
@@ -48,35 +46,33 @@ final class DeliveryMarker {
         pose.pushPose();
         pose.mulPose(event.getModelViewMatrix());
         pose.translate(offset.x, offset.y + Mth.sin(time * 0.12F) * 0.13F, offset.z);
+        pose.mulPose(event.getCamera().rotation());
         pose.pushPose();
-        pose.mulPose(Axis.YP.rotationDegrees(time * 1.5F));
-        var type = RenderType.debugQuads();
-        VertexConsumer mesh = buffers.getBuffer(type);
-        for (int face = 0; face < RING.length; face++) {
-            float[] first = RING[face];
-            float[] next = RING[(face + 1) % RING.length];
-            triangle(mesh, pose.last(), first, next, 0.85F, FACETS[face]);
-            triangle(mesh, pose.last(), next, first, -1.05F, FACETS[(face + 1) % FACETS.length]);
+        pose.scale(MARKER_SCALE, -MARKER_SCALE, MARKER_SCALE);
+        var font = minecraft.font;
+        Component question = Component.literal("?");
+        float textX = -font.width(question) / 2.0F;
+        float textY = -font.lineHeight / 2.0F;
+        for (int y = -1; y <= 1; y++) {
+            for (int x = -1; x <= 1; x++) {
+                if (x != 0 || y != 0) {
+                    font.drawInBatch(question, textX + x, textY + y, MARKER_OUTLINE, false,
+                            pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
+                }
+            }
         }
-        buffers.endBatch(type);
+        font.drawInBatch(question, textX, textY, MARKER_COLOR, false,
+                pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
+        buffers.endBatch();
         pose.popPose();
 
-        pose.translate(0, 1.22, 0);
-        pose.mulPose(event.getCamera().rotation());
-        pose.scale(0.024F, -0.024F, 0.024F);
+        pose.translate(0, 0.68, 0);
+        pose.scale(DISTANCE_SCALE, -DISTANCE_SCALE, DISTANCE_SCALE);
         int distance = ContractClient.distanceTo(minecraft.player.position(), position);
         Component label = Component.translatable("foom.contract.distance", distance);
-        var font = minecraft.font;
         font.drawInBatch(label, -font.width(label) / 2.0F, -font.lineHeight / 2.0F, 0xFFE9DCFF, true,
                 pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0x80301746, LightTexture.FULL_BRIGHT);
         buffers.endBatch();
         pose.popPose();
-    }
-
-    private static void triangle(VertexConsumer mesh, PoseStack.Pose pose, float[] a, float[] b, float tip, int color) {
-        mesh.addVertex(pose, a[0], 0, a[1]).setColor(color);
-        mesh.addVertex(pose, b[0], 0, b[1]).setColor(color);
-        mesh.addVertex(pose, 0, tip, 0).setColor(color);
-        mesh.addVertex(pose, 0, tip, 0).setColor(color);
     }
 }

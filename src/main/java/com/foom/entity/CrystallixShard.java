@@ -6,6 +6,8 @@ import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -22,7 +24,16 @@ public final class CrystallixShard extends ThrowableItemProjectile {
     private UUID defenseTarget;
     private float defenseDamage;
 
-    static boolean fireDefense(ServerLevel level, Caterpillar owner, Crystallix target, Vec3 origin, float damage) {
+    static boolean fireHostile(ServerLevel level, Mob shooter, LivingEntity target, Vec3 origin) {
+        CrystallixShard shard = new CrystallixShard(Foom.CRYSTALLIX_SHARD.get(), level);
+        Vec3 direction = target.getBoundingBox().getCenter().subtract(origin);
+        shard.setOwner(shooter);
+        shard.setPos(origin);
+        shard.shoot(direction.x, direction.y, direction.z, SPEED, 0.0F);
+        return level.addFreshEntity(shard);
+    }
+
+    static boolean fireDefense(ServerLevel level, Caterpillar owner, LivingEntity target, Vec3 origin, float damage) {
         CrystallixShard shard = new CrystallixShard(Foom.CRYSTALLIX_SHARD.get(), level);
         Vec3 direction = target.getBoundingBox().getCenter().subtract(origin);
         shard.defenseTarget = target.getUUID();
@@ -50,8 +61,11 @@ public final class CrystallixShard extends ThrowableItemProjectile {
 
     @Override
     protected boolean canHitEntity(Entity target) {
-        boolean valid = defensive() ? target instanceof Crystallix
+        boolean valid = defensive() ? Crystallix.isCrystallix(target)
                 && (level().isClientSide() || target.getUUID().equals(defenseTarget)) : !(target instanceof Crystallix);
+        if (!defensive()) {
+            valid = !Crystallix.isCrystallix(target);
+        }
         return valid && super.canHitEntity(target);
     }
 
@@ -60,9 +74,9 @@ public final class CrystallixShard extends ThrowableItemProjectile {
         super.onHitEntity(hit);
         if (!level().isClientSide()) {
             Entity target = hit.getEntity();
-            if (defensive() && target instanceof Crystallix && target.getUUID().equals(defenseTarget)) {
+            if (defensive() && Crystallix.isCrystallix(target) && target.getUUID().equals(defenseTarget)) {
                 target.hurt(damageSources().indirectMagic(this, getOwner()), defenseDamage);
-            } else if (!defensive() && !(target instanceof Crystallix)) {
+            } else if (!defensive() && !Crystallix.isCrystallix(target)) {
                 target.hurt(damageSources().thrown(this, getOwner()), DAMAGE);
             }
         }

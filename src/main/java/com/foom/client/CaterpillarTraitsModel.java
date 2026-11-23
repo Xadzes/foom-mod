@@ -54,10 +54,9 @@ final class CaterpillarTraitsModel {
                     .addBox(-0.68F, 1.70F, -0.69F, 1.36F, 0.72F, 1.38F),
                     PartPose.offsetAndRotation(side * 2.05F, 8.7F, -1.84F, -0.12F, 0, side * 0.18F));
             add(parts, "visor_cheek" + suffix, box()
-                    .addBox(-0.85F, -3.8F, -4.4F, 1.7F, 4.9F, 5.0F)
-                    .addBox(-1.12F, 0.62F, -4.25F, 2.24F, 1.7F, 4.5F)
-                    .addBox(-1.04F, -4.2F, -1.5F, 2.08F, 1.1F, 2.0F),
-                    PartPose.offsetAndRotation(side * 7.15F, 13.05F, 7.05F, 0.1F, side * -0.12F, side * 0.14F));
+                    .addBox(-0.82F, -0.9F, -3.7F, 1.64F, 2.1F, 3.82F)
+                    .addBox(-1.06F, 0.38F, -3.1F, 2.12F, 1.35F, 3.14F),
+                    PartPose.offsetAndRotation(side * 6.84F, 14.16F, 7.05F, 0.1F, side * -0.12F, side * 0.12F));
             PartPose hornPose = PartPose.offsetAndRotation(side * 4.62F, 14.94F, 5.23F, -0.32F, 0.26F * side, -0.20F * side);
             add(parts, "horn" + suffix, box().addBox(-1.58F, -0.65F, -1.48F, 3.16F, 3.5F, 2.96F)
                     .addBox(-1.28F, 2.72F, -1.24F, 2.56F, 3.27F, 2.48F)

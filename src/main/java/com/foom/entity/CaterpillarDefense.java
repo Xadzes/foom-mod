@@ -7,6 +7,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
@@ -24,9 +25,9 @@ final class CaterpillarDefense {
     private final Caterpillar mount;
     private final boolean guardian;
     @Nullable
-    private Crystallix threat;
+    private LivingEntity threat;
     @Nullable
-    private Crystallix chargingTarget;
+    private LivingEntity chargingTarget;
     private long nextScan;
     private long nextAttack;
     private long releaseAt;
@@ -42,9 +43,20 @@ final class CaterpillarDefense {
             nextScan = now + SCAN_PERIOD;
             double radius = guardian ? 20.0 : HORN_RANGE;
             LivingEntity owner = mount.getOwner();
-            threat = level.getEntitiesOfClass(Crystallix.class, mount.getBoundingBox().inflate(radius),
+            var bounds = mount.getBoundingBox().inflate(radius);
+            Crystallix groundThreat = level.getEntitiesOfClass(Crystallix.class, bounds,
                             enemy -> mount.distanceToSqr(enemy) <= radius * radius && isThreat(enemy, owner))
                     .stream().min(Comparator.comparingDouble(mount::distanceToSqr)).orElse(null);
+            FlyingCrystallix flyingThreat = level.getEntitiesOfClass(FlyingCrystallix.class, bounds,
+                            enemy -> mount.distanceToSqr(enemy) <= radius * radius && isThreat(enemy, owner))
+                    .stream().min(Comparator.comparingDouble(mount::distanceToSqr)).orElse(null);
+            if (groundThreat == null) {
+                threat = flyingThreat;
+            } else if (flyingThreat == null || mount.distanceToSqr(groundThreat) <= mount.distanceToSqr(flyingThreat)) {
+                threat = groundThreat;
+            } else {
+                threat = flyingThreat;
+            }
         }
         if (threat == null || !isThreat(threat, mount.getOwner())) {
             cancelCharge();
@@ -80,8 +92,8 @@ final class CaterpillarDefense {
         }
     }
 
-    private boolean isThreat(Crystallix enemy, @Nullable LivingEntity owner) {
-        if (!enemy.isAlive() || enemy.level() != mount.level()) {
+    private boolean isThreat(LivingEntity enemy, @Nullable LivingEntity owner) {
+        if (!Crystallix.isCrystallix(enemy) || !enemy.isAlive() || enemy.level() != mount.level()) {
             return false;
         }
         double radius = guardian ? 20.0 : HORN_RANGE;
@@ -94,7 +106,7 @@ final class CaterpillarDefense {
                 return true;
             }
         }
-        LivingEntity target = enemy.getTarget();
+        LivingEntity target = enemy instanceof Mob mob ? mob.getTarget() : null;
         return target == mount || owner != null && target == owner || allied(target)
                 || recentlyHurtBy(mount, enemy) || owner != null && recentlyHurtBy(owner, enemy);
     }
@@ -106,7 +118,7 @@ final class CaterpillarDefense {
         return mount.isTame() ? mount.getOwnerUUID() != null && mount.getOwnerUUID().equals(ally.getOwnerUUID()) : !ally.isTame();
     }
 
-    private static boolean recentlyHurtBy(LivingEntity ally, Crystallix enemy) {
+    private static boolean recentlyHurtBy(LivingEntity ally, LivingEntity enemy) {
         return ally.getLastHurtByMob() == enemy && ally.tickCount - ally.getLastHurtByMobTimestamp() <= 100;
     }
 
@@ -122,7 +134,7 @@ final class CaterpillarDefense {
         return guardian || mount.hasVisualTrait(CaterpillarVisualTrait.CRYSTAL_HORNS);
     }
 
-    private boolean meleeInReach(Crystallix enemy) {
+    private boolean meleeInReach(LivingEntity enemy) {
         double reach = guardian ? GUARDIAN_RANGE : SPIKE_RANGE;
         if (!guardian && !spikes()) {
             return false;
@@ -145,13 +157,13 @@ final class CaterpillarDefense {
         return guardian ? ((BoneGuardianFoom) mount).stingerMuzzle() : mount.getEyePosition();
     }
 
-    private boolean shotInReach(Crystallix enemy) {
+    private boolean shotInReach(LivingEntity enemy) {
         Vec3 origin = shotOrigin();
         double distance = guardian ? origin.distanceToSqr(enemy.getBoundingBox().getCenter()) : mount.distanceToSqr(enemy);
         return distance <= HORN_RANGE * HORN_RANGE && clear(origin, enemy);
     }
 
-    private boolean clear(Vec3 start, Crystallix enemy) {
+    private boolean clear(Vec3 start, LivingEntity enemy) {
         return mount.level().clip(new ClipContext(start, enemy.getBoundingBox().getCenter(),
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mount)).getType() == HitResult.Type.MISS;
     }
@@ -188,7 +200,7 @@ final class CaterpillarDefense {
 
         @Override
         public boolean canUse() {
-            Crystallix target = mount.defense().threat;
+            LivingEntity target = mount.defense().threat;
             return !mount.isVehicle() && !mount.isOrderedToSit() && target != null
                     && mount.defense().isThreat(target, mount.getOwner());
         }
@@ -204,7 +216,7 @@ final class CaterpillarDefense {
         @Override
         public void tick() {
             CaterpillarDefense defense = mount.defense();
-            Crystallix target = defense.threat;
+            LivingEntity target = defense.threat;
             if (target == null || mount.isVehicle()) {
                 return;
             }
