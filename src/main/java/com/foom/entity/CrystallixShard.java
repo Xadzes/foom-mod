@@ -20,12 +20,13 @@ public final class CrystallixShard extends ThrowableItemProjectile {
     static final float SPEED = 1.15F;
     private static final int MAX_AGE = 40;
     private UUID defenseTarget;
+    private float defenseDamage;
 
-    static boolean fireDefense(ServerLevel level, Caterpillar owner, Crystallix target) {
+    static boolean fireDefense(ServerLevel level, Caterpillar owner, Crystallix target, Vec3 origin, float damage) {
         CrystallixShard shard = new CrystallixShard(Foom.CRYSTALLIX_SHARD.get(), level);
-        Vec3 origin = owner.getEyePosition();
         Vec3 direction = target.getBoundingBox().getCenter().subtract(origin);
         shard.defenseTarget = target.getUUID();
+        shard.defenseDamage = damage;
         shard.setItem(new ItemStack(FoomEconomy.FOOM_CRYSTAL.get()));
         shard.setOwner(owner);
         shard.setPos(origin);
@@ -60,7 +61,7 @@ public final class CrystallixShard extends ThrowableItemProjectile {
         if (!level().isClientSide()) {
             Entity target = hit.getEntity();
             if (defensive() && target instanceof Crystallix && target.getUUID().equals(defenseTarget)) {
-                target.hurt(damageSources().indirectMagic(this, getOwner()), DAMAGE);
+                target.hurt(damageSources().indirectMagic(this, getOwner()), defenseDamage);
             } else if (!defensive() && !(target instanceof Crystallix)) {
                 target.hurt(damageSources().thrown(this, getOwner()), DAMAGE);
             }

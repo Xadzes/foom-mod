@@ -33,10 +33,13 @@ public final class CaterpillarEquipment {
 
     CaterpillarEquipment(Caterpillar mount) {
         this.mount = mount;
-        cargo = new CaterpillarCargo[mount.bodyCapacity()];
+        cargo = new CaterpillarCargo[mount.supportsCargo() ? mount.bodyCapacity() : 0];
     }
 
     public EquipmentLayout layout() {
+        if (mount instanceof BoneGuardianFoom) {
+            return EquipmentLayout.boneGuardian();
+        }
         int activeSegments = mount.getSegmentCount();
         if (layout == null || activeSegments != layoutSize) {
             layout = EquipmentLayout.standardFoom(activeSegments);
@@ -73,7 +76,7 @@ public final class CaterpillarEquipment {
     }
 
     CaterpillarCargo cargo(int segment) {
-        return cargo[segment];
+        return segment >= 0 && segment < cargo.length ? cargo[segment] : null;
     }
 
     void setCargo(int segment, CaterpillarCargo module) {
@@ -81,6 +84,10 @@ public final class CaterpillarEquipment {
     }
 
     boolean hasUpgrade(Upgrade upgrade) {
+        if (mount instanceof BoneGuardianFoom) {
+            return hasUpgrade(EquipmentLayout.HEAD, Point.LEFT, upgrade)
+                    || hasUpgrade(BoneGuardianFoom.TAIL_SEGMENT, Point.LEFT, upgrade);
+        }
         for (int segment = 0; segment < mount.getSegmentCount(); segment++) {
             if (hasUpgrade(segment, Point.LEFT, upgrade) || hasUpgrade(segment, Point.RIGHT, upgrade)) {
                 return true;
@@ -224,7 +231,8 @@ public final class CaterpillarEquipment {
             CompoundTag entry = (CompoundTag) value;
             Point point = Point.byId(entry.getString("Mount"));
             if (point != null && point != Point.SADDLE && entry.contains("Segment", Tag.TAG_INT)
-                    && entry.getInt("Segment") >= 0) {
+                    && (entry.getInt("Segment") >= 0 || entry.getInt("Segment") == EquipmentLayout.HEAD
+                            && mount instanceof BoneGuardianFoom && point == Point.LEFT)) {
                 ItemStack stack = ItemStack.parseOptional(mount.registryAccess(), entry.getCompound("Item"));
                 if (!stack.isEmpty() && !(stack.getItem() instanceof CargoModuleItem)) {
                     extra.putIfAbsent(new Address(entry.getInt("Segment"), point), stack);

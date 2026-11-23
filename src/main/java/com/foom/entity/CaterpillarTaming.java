@@ -21,7 +21,8 @@ final class CaterpillarTaming {
         if (caterpillar.isTame()) {
             return heal(caterpillar, player, held, crystal);
         }
-        int requiredTier = Math.min(3, caterpillar.getSegmentCount() - Caterpillar.MIN_BODY_SEGMENTS + 1);
+        int requiredTier = caterpillar instanceof BoneGuardianFoom ? 3
+                : caterpillar.getSegmentCount() - Caterpillar.MIN_BODY_SEGMENTS + 1;
         if (crystal.tier() < requiredTier) {
             return InteractionResult.PASS;
         }

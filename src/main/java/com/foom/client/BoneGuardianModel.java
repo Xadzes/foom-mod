@@ -3,12 +3,14 @@ package com.foom.client;
 import static com.foom.client.CaterpillarTraitsModel.add;
 import static com.foom.client.CaterpillarTraitsModel.box;
 
+import com.foom.entity.BoneGuardianFoom;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.renderer.LightTexture;
 
 final class BoneGuardianModel {
@@ -92,7 +94,23 @@ final class BoneGuardianModel {
                         PartPose.offsetAndRotation(side * 5.98F, 3.75F, offset, 0, 0, -side * 0.12F));
             }
         }
+        var tail = add(parts, "tail", box(), PartPose.ZERO);
+        tailLink(tail, "base", 12.4F, -6.2F, 18.1F, -10.1F, 5.3F);
+        tailLink(tail, "lower", 18.0F, -10.1F, 23.2F, -10.15F, 4.3F);
+        tailLink(tail, "upper", 23.1F, -10.15F, 28.3F, -7.1F, 3.55F);
+        tailLink(tail, "curve", 28.2F, -7.2F, 29.1F, -2.4F, 2.9F);
+        tailLink(tail, "stinger", 29.1F, -2.55F, 27.1F, 0.3F, 2.25F);
+        tailLink(tail, "tip", 27.2F, 0.12F, BoneGuardianFoom.STINGER_TIP_Y, BoneGuardianFoom.STINGER_TIP_Z, 1.0F);
         root = LayerDefinition.create(mesh, 128, 64).bakeRoot();
+    }
+
+    private static void tailLink(PartDefinition tail, String name, float startY, float startZ,
+                                 float endY, float endZ, float width) {
+        float length = (float) Math.hypot(endY - startY, endZ - startZ);
+        float angle = (float) Math.atan2(endZ - startZ, endY - startY);
+        float half = width / 2.0F;
+        add(tail, name, box().addBox(-half, -0.18F, -half, width, length + 0.18F, width),
+                PartPose.offsetAndRotation(0, startY, startZ, angle, 0, 0));
     }
 
     void head(PoseStack poses, VertexConsumer vertices, int light, int overlay) {
@@ -108,7 +126,8 @@ final class BoneGuardianModel {
         feet(poses, vertices, light, overlay);
     }
 
-    void segment(PoseStack poses, VertexConsumer vertices, int light, int overlay, boolean left, boolean right) {
+    void segment(PoseStack poses, VertexConsumer vertices, int light, int overlay, boolean left, boolean right,
+                 boolean stinger, boolean charged) {
         draw("body_core", poses, vertices, light, overlay, DARK_WOOD);
         draw("back_plate", poses, vertices, light, overlay, STEEL);
         draw("rings", poses, vertices, light, overlay, STEEL_EDGE);
@@ -117,6 +136,16 @@ final class BoneGuardianModel {
         spike("spike_left", left, poses, vertices, light, overlay);
         spike("spike_right", right, poses, vertices, light, overlay);
         feet(poses, vertices, light, overlay);
+        if (stinger) {
+            ModelPart tail = root.getChild("tail");
+            tail.getChild("base").render(poses, vertices, light, overlay, GRAPHITE);
+            tail.getChild("lower").render(poses, vertices, light, overlay, BONE_SHADE);
+            tail.getChild("upper").render(poses, vertices, light, overlay, BONE);
+            tail.getChild("curve").render(poses, vertices, light, overlay, STEEL_EDGE);
+            tail.getChild("stinger").render(poses, vertices, light, overlay, BONE);
+            tail.getChild("tip").render(poses, vertices, charged ? LightTexture.FULL_BRIGHT : light,
+                    overlay, charged ? 0xFF85FFF3 : BONE_SHADE);
+        }
     }
 
     private void feet(PoseStack poses, VertexConsumer vertices, int light, int overlay) {

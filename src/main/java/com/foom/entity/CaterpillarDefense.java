@@ -7,6 +7,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.level.ClipContext;
@@ -50,7 +51,7 @@ final class CaterpillarDefense {
             return;
         }
 
-        if (now + HORN_CHARGE_TIME < nextAttack || !horns() && now < nextAttack) {
+        if (now + HORN_CHARGE_TIME < nextAttack || !canShoot() && now < nextAttack) {
             cancelCharge();
             return;
         }
@@ -62,7 +63,7 @@ final class CaterpillarDefense {
             }
             return;
         }
-        if (!horns() || !hornsInReach(threat)) {
+        if (!canShoot() || !shotInReach(threat)) {
             cancelCharge();
             return;
         }
@@ -72,8 +73,9 @@ final class CaterpillarDefense {
             releaseAt = Math.max(now + HORN_CHARGE_TIME, nextAttack);
         } else if (now >= releaseAt) {
             cancelCharge();
-            if (CrystallixShard.fireDefense(level, mount, threat)) {
-                nextAttack = now + 40;
+            float damage = guardian ? (float) mount.getAttributeValue(Attributes.ATTACK_DAMAGE) : CrystallixShard.DAMAGE;
+            if (CrystallixShard.fireDefense(level, mount, threat, shotOrigin(), damage)) {
+                nextAttack = now + (guardian ? 50 : 40);
             }
         }
     }
@@ -109,15 +111,15 @@ final class CaterpillarDefense {
     }
 
     private boolean canFight() {
-        return guardian || spikes() || horns();
+        return spikes() || canShoot();
     }
 
     private boolean spikes() {
         return !guardian && mount.hasVisualTrait(CaterpillarVisualTrait.SIDE_SPIKES);
     }
 
-    private boolean horns() {
-        return !guardian && mount.hasVisualTrait(CaterpillarVisualTrait.CRYSTAL_HORNS);
+    private boolean canShoot() {
+        return guardian || mount.hasVisualTrait(CaterpillarVisualTrait.CRYSTAL_HORNS);
     }
 
     private boolean meleeInReach(Crystallix enemy) {
@@ -139,8 +141,14 @@ final class CaterpillarDefense {
         return false;
     }
 
-    private boolean hornsInReach(Crystallix enemy) {
-        return mount.distanceToSqr(enemy) <= HORN_RANGE * HORN_RANGE && clear(mount.getEyePosition(), enemy);
+    private Vec3 shotOrigin() {
+        return guardian ? ((BoneGuardianFoom) mount).stingerMuzzle() : mount.getEyePosition();
+    }
+
+    private boolean shotInReach(Crystallix enemy) {
+        Vec3 origin = shotOrigin();
+        double distance = guardian ? origin.distanceToSqr(enemy.getBoundingBox().getCenter()) : mount.distanceToSqr(enemy);
+        return distance <= HORN_RANGE * HORN_RANGE && clear(origin, enemy);
     }
 
     private boolean clear(Vec3 start, Crystallix enemy) {
@@ -202,7 +210,7 @@ final class CaterpillarDefense {
             }
             if (defense.canFight()) {
                 mount.getLookControl().setLookAt(target);
-                if (defense.meleeInReach(target) || defense.horns() && defense.hornsInReach(target)) {
+                if (defense.meleeInReach(target) || defense.canShoot() && defense.shotInReach(target)) {
                     mount.getNavigation().stop();
                     return;
                 }

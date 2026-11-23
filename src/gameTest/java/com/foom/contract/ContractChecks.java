@@ -184,6 +184,30 @@ public final class ContractChecks {
     }
 
     @GameTest(template = TEMPLATE)
+    public static void guardianCannotTakeContractCargo(GameTestHelper helper) {
+        Setup setup = setup(helper);
+        var guardian = helper.spawn(Foom.BONE_GUARDIAN_FOOM.get(), 7, 1, 7);
+        guardian.setNoAi(true);
+        guardian.tame(setup.player);
+        setup.player.setPos(guardian.position());
+        helper.assertTrue(ContractManager.slotState(setup.player, guardian, 0) == ContractManager.SLOT_UNAVAILABLE
+                && !ContractManager.load(setup.player, guardian, 0)
+                && !guardian.setContractCargo(0, SealedCargo.seal(setup.contract)),
+                "Guardian could load a contract");
+        setup.contract.berth = new CargoContract.Berth(guardian.getUUID(), guardian.level().dimension().location(), 0);
+        ContractManager.reconcileMount(guardian);
+        helper.assertTrue(setup.contract.active() && setup.contract.berth == null,
+                "An old guardian berth blocked the active contract");
+        helper.runAfterDelay(3, () -> {
+            var menu = installAndOpen(helper, setup, 0);
+            helper.assertTrue(menu.clickMenuButton(setup.player, CargoMenu.LOAD_CONTRACT_BUTTON)
+                    && setup.contract.berth.mount().equals(setup.mount.getUUID()),
+                    "An ordinary foom could not load the contract");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = TEMPLATE)
     public static void deadlineUsesExactly24000PlayerTicks(GameTestHelper helper) {
         Setup setup = setup(helper);
         helper.runAfterDelay(3, () -> {

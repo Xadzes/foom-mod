@@ -1,5 +1,6 @@
 package com.foom.client;
 
+import com.foom.entity.BoneGuardianFoom;
 import com.foom.entity.Caterpillar;
 import com.foom.equipment.EquipmentLayout;
 import com.foom.equipment.EquipmentLayout.Segment;
@@ -162,11 +163,13 @@ final class EquipmentScreen extends AbstractContainerScreen<EquipmentMenu> {
             minY = Math.min(minY, point.y);
             maxY = Math.max(maxY, point.y);
         }
-        float scale = Math.min((x2 - x1 - 10) / (maxX - minX + 2.9F),
-                (y2 - y1 - 8) / (maxY - minY + 3.4F));
+        boolean guardian = mount instanceof BoneGuardianFoom;
+        float scale = Math.min((x2 - x1 - 10) / (maxX - minX + (guardian ? 3.5F : 2.9F)),
+                (y2 - y1 - 8) / (maxY - minY + (guardian ? 4.8F : 3.4F)));
         Vector3f offset = new Vector3f(-(minX + maxX) * 0.5F, 1.0F - (minY + maxY) * 0.5F, 0);
         graphics.enableScissor(x1, y1, x2, y2);
-        InventoryScreen.renderEntityInInventory(graphics, (x1 + x2) / 2F, (y1 + y2) / 2F, scale, offset, pose, null, mount);
+        InventoryScreen.renderEntityInInventory(graphics, (x1 + x2) / 2F, (y1 + y2) / 2F + (guardian ? 4 : 0),
+                scale, offset, pose, null, mount);
         graphics.disableScissor();
     }
 

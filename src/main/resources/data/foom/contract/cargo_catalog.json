@@ -1,0 +1,199 @@
+{
+  "minecraft:armorer": {
+    "easy": [
+      {"id":"foom:armorer/iron_ingots","name_ru":"Ящик железных слитков"},
+      {"id":"foom:armorer/armor_leather","name_ru":"Партия кожи для доспехов"}
+    ],
+    "medium": [
+      {"id":"foom:armorer/iron_armor","name_ru":"Комплект железной брони"},
+      {"id":"foom:armorer/guard_shields","name_ru":"Щиты деревенской стражи"}
+    ],
+    "hard": [
+      {"id":"foom:armorer/diamond_protection","name_ru":"Алмазное защитное снаряжение"},
+      {"id":"foom:armorer/frontier_armor","name_ru":"Броня для пограничного гарнизона"}
+    ]
+  },
+  "minecraft:toolsmith": {
+    "easy": [
+      {"id":"foom:toolsmith/basic_tools","name_ru":"Ящик простых инструментов"},
+      {"id":"foom:toolsmith/stone_pickaxes","name_ru":"Каменные кирки"}
+    ],
+    "medium": [
+      {"id":"foom:toolsmith/iron_tools","name_ru":"Железные кирки и топоры"},
+      {"id":"foom:toolsmith/mining_tools","name_ru":"Шахтёрские инструменты"}
+    ],
+    "hard": [
+      {"id":"foom:toolsmith/diamond_tools","name_ru":"Алмазные инструменты"},
+      {"id":"foom:toolsmith/expedition_tools","name_ru":"Снаряжение для дальней экспедиции"}
+    ]
+  },
+  "minecraft:weaponsmith": {
+    "easy": [
+      {"id":"foom:weaponsmith/iron_swords","name_ru":"Железные мечи"},
+      {"id":"foom:weaponsmith/spare_blades","name_ru":"Запасные лезвия"}
+    ],
+    "medium": [
+      {"id":"foom:weaponsmith/battle_axes","name_ru":"Боевые топоры"},
+      {"id":"foom:weaponsmith/guard_weapons","name_ru":"Оружие для охраны поселения"}
+    ],
+    "hard": [
+      {"id":"foom:weaponsmith/diamond_weapons","name_ru":"Алмазное вооружение"},
+      {"id":"foom:weaponsmith/fortress_weapons","name_ru":"Вооружение пограничной крепости"}
+    ]
+  },
+  "minecraft:cartographer": {
+    "easy": [
+      {"id":"foom:cartographer/paper_ink","name_ru":"Бумага и чернила"},
+      {"id":"foom:cartographer/blank_maps","name_ru":"Чистые карты"}
+    ],
+    "medium": [
+      {"id":"foom:cartographer/compasses","name_ru":"Компасы"},
+      {"id":"foom:cartographer/regional_maps","name_ru":"Карты соседних территорий"}
+    ],
+    "hard": [
+      {"id":"foom:cartographer/secret_maps","name_ru":"Секретные карты экспедиции"},
+      {"id":"foom:cartographer/route_atlas","name_ru":"Атлас дальних маршрутов"}
+    ]
+  },
+  "minecraft:fisherman": {
+    "easy": [
+      {"id":"foom:fisherman/fresh_fish","name_ru":"Бочка свежей рыбы"},
+      {"id":"foom:fisherman/fishing_tackle","name_ru":"Рыбацкие снасти"}
+    ],
+    "medium": [
+      {"id":"foom:fisherman/seafood","name_ru":"Партия морепродуктов"},
+      {"id":"foom:fisherman/fishing_cooperative_gear","name_ru":"Снаряжение рыболовной артели"}
+    ],
+    "hard": [
+      {"id":"foom:fisherman/rare_sea_supplies","name_ru":"Редкие морские припасы"},
+      {"id":"foom:fisherman/expedition_fishing_gear","name_ru":"Экспедиционный рыбацкий груз"}
+    ]
+  },
+  "minecraft:farmer": {
+    "easy": [
+      {"id":"foom:farmer/seeds_wheat","name_ru":"Семена и пшеница"},
+      {"id":"foom:farmer/market_vegetables","name_ru":"Овощи для рынка"}
+    ],
+    "medium": [
+      {"id":"foom:farmer/potato_shipment","name_ru":"Большая партия картофеля"},
+      {"id":"foom:farmer/village_grain","name_ru":"Зерно для соседней деревни"}
+    ],
+    "hard": [
+      {"id":"foom:farmer/emergency_food","name_ru":"Экстренные продовольственные запасы"},
+      {"id":"foom:farmer/remote_harvest","name_ru":"Урожай для отдалённого поселения"}
+    ]
+  },
+  "minecraft:butcher": {
+    "easy": [
+      {"id":"foom:butcher/fresh_beef","name_ru":"Свежая говядина"},
+      {"id":"foom:butcher/chicken_shipment","name_ru":"Партия курятины"}
+    ],
+    "medium": [
+      {"id":"foom:butcher/smoked_meats","name_ru":"Копчёные мясные припасы"},
+      {"id":"foom:butcher/traveler_provisions","name_ru":"Провизия для путешественников"}
+    ],
+    "hard": [
+      {"id":"foom:butcher/garrison_food","name_ru":"Продовольствие для гарнизона"},
+      {"id":"foom:butcher/expedition_meat","name_ru":"Большой запас мяса для экспедиции"}
+    ]
+  },
+  "minecraft:shepherd": {
+    "easy": [
+      {"id":"foom:shepherd/white_wool","name_ru":"Белая шерсть"},
+      {"id":"foom:shepherd/plain_cloth","name_ru":"Простые ткани"}
+    ],
+    "medium": [
+      {"id":"foom:shepherd/colored_wool","name_ru":"Цветная шерсть"},
+      {"id":"foom:shepherd/carpets_cloth","name_ru":"Ковры и ткани"}
+    ],
+    "hard": [
+      {"id":"foom:shepherd/rare_fabrics","name_ru":"Редкие ткани"},
+      {"id":"foom:shepherd/ceremonial_banners","name_ru":"Церемониальные знамёна"}
+    ]
+  },
+  "minecraft:fletcher": {
+    "easy": [
+      {"id":"foom:fletcher/flint_sticks","name_ru":"Кремень и палки"},
+      {"id":"foom:fletcher/arrows","name_ru":"Обычные стрелы"}
+    ],
+    "medium": [
+      {"id":"foom:fletcher/bows_quivers","name_ru":"Луки и колчаны"},
+      {"id":"foom:fletcher/crossbow_supplies","name_ru":"Арбалетные припасы"}
+    ],
+    "hard": [
+      {"id":"foom:fletcher/ranged_weapons","name_ru":"Вооружение дальнего боя"},
+      {"id":"foom:fletcher/crossbow_shipment","name_ru":"Большая партия арбалетов"}
+    ]
+  },
+  "minecraft:leatherworker": {
+    "easy": [
+      {"id":"foom:leatherworker/treated_leather","name_ru":"Обработанная кожа"},
+      {"id":"foom:leatherworker/rabbit_hides","name_ru":"Кроличьи шкурки"}
+    ],
+    "medium": [
+      {"id":"foom:leatherworker/leather_armor","name_ru":"Кожаная броня"},
+      {"id":"foom:leatherworker/travel_bags","name_ru":"Походные сумки"}
+    ],
+    "hard": [
+      {"id":"foom:leatherworker/reinforced_saddles","name_ru":"Укреплённые сёдла"},
+      {"id":"foom:leatherworker/caravan_gear","name_ru":"Специальное караванное снаряжение"}
+    ]
+  },
+  "minecraft:librarian": {
+    "easy": [
+      {"id":"foom:librarian/books","name_ru":"Книги"},
+      {"id":"foom:librarian/library_paper","name_ru":"Бумага для библиотеки"}
+    ],
+    "medium": [
+      {"id":"foom:librarian/rare_manuscripts","name_ru":"Редкие рукописи"},
+      {"id":"foom:librarian/antique_books","name_ru":"Коллекция старинных книг"}
+    ],
+    "hard": [
+      {"id":"foom:librarian/enchanted_manuscripts","name_ru":"Зачарованные манускрипты"},
+      {"id":"foom:librarian/lost_archive","name_ru":"Утерянный архив"}
+    ]
+  },
+  "minecraft:cleric": {
+    "easy": [
+      {"id":"foom:cleric/redstone_lapis","name_ru":"Редстоун и лазурит"},
+      {"id":"foom:cleric/basic_reagents","name_ru":"Простые алхимические реагенты"}
+    ],
+    "medium": [
+      {"id":"foom:cleric/glowstone_dust","name_ru":"Светокаменная пыль"},
+      {"id":"foom:cleric/village_potions","name_ru":"Зелья для поселения"}
+    ],
+    "hard": [
+      {"id":"foom:cleric/magic_reagents","name_ru":"Магические реагенты"},
+      {"id":"foom:cleric/ancient_relics","name_ru":"Древние реликвии"}
+    ]
+  },
+  "minecraft:mason": {
+    "easy": [
+      {"id":"foom:mason/bricks","name_ru":"Кирпичи"},
+      {"id":"foom:mason/worked_stone","name_ru":"Обработанный камень"}
+    ],
+    "medium": [
+      {"id":"foom:mason/polished_stone","name_ru":"Полированный камень"},
+      {"id":"foom:mason/decorative_terracotta","name_ru":"Декоративная терракота"}
+    ],
+    "hard": [
+      {"id":"foom:mason/quartz_blocks","name_ru":"Кварцевые блоки"},
+      {"id":"foom:mason/fortress_materials","name_ru":"Материалы для строительства крепости"}
+    ]
+  },
+  "foom:foom_master": {
+    "easy": [
+      {"id":"foom:foom_master/module_parts","name_ru":"Запасные детали грузовых модулей"},
+      {"id":"foom:foom_master/foom_crystals","name_ru":"Обычные кристаллы фуума"}
+    ],
+    "medium": [
+      {"id":"foom:foom_master/crystallix_shards","name_ru":"Осколки Кристаликсов"},
+      {"id":"foom:foom_master/caravan_equipment","name_ru":"Комплект оборудования для каравана"}
+    ],
+    "hard": [
+      {"id":"foom:foom_master/crystal_cores","name_ru":"Кристальные ядра"},
+      {"id":"foom:foom_master/rare_magic_parts","name_ru":"Редкие детали магического оборудования"},
+      {"id":"foom:foom_master/experimental_shipment","name_ru":"Экспериментальный груз мастерской"}
+    ]
+  }
+}

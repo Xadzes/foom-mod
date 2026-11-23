@@ -11,10 +11,14 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.phys.Vec3;
 
 public final class BoneGuardianFoom extends Caterpillar {
     public static final float WIDTH = 2.2F;
     public static final float HEIGHT = 2.05F;
+    public static final int TAIL_SEGMENT = 0;
+    public static final float STINGER_TIP_Y = 25.3F;
+    public static final float STINGER_TIP_Z = 2.4F;
     @Nullable
     private UUID herdLeader;
 
@@ -24,12 +28,17 @@ public final class BoneGuardianFoom extends Caterpillar {
 
     @Override
     public int bodyCapacity() {
-        return 6;
+        return 1;
     }
 
     @Override
     int minimumBodySegments() {
-        return 5;
+        return 1;
+    }
+
+    @Override
+    public boolean supportsCargo() {
+        return false;
     }
 
     @Override
@@ -47,10 +56,17 @@ public final class BoneGuardianFoom extends Caterpillar {
     public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
                                        MobSpawnType reason, @Nullable SpawnGroupData data) {
         setAppearance(CaterpillarVariant.ECLIPSE, 0);
-        SpawnGroupData result = super.finalizeSpawn(level, difficulty, reason, data);
-        int segments = getRandom().nextBoolean() ? 5 : 6;
-        setSegmentCounts(segments, segments);
-        return result;
+        return super.finalizeSpawn(level, difficulty, reason, data);
+    }
+
+    Vec3 stingerMuzzle() {
+        Vec3 tail = getSegmentPosition(TAIL_SEGMENT, 1.0F);
+        Vec3 forward = getPosition(1.0F).subtract(tail).multiply(1, 0, 1);
+        if (forward.horizontalDistanceSqr() < 0.0001) {
+            forward = Vec3.directionFromRotation(0, yBodyRot);
+        }
+        double scale = MODEL_SCALE * segmentSize(TAIL_SEGMENT) / 16.0;
+        return tail.add(forward.normalize().scale(STINGER_TIP_Z * scale)).add(0, STINGER_TIP_Y * scale, 0);
     }
 
     void joinHerd(Caterpillar leader) {

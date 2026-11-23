@@ -1,11 +1,16 @@
 package com.foom.entity;
 
 import com.foom.Foom;
+import com.foom.economy.FoomEconomy;
+import com.foom.equipment.EquipmentLayout;
 import com.foom.equipment.EquipmentLayout.Address;
+import com.foom.equipment.EquipmentLayout.Category;
 import com.foom.equipment.EquipmentLayout.Point;
+import com.foom.menu.EquipmentMenu;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
@@ -107,13 +112,12 @@ public final class CaterpillarDefenseChecks {
     }
 
     @GameTest(template = TEMPLATE)
-    public static void guardianStatsTamingAndSixthModuleSurviveReload(GameTestHelper helper) {
+    public static void guardianHasOneBodySegmentAndTwoUpgradeSlots(GameTestHelper helper) {
         BoneGuardianFoom guardian = helper.spawn(Foom.BONE_GUARDIAN_FOOM.get(), 4, 1, 4);
         keepStill(guardian);
-        guardian.setSegmentCounts(6, 6);
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
         player.setPos(guardian.position());
-        helper.assertTrue(guardian.getMaxHealth() == 60 && guardian.getArmorValue() == 12 && guardian.getParts().length == 6
+        helper.assertTrue(guardian.getMaxHealth() == 60 && guardian.getArmorValue() == 12 && guardian.getParts().length == 1
                 && guardian.getAttributeBaseValue(Attributes.ATTACK_DAMAGE) == 7
                 && Math.abs(guardian.getAttributeBaseValue(Attributes.MOVEMENT_SPEED) - 0.154) < 1.0E-6, "Wrong guardian stats");
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Foom.SATURATED_MAGIC_CRYSTAL.get(), 10));
@@ -130,15 +134,70 @@ public final class CaterpillarDefenseChecks {
         helper.assertTrue(guardian.getControllingPassenger() == player, "Guardian could not be ridden");
         helper.assertTrue(!new CaterpillarDefense.Movement(guardian).canUse()
                 && !new GuardianHerd.Follow(guardian).canUse(), "Riding does not suppress AI steering");
-        helper.assertTrue(guardian.equipment().install(player, new Address(5, Point.TOP), new ItemStack(Foom.IRON_CARGO_MODULE.get())),
-                "Sixth segment rejected a cargo module");
-        guardian.getCargo(5).setItem(15, new ItemStack(Items.DIAMOND, 2));
+        var equipment = guardian.equipment();
+        var layout = equipment.layout();
+        var menu = new EquipmentMenu(1, player.getInventory(), guardian, layout);
+        helper.assertTrue(layout.segments().size() == 2 && menu.equipmentSlots().size() == 3
+                && menu.equipmentSlots().stream().filter(slot -> slot.definition().editable()).count() == 2
+                && menu.equipmentSlots().stream().noneMatch(slot -> slot.definition().accepts().contains(Category.CARGO))
+                && !menu.clickMenuButton(player, EquipmentMenu.OPEN_CARGO_BUTTON),
+                "Guardian menu did not contain exactly two upgrades and a read-only saddle");
+        Address head = new Address(EquipmentLayout.HEAD, Point.LEFT);
+        Address body = new Address(0, Point.LEFT);
+        ItemStack cargo = new ItemStack(Foom.IRON_CARGO_MODULE.get());
+        helper.assertTrue(!equipment.install(player, new Address(0, Point.TOP), cargo)
+                && !equipment.install(player, body, cargo), "Guardian accepted a cargo module");
+        helper.assertTrue(equipment.install(player, head, new ItemStack(FoomEconomy.WATER_WALKERS.get()))
+                && equipment.install(player, body, new ItemStack(FoomEconomy.LAVA_WALKERS.get())),
+                "Could not install an upgrade on both segments");
+        helper.assertTrue(guardian.canStandOnFluid(Blocks.WATER.defaultBlockState().getFluidState())
+                && guardian.canStandOnFluid(Blocks.LAVA.defaultBlockState().getFluidState()), "An upgrade slot did not work");
 
         var restored = Foom.BONE_GUARDIAN_FOOM.get().create(helper.getLevel());
-        restored.load(guardian.saveWithoutId(new CompoundTag()));
-        helper.assertTrue(restored.isOwner(player) && restored.isSaddled() && restored.getSegmentCount() == 6
-                && restored.getCargo(5).getItem(15).getCount() == 2, "Reload lost guardian ownership, saddle or cargo");
+        var previous = guardian.saveWithoutId(new CompoundTag());
+        previous.putInt("SegmentCount", 6);
+        previous.putInt("MaxSegments", 6);
+        var legacyCargo = new ListTag();
+        var module = new CompoundTag();
+        module.putInt("Segment", 0);
+        module.put("Item", cargo.save(guardian.registryAccess()));
+        legacyCargo.add(module);
+        previous.put("CargoModules", legacyCargo);
+        restored.load(previous);
+        helper.assertTrue(restored.isOwner(player) && restored.isSaddled() && restored.getSegmentCount() == 1
+                && restored.getMaxSegments() == 1 && restored.getCargo(0) == null
+                && restored.equipment().display(head).is(FoomEconomy.WATER_WALKERS.get())
+                && restored.equipment().display(body).is(FoomEconomy.LAVA_WALKERS.get()),
+                "Reload did not shorten the guardian, kept cargo or lost compatible equipment");
+        player.stopRiding();
+        player.setItemInHand(InteractionHand.MAIN_HAND, cargo);
+        var interaction = guardian.getParts()[0].interact(player, InteractionHand.MAIN_HAND);
+        helper.assertTrue(!interaction.consumesAction() && player.getMainHandItem().is(Foom.IRON_CARGO_MODULE.get())
+                && guardian.getCargo(0) == null, "Clicking the body accepted a cargo module");
         helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 60)
+    public static void guardianFiresFromItsStinger(GameTestHelper helper) {
+        var guardian = helper.spawn(Foom.BONE_GUARDIAN_FOOM.get(), 2, 1, 4);
+        var enemy = helper.spawn(Foom.CRYSTALLIX.get(), 8, 1, 4);
+        keepStill(guardian);
+        keepStill(enemy);
+        var level = helper.getLevel();
+        guardian.defense().tick(level);
+        helper.assertTrue(guardian.areHornsCharged(), "Guardian did not charge the stinger");
+        helper.runAfterDelay(6, () -> {
+            var muzzle = guardian.stingerMuzzle();
+            guardian.defense().tick(level);
+            helper.assertTrue(muzzle.y > guardian.getEyeY() && !guardian.areHornsCharged()
+                    && level.getEntitiesOfClass(CrystallixShard.class, new net.minecraft.world.phys.AABB(muzzle, muzzle).inflate(0.15),
+                            shard -> shard.getOwner() == guardian).size() == 1,
+                    "Projectile did not spawn at the stinger");
+        });
+        helper.runAfterDelay(22, () -> {
+            helper.assertTrue(enemy.getHealth() == enemy.getMaxHealth() - 7, "Stinger did not deal 7 HP");
+            helper.succeed();
+        });
     }
 
     @GameTest(template = TEMPLATE)
@@ -154,7 +213,7 @@ public final class CaterpillarDefenseChecks {
         helper.assertTrue(GuardianHerd.spawnNear(leader, level), "No valid guardian position found by the herd");
         var guardian = level.getEntitiesOfClass(BoneGuardianFoom.class, leader.getBoundingBox().inflate(8))
                 .stream().filter(candidate -> candidate.leader() == leader).findFirst().orElseThrow();
-        helper.assertTrue(guardian.getSegmentCount() >= 5 && guardian.getSegmentCount() <= 6, "Wrong wild guardian segment count");
+        helper.assertTrue(guardian.getSegmentCount() == 1, "Wrong wild guardian segment count");
         keepStill(guardian);
         var enemy = helper.spawn(Foom.CRYSTALLIX.get(), 4, 1, 4);
         keepStill(enemy);

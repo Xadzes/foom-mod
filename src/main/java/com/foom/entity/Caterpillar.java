@@ -118,6 +118,10 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
         return MAX_BODY_SEGMENTS;
     }
 
+    public boolean supportsCargo() {
+        return true;
+    }
+
     int minimumBodySegments() {
         return MIN_BODY_SEGMENTS;
     }
@@ -326,10 +330,13 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     }
 
     public Type getCargoModuleType(int segment) {
-        return Type.byId(entityData.get(MODULE_TYPES) >>> (segment * 2) & 3);
+        return supportsCargo() ? Type.byId(entityData.get(MODULE_TYPES) >>> (segment * 2) & 3) : null;
     }
 
     void setCargo(int segment, CaterpillarCargo installed) {
+        if (!supportsCargo()) {
+            return;
+        }
         equipment.setCargo(segment, installed);
         // Two bits per segment sync the visual type without exposing the cargo inventory.
         int shift = segment * 2;
@@ -346,7 +353,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     }
 
     InteractionResult interactWithModule(int segment, Player player, InteractionHand hand) {
-        if (segment < 0 || segment >= getSegmentCount() || !isAlive() || isVehicle() || !isOwner(player)
+        if (!supportsCargo() || segment < 0 || segment >= getSegmentCount() || !isAlive() || isVehicle() || !isOwner(player)
                 || player.level() != level() || bodyParts[segment].getBoundingBox().distanceToSqr(player.getEyePosition()) >= 64.0) {
             return InteractionResult.PASS;
         }

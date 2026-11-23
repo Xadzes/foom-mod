@@ -40,7 +40,9 @@ final class CaterpillarSaveData {
     static void read(Caterpillar caterpillar, CompoundTag tag) {
         ItemStack saddle = ItemStack.parseOptional(caterpillar.registryAccess(), tag.getCompound("SaddleItem"));
         caterpillar.setSaddle(caterpillar.isTame() && saddle.is(Items.SADDLE) ? saddle.copyWithCount(1) : ItemStack.EMPTY);
-        loadCargoModules(caterpillar, tag);
+        if (caterpillar.supportsCargo()) {
+            loadCargoModules(caterpillar, tag);
+        }
         caterpillar.equipment().loadExtra(tag);
         CaterpillarAppearance.read(caterpillar, tag);
         int count = tag.getInt("SegmentCount");

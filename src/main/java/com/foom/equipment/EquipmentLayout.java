@@ -73,6 +73,15 @@ public record EquipmentLayout(List<Segment> segments) {
             new Mount(Point.TOP, Set.of(Category.CARGO, Category.WEAPON, Category.ARMOR, Category.SPECIAL), true),
             new Mount(Point.RIGHT, Set.of(Category.UPGRADE), true));
 
+    private static final EquipmentLayout BONE_GUARDIAN = new EquipmentLayout(List.of(
+            new Segment(HEAD, List.of(new Mount(Point.SADDLE, Set.of(Category.SADDLE), false),
+                    new Mount(Point.LEFT, Set.of(Category.UPGRADE), true))),
+            new Segment(0, List.of(new Mount(Point.LEFT, Set.of(Category.UPGRADE), true)))));
+
+    public static EquipmentLayout boneGuardian() {
+        return BONE_GUARDIAN;
+    }
+
     public static EquipmentLayout standardFoom(int segmentCount) {
         List<Segment> segments = new ArrayList<>(segmentCount + 1);
         segments.add(new Segment(HEAD, List.of(new Mount(Point.SADDLE, Set.of(Category.SADDLE), false))));

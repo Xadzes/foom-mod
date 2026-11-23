@@ -4,6 +4,7 @@ import com.foom.Foom;
 import com.foom.entity.BoneGuardianFoom;
 import com.foom.entity.Caterpillar;
 import com.foom.entity.CaterpillarVariant;
+import com.foom.equipment.EquipmentLayout;
 import com.foom.equipment.EquipmentLayout.Address;
 import com.foom.equipment.EquipmentLayout.Point;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -70,6 +71,8 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
             poses.scale(Caterpillar.MODEL_SCALE, Caterpillar.MODEL_SCALE, Caterpillar.MODEL_SCALE);
             if (guardian) {
                 guardianModel.head(poses, vertices, light, overlay);
+                CaterpillarEquipmentRenderer.renderSegment(model, caterpillar, EquipmentLayout.HEAD, poses,
+                        buffers, renderType, light, overlay);
             } else {
                 float turning = Mth.clamp(Mth.wrapDegrees(caterpillar.yHeadRot - caterpillar.yHeadRotO) * 0.006F,
                         -0.09F, 0.09F);
@@ -95,7 +98,8 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                 boolean left = hasEquipment(caterpillar, segment, Point.LEFT);
                 boolean right = hasEquipment(caterpillar, segment, Point.RIGHT);
                 if (guardian) {
-                    guardianModel.segment(poses, vertices, light, overlay, left, right);
+                    guardianModel.segment(poses, vertices, light, overlay, left, right,
+                            segment == BoneGuardianFoom.TAIL_SEGMENT, caterpillar.areHornsCharged());
                 } else {
                     boolean top = caterpillar.getCargoModuleType(segment) != null || hasEquipment(caterpillar, segment, Point.TOP);
                     model.renderSegment(poses, vertices, light, overlay, segment, variant, traits, top, left, right);
