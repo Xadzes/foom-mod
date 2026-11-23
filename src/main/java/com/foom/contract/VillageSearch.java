@@ -11,13 +11,12 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.StructureTags;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureCheckResult;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 
 final class VillageSearch {
-    private static final int SEARCH_RADIUS = 2048;
+    private static final int SEARCH_RADIUS = 3000;
 
     private VillageSearch() {}
 
@@ -29,13 +28,7 @@ final class VillageSearch {
                 if (found == StructureCheckResult.START_PRESENT) {
                     return true;
                 }
-                if (found == StructureCheckResult.CHUNK_LOAD_NEEDED) {
-                    var start = level.getChunk(chunk.x, chunk.z, ChunkStatus.STRUCTURE_STARTS)
-                            .getStartForStructure(village.value());
-                    if (start != null && start.isValid()) {
-                        return true;
-                    }
-                }
+
             }
             return false;
         }

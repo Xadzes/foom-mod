@@ -20,17 +20,31 @@ public final class SealedCargo extends Item {
     // Only a module's dedicated slot receives a manifest. The player never handles a valid stack.
     static ItemStack seal(CargoContract contract) {
         ItemStack stack = new ItemStack(Foom.SEALED_CARGO.get());
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(manifest(contract)));
+        if (contract.difficulty != null) {
+            stack.set(DataComponents.ITEM_NAME, net.minecraft.network.chat.Component.translatable("foom.contract.cargo." + contract.cargoId));
+        }
+        return stack;
+    }
+
+    private static CompoundTag manifest(CargoContract contract) {
         CompoundTag data = new CompoundTag();
         data.putUUID("Contract", contract.id);
         data.putUUID("Owner", contract.owner);
         data.putString("Goods", contract.goods.name());
         data.putInt("Volume", contract.volume);
         data.putLong("Destination", contract.destination.asLong());
-        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
-        return stack;
+        if (contract.difficulty != null) {
+            data.putString("CargoId", contract.cargoId);
+            data.putString("SenderProfession", contract.senderProfession);
+            data.putString("Difficulty", contract.difficulty.name());
+            data.putString("State", "sealed");
+        }
+        return data;
     }
 
     static boolean matches(ItemStack stack, CargoContract contract) {
-        return stack.is(Foom.SEALED_CARGO.get()) && ItemStack.matches(stack, seal(contract));
+        return stack.is(Foom.SEALED_CARGO.get()) && stack.getCount() == 1
+                && stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().equals(manifest(contract));
     }
 }

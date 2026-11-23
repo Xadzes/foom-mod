@@ -1,6 +1,11 @@
 package com.foom.entity;
 
 import com.foom.Foom;
+import com.foom.contract.ContractManager;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.util.RandomSource;
 import com.foom.economy.FoomEconomy;
 import javax.annotation.Nullable;
 import net.minecraft.core.registries.Registries;
@@ -50,6 +55,35 @@ public final class Crystallix extends Monster {
     private long nextShotTick;
     private int attackAnimationTicks;
     private int plannedNaturalPackSize = 1;
+    private UUID ambushContract;
+    private UUID ambushOwner;
+    private UUID ambushMount;
+    private long ambushExpires;
+
+    public static List<CrystallixVariant> packVariants(int size, RandomSource random) {
+        var pack = CrystallixPack.roll(size, random);
+        List<CrystallixVariant> variants = new ArrayList<>(size);
+        for (int index = 0; index < size; index++) {
+            variants.add(pack.next());
+        }
+        return List.copyOf(variants);
+    }
+
+    public void prepareAmbush(CrystallixVariant variant, UUID contract, UUID owner, UUID mount, long expiry) {
+        setVariant(variant);
+        ambushContract = contract;
+        ambushOwner = owner;
+        ambushMount = mount;
+        ambushExpires = expiry;
+    }
+
+    public UUID ambushOwner() {
+        return ambushOwner;
+    }
+
+    public boolean belongsToAmbush(UUID contract) {
+        return contract.equals(ambushContract);
+    }
 
     public Crystallix(EntityType<? extends Crystallix> type, Level level) {
         super(type, level);
@@ -97,6 +131,12 @@ public final class Crystallix extends Monster {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putString("Variant", getVariant().id());
+        if (ambushContract != null) {
+            tag.putUUID("AmbushContract", ambushContract);
+            tag.putUUID("AmbushOwner", ambushOwner);
+            tag.putUUID("AmbushMount", ambushMount);
+            tag.putLong("AmbushExpires", ambushExpires);
+        }
         long remaining = nextShotTick - level().getGameTime();
         if (remaining > 0) {
             tag.putInt("ShotCooldown", (int) remaining);
@@ -107,6 +147,12 @@ public final class Crystallix extends Monster {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         setVariant(CrystallixVariant.byId(tag.getString("Variant")));
+        if (tag.hasUUID("AmbushContract") && tag.hasUUID("AmbushOwner") && tag.hasUUID("AmbushMount")) {
+            ambushContract = tag.getUUID("AmbushContract");
+            ambushOwner = tag.getUUID("AmbushOwner");
+            ambushMount = tag.getUUID("AmbushMount");
+            ambushExpires = tag.getLong("AmbushExpires");
+        }
         nextShotTick = level().getGameTime() + Mth.clamp(tag.getInt("ShotCooldown"), 0, SHOT_INTERVAL);
     }
 
@@ -139,7 +185,17 @@ public final class Crystallix extends Monster {
         goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 8.0F));
         goalSelector.addGoal(7, new RandomLookAroundGoal(this));
         targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, true, false,
-                this::isCombatTarget));
+                this::isCombatTarget) {
+            @Override
+            public boolean canUse() {
+                return ambushContract == null && super.canUse();
+            }
+
+            @Override
+            public boolean canContinueToUse() {
+                return ambushContract == null && super.canContinueToUse();
+            }
+        });
     }
 
     boolean isCombatTarget(@Nullable LivingEntity target) {
@@ -149,12 +205,40 @@ public final class Crystallix extends Monster {
     @Override
     public void tick() {
         super.tick();
+        if (ambushContract != null && level() instanceof ServerLevel server && tickCount % 10 == 0) {
+            updateAmbushTarget(server);
+        }
         if (!level().isClientSide() && attackCooldown > 0) {
             attackCooldown--;
         }
         if (attackAnimationTicks > 0) {
             attackAnimationTicks--;
         }
+    }
+
+    private void updateAmbushTarget(ServerLevel server) {
+        if (server.getGameTime() >= ambushExpires
+                || !ContractManager.activeAmbush(server, ambushOwner, ambushContract, getUUID())) {
+            discard();
+            return;
+        }
+        var owner = server.getServer().getPlayerList().getPlayer(ambushOwner);
+        if (owner == null || owner.level() != server || owner.distanceToSqr(this) > 64 * 64) {
+            discard();
+            return;
+        }
+        if (server.getEntity(ambushMount) instanceof Caterpillar cargo && inAmbushRange(cargo)) {
+            setTarget(cargo);
+            return;
+        }
+        Caterpillar ally = server.getEntitiesOfClass(Caterpillar.class, getBoundingBox().inflate(24),
+                        mount -> ambushOwner.equals(mount.getOwnerUUID()) && inAmbushRange(mount))
+                .stream().min(java.util.Comparator.comparingDouble(this::distanceToSqr)).orElse(null);
+        setTarget(ally != null ? ally : inAmbushRange(owner) ? owner : null);
+    }
+
+    private boolean inAmbushRange(LivingEntity candidate) {
+        return isCombatTarget(candidate) && distanceToSqr(candidate) <= 32 * 32;
     }
 
     @Override

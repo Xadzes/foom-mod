@@ -16,6 +16,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.EntityHitResult;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -139,14 +140,24 @@ public final class ContractClient {
         }
         interactionQueued = false;
         Minecraft minecraft = Minecraft.getInstance();
-        if (view == null || minecraft.player == null || minecraft.screen != null
+        if (minecraft.level == null || minecraft.player == null || minecraft.screen != null
                 || minecraft.player.isSpectator() || minecraft.player.level().dimension() != Level.OVERWORLD) {
             return;
         }
-        Villager villager = trackedVillager();
+        Villager villager = minecraft.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof Villager target
+                ? target : targetedVillager(minecraft);
         if (villager != null && ContractVillagers.lookingAt(minecraft.player, villager)) {
             PacketDistributor.sendToServer(new ContractNetwork.Action(ContractNetwork.ActionKind.INTERACT, villager.getUUID()));
         }
+    }
+
+    private static Villager targetedVillager(Minecraft minecraft) {
+        var eye = minecraft.player.getEyePosition();
+        var look = minecraft.player.getLookAngle().scale(ContractVillagers.REACH);
+        var area = minecraft.player.getBoundingBox().expandTowards(look).inflate(1);
+        return minecraft.level.getEntitiesOfClass(Villager.class, area, target -> ContractVillagers.lookingAt(minecraft.player, target))
+                .stream().min(java.util.Comparator.comparingDouble(target -> target.getBoundingBox()
+                        .clip(eye, eye.add(look)).orElse(eye).distanceToSqr(eye))).orElse(null);
     }
 
     @SubscribeEvent

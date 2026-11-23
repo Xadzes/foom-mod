@@ -1,9 +1,9 @@
 package com.foom.contract;
 
-enum ContractDifficulty {
-    EASY(200, 600, 15, new Reward(4, 0.01, 5, 10), new Ambush(0, 0, 0, 0), 0),
-    MEDIUM(600, 1500, 25, new Reward(9, 0.014, 15, 28), new Ambush(12, 1, 3, 2), 15),
-    HARD(1500, 3000, 40, new Reward(18, 0.016, 35, 60), new Ambush(30, 2, 5, 4), 35);
+public enum ContractDifficulty {
+    EASY(200, 600, 15, new Reward(5, 10), new Ambush(0, 0, 0, 0), 0),
+    MEDIUM(600, 1500, 25, new Reward(15, 28), new Ambush(12, 1, 3, 2), 15),
+    HARD(1500, 3000, 40, new Reward(35, 60), new Ambush(30, 2, 5, 4), 35);
 
     final int minDistance;
     final int maxDistance;
@@ -22,7 +22,29 @@ enum ContractDifficulty {
         this.featherChancePercent = featherChancePercent;
     }
 
-    record Reward(int base, double distanceMultiplier, int min, int max) {}
+    int rewardAt(double distance) {
+        double progress = net.minecraft.util.Mth.clamp((distance - minDistance) / (maxDistance - minDistance), 0, 1);
+        return reward.min + (int) Math.round(progress * (reward.max - reward.min));
+    }
+
+    int deliveryTicks() {
+        return deliveryMinutes * 60 * 20;
+    }
+
+    boolean accepts(double distance) {
+        return distance >= minDistance && distance <= maxDistance;
+    }
+
+    static ContractDifficulty read(String value) {
+        for (ContractDifficulty difficulty : values()) {
+            if (difficulty.name().equals(value)) {
+                return difficulty;
+            }
+        }
+        return null;
+    }
+
+    record Reward(int min, int max) {}
 
     record Ambush(int chancePercent, int minGroupSize, int maxGroupSize, int maxGroups) {}
 }

@@ -6,9 +6,16 @@ import com.foom.Foom;
 import com.foom.contract.CargoContract.Status;
 import com.foom.contract.ContractNetwork.Marker;
 import com.foom.entity.Caterpillar;
+import com.foom.entity.Crystallix;
+import com.foom.entity.CrystallixVariant;
+import com.google.gson.JsonParser;
 import com.foom.menu.CargoMenu;
 import com.mojang.authlib.GameProfile;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.UUID;
@@ -16,6 +23,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ClientInformation;
@@ -25,11 +34,13 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -38,6 +49,35 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class ContractChecks {
     private static final String TEMPLATE = "caterpillar_check";
     private static final InteractionHand HAND = InteractionHand.MAIN_HAND;
+
+    @GameTest(template = TEMPLATE)
+    public static void starterKitGivesTheRequestedItems(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "kit-test"));
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(3.5, 1, 3.5)));
+        var commands = level.getServer().getCommands();
+        var source = player.createCommandSourceStack().withSuppressedOutput();
+        commands.performPrefixedCommand(source.withPermission(0), "foom kit start");
+        helper.assertTrue(player.getInventory().isEmpty(), "An unprivileged player received the kit");
+
+        var operator = source.withPermission(2);
+        commands.performPrefixedCommand(operator, "foom kit start");
+        var inventory = player.getInventory();
+        helper.assertTrue(inventory.countItem(Foom.CATERPILLAR_SPAWN_EGG.get()) == 1
+                && inventory.countItem(Items.SADDLE) == 1
+                && inventory.countItem(Foom.CONCENTRATED_MAGIC_CRYSTAL.get()) == 6
+                && inventory.countItem(Foom.CARGO_MODULE.get()) == 1, "Starter kit contents are incorrect");
+
+        for (int slot = 0; slot < inventory.items.size(); slot++) {
+            inventory.setItem(slot, new ItemStack(Items.STONE, 64));
+        }
+        commands.performPrefixedCommand(operator, "foom kit start");
+        var drops = level.getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(2))
+                .stream().map(ItemEntity::getItem).toList();
+        helper.assertTrue(drops.size() == 4 && drops.stream().mapToInt(ItemStack::getCount).sum() == 9,
+                "An overflowing kit did not drop all its contents");
+        helper.succeed();
+    }
 
     @GameTest(template = TEMPLATE)
     public static void introductionAndVillageSurviveReload(GameTestHelper helper) {
@@ -281,6 +321,211 @@ public final class ContractChecks {
                     "Losing the loaded mount did not fail the contract");
             helper.succeed();
         });
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void allProfessionsHaveLocalizedCargoForEveryTier(GameTestHelper helper) throws Exception {
+        var keys = new HashSet<String>();
+        for (String profession : PROFESSION_IDS) {
+            helper.assertTrue(ContractCargoCatalog.supports(profession), "Unrecognized profession " + profession);
+            for (ContractDifficulty difficulty : ContractDifficulty.values()) {
+                List<String> cargo = ContractCargoCatalog.cargo(profession, difficulty);
+                helper.assertTrue(cargo.size() == 2 && keys.addAll(cargo), "Wrong cargo pool for " + profession);
+            }
+        }
+        helper.assertTrue(keys.size() == 84, "Cargo IDs collide");
+        for (String language : List.of("ru_ru", "en_us")) {
+            try (var stream = ContractChecks.class.getResourceAsStream("/assets/foom/lang/" + language + ".json")) {
+                helper.assertTrue(stream != null, "Missing language " + language);
+                var translations = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+                for (String id : keys) {
+                    helper.assertTrue(translations.has("foom.contract.cargo." + id), "Untranslated cargo " + id);
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    private static final List<String> PROFESSION_IDS = List.of("minecraft:armorer", "minecraft:toolsmith",
+            "minecraft:weaponsmith", "minecraft:cartographer", "minecraft:fisherman", "minecraft:farmer",
+            "minecraft:butcher", "minecraft:shepherd", "minecraft:fletcher", "minecraft:leatherworker",
+            "minecraft:librarian", "minecraft:cleric", "minecraft:mason", "foom:foom_master");
+
+    @GameTest(template = TEMPLATE)
+    public static void difficultyUsesConfiguredTicksAndDistanceRewards(GameTestHelper helper) {
+        int[][] expected = {{200, 600, 18_000, 5, 10, 0, 0, 0}, {600, 1500, 30_000, 15, 28, 15, 12, 2},
+                {1500, 3000, 48_000, 35, 60, 35, 30, 4}};
+        for (ContractDifficulty difficulty : ContractDifficulty.values()) {
+            int[] row = expected[difficulty.ordinal()];
+            helper.assertTrue(difficulty.minDistance == row[0] && difficulty.maxDistance == row[1]
+                    && difficulty.deliveryTicks() == row[2] && difficulty.rewardAt(row[0]) == row[3]
+                    && difficulty.rewardAt(row[1]) == row[4] && difficulty.featherChancePercent == row[5]
+                    && difficulty.ambush.chancePercent() == row[6] && difficulty.ambush.maxGroups() == row[7],
+                    "Incorrect balance for " + difficulty);
+            helper.assertTrue(difficulty.rewardAt((row[0] + row[1]) / 2.0) == (row[3] + row[4] + 1) / 2,
+                    "Wrong interpolation for " + difficulty);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void dailyBoardUsesRealDirectoryAndKeepsAcceptedTermsOnReload(GameTestHelper helper) {
+        var data = new ContractSavedData();
+        UUID owner = UUID.randomUUID();
+        data.begin(owner);
+        var progress = data.players.get(owner);
+        for (String profession : PROFESSION_IDS) {
+            UUID sender = UUID.randomUUID();
+            var origin = new ContractVillageDirectory.Resident(sender, BlockPos.ZERO, profession, null);
+            helper.assertTrue(ContractGenerator.generateBoard(helper.getLevel(), owner, origin, data.villages, 9).offers().isEmpty(),
+                    "Created an offer without a known destination");
+        }
+        UUID sameProfession = UUID.randomUUID();
+        var entries = new ListTag();
+        UUID fallback = UUID.randomUUID();
+        entries.add(resident(fallback, 300, "minecraft:cleric"));
+        entries.add(resident(sameProfession, 460, "minecraft:farmer"));
+        entries.add(resident(UUID.randomUUID(), 1100, "minecraft:fisherman"));
+        entries.add(resident(UUID.randomUUID(), 2190, "foom:foom_master"));
+        entries.add(resident(UUID.randomUUID(), 111, "minecraft:farmer"));
+        data.villages.load(entries);
+        for (String profession : PROFESSION_IDS) {
+            UUID sender = UUID.randomUUID();
+            var origin = new ContractVillageDirectory.Resident(sender, BlockPos.ZERO, profession, null);
+            var board = ContractGenerator.generateBoard(helper.getLevel(), owner, origin, data.villages, 9);
+            helper.assertTrue(board.offers().size() == 3 && board.offers().get(0).recipient.equals(
+                    profession.equals("minecraft:farmer") ? sameProfession : fallback),
+                    "Wrong route count or same-profession priority");
+            for (CargoContract offer : board.offers()) {
+                helper.assertTrue(offer.senderProfession.equals(profession)
+                        && ContractCargoCatalog.cargo(profession, offer.difficulty).contains(offer.cargoId)
+                        && offer.difficulty.accepts(offer.distance()), "Unrelated cargo or route picked");
+            }
+            progress.boards.put(sender, board);
+        }
+        ContractSavedData restored = reload(helper, data);
+        helper.assertTrue(restored.players.get(owner).boards.size() == 14
+                && restored.villages.lookup(sameProfession) != null, "Boards or the village index were lost");
+        helper.succeed();
+    }
+
+    private static CompoundTag resident(UUID id, int x, String profession) {
+        var tag = new CompoundTag();
+        tag.putUUID("Id", id);
+        tag.putLong("Village", new BlockPos(x, 0, 0).asLong());
+        tag.putString("Profession", profession);
+        return tag;
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void offlineDeadlineExpiresLoadedCargoAfterSaveRoundTrip(GameTestHelper helper) {
+        Setup setup = setup(helper);
+        setup.contract.difficulty = ContractDifficulty.MEDIUM;
+        setup.contract.cargoId = "farmer_3";
+        setup.contract.senderProfession = "minecraft:farmer";
+        setup.contract.acceptedAt = helper.getLevel().getGameTime();
+        setup.contract.deadline = setup.contract.acceptedAt + 15;
+        helper.runAfterDelay(3, () -> {
+            CargoMenu menu = installAndOpen(helper, setup, 0);
+            helper.assertTrue(ContractManager.load(setup.player, setup.mount, 0), "Could not load the professional cargo");
+            ItemStack manifest = setup.mount.getContractCargo(0).copy();
+            manifest.set(DataComponents.CUSTOM_NAME, Component.literal("Renamed cargo"));
+            helper.assertTrue(SealedCargo.matches(manifest, setup.contract), "A cosmetic name changed the cargo ID");
+            CompoundTag tampered = manifest.get(DataComponents.CUSTOM_DATA).copyTag();
+            tampered.putString("CargoId", "farmer_4");
+            manifest.set(DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tampered));
+            helper.assertTrue(!SealedCargo.matches(manifest, setup.contract), "Tampered cargo was accepted");
+            menu.getSlot(0).set(new ItemStack(Items.STONE, 5));
+            var restored = reload(helper, setup.data);
+            CargoContract resumed = restored.players.get(setup.player.getUUID()).contract;
+            helper.assertTrue(resumed.difficulty == ContractDifficulty.MEDIUM && resumed.berth.equals(setup.contract.berth)
+                    && resumed.deadline == setup.contract.deadline && resumed.featherChance() == 15,
+                    "Difficulty, cargo binding or real deadline changed after reload");
+            helper.runAfterDelay(15, () -> {
+                restored.expireDue(setup.player.server);
+                helper.assertTrue(resumed.status == Status.FAILED && resumed.remaining == 0 && !resumed.rewardPaid
+                        && setup.mount.getContractCargo(0).isEmpty() && menu.getSlot(0).getItem().getCount() == 5,
+                        "Offline deadline did not invalidate only the sealed cargo");
+                helper.succeed();
+            });
+        });
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void ambushCompositionProgressAndPersistence(GameTestHelper helper) {
+        RandomSource random = RandomSource.create(4);
+        for (ContractDifficulty difficulty : List.of(ContractDifficulty.MEDIUM, ContractDifficulty.HARD)) {
+            int min = difficulty == ContractDifficulty.MEDIUM ? 1 : 2;
+            int max = difficulty == ContractDifficulty.MEDIUM ? 3 : 5;
+            for (int trial = 0; trial < 250; trial++) {
+                int size = ContractAmbushes.groupSize(difficulty.ambush, random);
+                var variants = Crystallix.packVariants(size, random);
+                helper.assertTrue(size >= min && size <= max && variants.size() == size
+                        && variants.stream().filter(variant -> variant == CrystallixVariant.RANGED).count() <= 1,
+                        "Invalid ambush composition");
+            }
+        }
+        helper.assertTrue(!ContractAmbushes.countsAsTravel(0, 5) && !ContractAmbushes.countsAsTravel(50, 5)
+                && !ContractAmbushes.countsAsTravel(2, 50) && ContractAmbushes.countsAsTravel(2, 5),
+                "Standing still, discontinuous samples or teleportation counted as travel");
+        var state = new ContractAmbushState(1270, -80.5, 2, Set.of(UUID.randomUUID(), UUID.randomUUID()), 100, 9999);
+        helper.assertTrue(state.equals(ContractAmbushState.load(state.save())), "An active ambush was corrupted by a reload");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void ambushSurfaceRejectsVillagesRoofLavaAndBuiltFloors(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(4, 4, 4)).atY(level.getMaxBuildHeight() - 12);
+        UUID id = UUID.randomUUID();
+        var contract = new CargoContract(id, id, id, id, pos.offset(-200, 0, 0), pos.offset(500, 0, 0),
+                CargoContract.Goods.WHEAT, "farmer", 10, 15);
+        try {
+            level.setBlockAndUpdate(pos.below(), Blocks.GRASS_BLOCK.defaultBlockState());
+            helper.assertTrue(ContractAmbushes.validSurface(level, pos, contract), "Open natural ground was rejected");
+            helper.assertTrue(ContractAmbushes.safe(level, contract.origin, contract)
+                    && ContractAmbushes.safe(level, contract.destination, contract), "A village is outside its safety zone");
+            level.setBlockAndUpdate(pos.above(4), Blocks.STONE.defaultBlockState());
+            helper.assertTrue(!ContractAmbushes.validSurface(level, pos, contract), "A roofed position was accepted");
+            level.setBlockAndUpdate(pos.above(4), Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(pos, Blocks.LAVA.defaultBlockState());
+            helper.assertTrue(!ContractAmbushes.validSurface(level, pos, contract), "Lava was accepted");
+            level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(pos.below(), Blocks.OAK_PLANKS.defaultBlockState());
+            helper.assertTrue(!ContractAmbushes.validSurface(level, pos, contract), "A constructed floor was accepted");
+        } finally {
+            level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(pos.below(), Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(pos.above(4), Blocks.AIR.defaultBlockState());
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void guardianRejectsSealedCargoAndActiveAmbushKeepsItsIdentity(GameTestHelper helper) {
+        Setup setup = setup(helper);
+        var guardian = helper.spawn(Foom.BONE_GUARDIAN_FOOM.get(), 3, 1, 2);
+        guardian.tame(setup.player);
+        helper.assertTrue(!guardian.supportsCargo() && !guardian.setContractCargo(0, SealedCargo.seal(setup.contract))
+                && ContractManager.slotState(setup.player, guardian, 0) == ContractManager.SLOT_UNAVAILABLE
+                && !ContractManager.load(setup.player, guardian, 0), "The Guardian accepted a sealed manifest");
+        var enemy = helper.spawn(Foom.CRYSTALLIX.get(), 5, 1, 5);
+        long expiry = helper.getLevel().getGameTime() + 100;
+        enemy.prepareAmbush(CrystallixVariant.RANGED, setup.contract.id, setup.player.getUUID(),
+                setup.mount.getUUID(), expiry);
+        setup.contract.ambush = new ContractAmbushState(0, 0, 1, Set.of(enemy.getUUID()), 0, expiry);
+        var saved = enemy.saveWithoutId(new CompoundTag());
+        var restored = Foom.CRYSTALLIX.get().create(helper.getLevel());
+        restored.load(saved);
+        helper.assertTrue(restored.belongsToAmbush(setup.contract.id)
+                && setup.player.getUUID().equals(restored.ambushOwner()) && restored.getVariant() == CrystallixVariant.RANGED,
+                "A saved enemy lost its ambush or role");
+        helper.assertTrue(ContractManager.activeAmbush(helper.getLevel(), setup.player.getUUID(), setup.contract.id,
+                enemy.getUUID()), "Active encounter not recognized");
+        ContractAmbushes.finish(helper.getLevel(), setup.contract);
+        helper.assertTrue(enemy.isRemoved() && setup.contract.ambush.activeGroupMembers().isEmpty(),
+                "Ending an encounter left a live member or pending state");
+        helper.succeed();
     }
 
     private static Setup setup(GameTestHelper helper) {

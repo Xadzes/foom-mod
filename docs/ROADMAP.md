@@ -1,7 +1,7 @@
 # FOOM — Project Vision & Development Roadmap
 
 > Living design document for the Minecraft mod **FOOM** and a possible future standalone game.  
-> Updated: 2026-11-22. This is a **plan**, not an instruction to implement every feature immediately.
+> Updated: 2026-11-23. This is a **plan**, not an instruction to implement every feature immediately.
 
 ## 1. Core vision
 
@@ -33,7 +33,7 @@ FOOM is a game about **dangerous deliveries through a magical post-apocalyptic w
 
 ## 3. Current status
 
-**Current release** — FOOM **0.5.5**, Minecraft Java **1.21.1**, NeoForge **21.1.266**. Build and server tests verified on 2026-11-23.
+**Current local build** — FOOM **0.6.5**, Minecraft Java **1.21.1**, NeoForge **21.1.266**.
 
 ### Rideable fooms and equipment
 
@@ -46,9 +46,12 @@ FOOM is a game about **dangerous deliveries through a magical post-apocalyptic w
 ### Delivery contracts and economy
 
 - The starter quest leads to village contracts with sender `!` and recipient `?` markers, Shift+T interaction, a contract screen, and a HUD. Marker outlines are visible through blocks within **64 blocks** while the villager is tracked. Loaded cargo activates the direction compass with a gold tip and outline.
-- Sealed cargo uses a dedicated slot in a cargo module. Delivery checks ownership and cargo identity. Contracts persist, expire after **24,000 online server ticks**, and pay a one-time emerald reward.
-- The current economy consists of contract rewards and existing recipes for cargo modules and crystals. Broader economy and crafting are the owner's stated focus for **0.6**. Section 4 still records the older proposed version sequence.
-- Recipient discovery uses temporary chunk tickets to find eligible residents in distant villages. This remains a known exception to the roadmap's no-force-loading rule.
+- All 13 working vanilla professions and the Foom Master use a shared catalog of **84 localized cargo templates**, split evenly between three difficulties. Personal boards offer up to one job per difficulty per server game day. Accepting a new job requires a nearby owned foom with a free contract slot.
+- New contracts use **15 / 25 / 40 minutes** of running server game time, including time offline. Existing contracts retain their **24,000 online ticks** and original reward rules. Sealed cargo remains bound to its owner and module slot. Successful delivery pays emeralds once and can award one Aether Feather at **0% / 15% / 35%**, respectively.
+- Destinations use confirmed villages and working villagers recorded during exploration, with preference for the sender’s profession. Discovery uses loaded chunks and cached residents. A replacement recipient must belong to the original destination village.
+- Medium and hard deliveries check for Crystallix ambushes after **90 seconds of active travel** and at least **100 blocks of net progress**. Waves use loaded neighboring chunks and cap ranged enemies at one. The Bone Guardian can defend a delivery and has a saddle and two improvement slots. Cargo slots are available only on ordinary fooms.
+- The Crystal Workbench, the Foom Master’s existing trades, and the resource and equipment recipes remain in use.
+- The **0.6.5** specification supersedes the earlier draft in `CONTRACTS_0.6.2.md` and the historical online timer proposal in this roadmap. The proposed version sequence below remains for design context. Multi-foom caravan automation is deferred.
 
 ### Traversal and care
 
@@ -65,7 +68,8 @@ FOOM is a game about **dangerous deliveries through a magical post-apocalyptic w
 
 ### Verification
 
-- `gradlew build` and the dedicated GameTest server passed for **0.5.5**, with **45 successful server GameTests**. GitHub Actions is configured to run the build and GameTest server on pushes and pull requests.
+- `gradlew build` and all **67 GameTests** passed for the local 0.6.5 build. GitHub Actions is configured to run both on pushes and pull requests.
+- In the Minecraft client, a prepared world with generated villages verified Shift+T, the three difficulty tabs, ordinary T chat, cargo loading, the HUD and compass, and an easy delivery paying 10 emeralds. Travel between villages was shortened by teleporting the player and cargo foom for this check. Full rides with naturally triggered ambushes, and separate restart and multiplayer playthroughs, remain open.
 - The earlier 0.4.4 client scene verified its three colors, the saddle, and all three cargo modules. Manual verification of the 0.5.5 gait, slower foom sway, and Crystallix encounters in a normal world remains open.
 
 ## 4. Near-term roadmap (proposed sequence; version numbers flexible)

@@ -63,11 +63,11 @@ public final class CargoContract {
     final UUID id;
     final UUID owner;
     final UUID sender;
-    final UUID recipient;
+    UUID recipient;
     final BlockPos origin;
     final BlockPos destination;
     final Goods goods;
-    final String profession;
+    String profession;
     final int volume;
     final int reward;
     int remaining = DELIVERY_TICKS;
@@ -76,6 +76,18 @@ public final class CargoContract {
     boolean rewardPaid;
     boolean emeraldPaid;
     boolean featherPending;
+    ContractDifficulty difficulty;
+    String cargoId = "";
+    String senderProfession = "";
+    long acceptedAt = -1;
+    long finishedAt = -1;
+    long deadline = -1;
+    boolean recipientLost;
+    boolean failureNotified;
+    String failureReason = "expired";
+    ContractAmbushState ambush = ContractAmbushState.EMPTY;
+    transient net.minecraft.world.phys.Vec3 travelSample;
+    transient long travelSampleTick;
 
     CargoContract(UUID id, UUID owner, UUID sender, UUID recipient, BlockPos origin, BlockPos destination,
                   Goods goods, String profession, int volume, int reward) {
@@ -97,10 +109,23 @@ public final class CargoContract {
     }
 
     int featherChance() {
+        if (difficulty != null) {
+            return difficulty.featherChancePercent;
+        }
         if (reward >= 40) {
             return 35;
         }
         return reward >= 28 ? 15 : 0;
+    }
+
+    double distance() {
+        return Math.sqrt(VillageSearch.distanceSquared(origin, destination));
+    }
+
+    void updateClock(long now) {
+        if (deadline >= 0 && status == Status.ACTIVE) {
+            remaining = (int) Math.min(difficulty.deliveryTicks(), Math.max(0L, deadline - now));
+        }
     }
 
     public static String formatTime(int ticks) {
@@ -129,6 +154,18 @@ public final class CargoContract {
         tag.putBoolean("RewardPaid", rewardPaid);
         tag.putBoolean("EmeraldPaid", emeraldPaid);
         tag.putBoolean("FeatherPending", featherPending);
+        if (difficulty != null) {
+            tag.putString("Difficulty", difficulty.name());
+            tag.putString("CargoId", cargoId);
+            tag.putString("SenderProfession", senderProfession);
+            tag.putLong("AcceptedAt", acceptedAt);
+            tag.putLong("FinishedAt", finishedAt);
+            tag.putLong("Deadline", deadline);
+            tag.putBoolean("RecipientLost", recipientLost);
+            tag.putBoolean("FailureNotified", failureNotified);
+            tag.putString("FailureReason", failureReason);
+            tag.put("Ambush", ambush.save());
+        }
         if (berth != null) {
             tag.put("Berth", berth.save());
         }
@@ -141,7 +178,22 @@ public final class CargoContract {
                 BlockPos.of(tag.getLong("Destination")), Goods.valueOf(tag.getString("Goods")),
                 tag.getString("Profession"), Mth.clamp(tag.getInt("Volume"), 5, 30),
                 Mth.clamp(tag.getInt("Reward"), 1, 64));
-        contract.remaining = Mth.clamp(tag.getInt("Remaining"), 0, DELIVERY_TICKS);
+        contract.difficulty = ContractDifficulty.read(tag.getString("Difficulty"));
+        if (contract.difficulty != null) {
+            contract.cargoId = tag.getString("CargoId");
+            contract.senderProfession = tag.getString("SenderProfession");
+            contract.acceptedAt = tag.contains("AcceptedAt") ? tag.getLong("AcceptedAt") : -1;
+            contract.finishedAt = tag.contains("FinishedAt") ? tag.getLong("FinishedAt") : -1;
+            contract.deadline = tag.contains("Deadline") ? tag.getLong("Deadline") : -1;
+            contract.recipientLost = tag.getBoolean("RecipientLost");
+            contract.failureNotified = tag.getBoolean("FailureNotified");
+            if (tag.contains("FailureReason")) {
+                contract.failureReason = tag.getString("FailureReason");
+            }
+            contract.ambush = ContractAmbushState.load(tag.getCompound("Ambush"));
+        }
+        contract.remaining = Mth.clamp(tag.getInt("Remaining"), 0,
+                contract.difficulty == null ? DELIVERY_TICKS : contract.difficulty.deliveryTicks());
         contract.status = Status.valueOf(tag.getString("Status"));
         contract.rewardPaid = tag.getBoolean("RewardPaid");
         contract.emeraldPaid = contract.rewardPaid || tag.getBoolean("EmeraldPaid");

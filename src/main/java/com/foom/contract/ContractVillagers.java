@@ -1,5 +1,6 @@
 package com.foom.contract;
 
+import com.foom.entity.Caterpillar;
 import java.util.UUID;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.npc.Villager;
@@ -22,14 +23,25 @@ public final class ContractVillagers {
         }
         ContractSavedData data = ContractSavedData.get(player.server);
         ContractSavedData.Progress progress = data.players.get(player.getUUID());
-        if (progress == null || progress.contract == null) {
+        if (progress == null) {
             return;
         }
+        ContractManager.expire(player.server, data, progress);
         CargoContract contract = progress.contract;
-        if (contract.status == CargoContract.Status.OFFERED && contract.sender.equals(target)) {
+        if (contract != null && contract.status == CargoContract.Status.OFFERED && contract.sender.equals(target)) {
             ContractManager.sync(player, contract, true);
-        } else if (contract.active() && contract.recipient.equals(target)) {
-            ContractManager.deliver(player, villager, data, progress);
+        } else if (contract != null && contract.active()) {
+            if (contract.recipient.equals(target) || contract.difficulty != null) {
+                ContractManager.deliver(player, villager, data, progress);
+            }
+        } else if (ContractManager.needsOffer(progress)
+                && data.villages.observe(player.serverLevel(), villager, data) != null) {
+            long now = player.serverLevel().getGameTime();
+            if (now >= progress.nextSurvey) {
+                ContractGenerator.survey(player, data);
+                progress.nextSurvey = now + 100;
+            }
+            ContractNetwork.showBoard(player, ContractGenerator.visibleOffers(player, villager, data, progress), true);
         }
     }
 
@@ -39,11 +51,22 @@ public final class ContractVillagers {
         }
         ContractSavedData data = ContractSavedData.get(player.server);
         ContractSavedData.Progress progress = data.players.get(player.getUUID());
-        if (progress == null || progress.contract == null) {
+        if (progress == null) {
             return;
         }
+        ContractManager.expire(player.server, data, progress);
         CargoContract contract = progress.contract;
-        if (!contract.id.equals(id) || contract.status != CargoContract.Status.OFFERED
+        boolean legacy = contract != null && contract.status == CargoContract.Status.OFFERED && contract.id.equals(id);
+        if (!legacy) {
+            if (!ContractManager.needsOffer(progress) || !accept) {
+                return;
+            }
+            long day = ContractGenerator.currentDay(player.serverLevel());
+            contract = progress.boards.values().stream().filter(board -> board.day() == day)
+                    .flatMap(board -> board.offers().stream()).filter(offer -> offer.id.equals(id))
+                    .findFirst().orElse(null);
+        }
+        if (contract == null || !contract.owner.equals(player.getUUID()) || contract.status != CargoContract.Status.OFFERED
                 || !(player.serverLevel().getEntity(contract.sender) instanceof Villager sender)
                 || !sender.isAlive() || sender.getBoundingBox().distanceToSqr(player.getEyePosition()) > REACH * REACH
                 || !player.hasLineOfSight(sender)) {
@@ -52,7 +75,28 @@ public final class ContractVillagers {
         if (player.serverLevel().getEntity(contract.recipient) instanceof Villager recipient && !recipient.isAlive()) {
             return;
         }
+        if (accept && !legacy) {
+            if (!ContractGenerator.hasDestination(player.serverLevel(), data, contract)
+                    || !contract.senderProfession.equals(ContractCargoCatalog.profession(sender))
+                    || !contract.origin.equals(ContractVillageDirectory.villageOf(player.serverLevel(), sender))) {
+                ContractManager.tell(player, "offer_unavailable");
+                return;
+            }
+            if (!hasFreeBerth(player)) {
+                ContractManager.tell(player, "need_free_berth");
+                return;
+            }
+        }
         if (accept && ContractManager.accept(data, contract)) {
+            if (!legacy) {
+                var board = progress.boards.get(contract.sender);
+                progress.boards.put(contract.sender, new ContractGenerator.Board(board.day(),
+                        board.offers().stream().filter(offer -> offer.status == CargoContract.Status.OFFERED).toList()));
+                contract.acceptedAt = player.server.overworld().getGameTime();
+                contract.deadline = contract.acceptedAt + contract.remaining;
+                progress.contract = contract;
+                data.trackDeadline(contract);
+            }
             ContractManager.tell(player, "accepted");
             ContractManager.tell(player, "destination", contract.destination.getX(), contract.destination.getZ());
             ContractManager.sync(player, contract, false);
@@ -62,6 +106,19 @@ public final class ContractVillagers {
             data.setDirty();
             ContractManager.sync(player, null, false);
         }
+    }
+
+    private static boolean hasFreeBerth(ServerPlayer player) {
+        for (Caterpillar mount : player.serverLevel().getEntitiesOfClass(Caterpillar.class,
+                player.getBoundingBox().inflate(12), mount -> mount.isAlive() && mount.isTame()
+                        && player.getUUID().equals(mount.getOwnerUUID()) && mount.distanceToSqr(player) <= 144)) {
+            for (int segment = 0; segment < mount.getSegmentCount(); segment++) {
+                if (mount.getCargoModuleType(segment) != null && !ContractManager.validateSlot(mount, segment)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     public static boolean lookingAt(Player player, Villager villager) {
