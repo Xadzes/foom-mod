@@ -33,7 +33,7 @@ FOOM is a game about **dangerous deliveries through a magical post-apocalyptic w
 
 ## 3. Current status
 
-**Current local build** — FOOM **0.6.7**, Minecraft Java **1.21.1**, NeoForge **21.1.266**.
+**Current local build** — FOOM **0.6.8**, Minecraft Java **1.21.1**, NeoForge **21.1.266**.
 
 ### Rideable fooms and equipment
 
@@ -45,6 +45,8 @@ FOOM is a game about **dangerous deliveries through a magical post-apocalyptic w
 
 ### Delivery contracts and economy
 
+- The Foom Guide is issued once per player per world. It provides bilingual help, a separate one-time starter kit, nearby contract access, active delivery details and confirmed cancellation. The starter kit contains three concentrated crystals, a saddle and a wooden cargo module. The administrator command grants the same gear and can be repeated.
+- The guide can search for confirmed villages without loading their full chunks. A tracked village uses the crystal compass until the player changes or clears the target. Active deliveries take priority. The compass shows distance and turns smoothly. **F8** toggles it with the delivery HUD.
 - The starter quest uses a sender `!` marker and Shift+T interaction. Active deliveries show a rotating marker with distance within **72 blocks** of the recipient or the destination village. The HUD shows direction, distance, server time, difficulty, and cargo state. **F8** toggles the HUD and compass by default.
 - New offers prefer confirmed destinations outside the player's last three successful deliveries. History is saved per player. Existing offers keep their original routes and repeats are allowed when the search finds no alternative.
 - All 13 working vanilla professions and the Foom Master use a shared catalog of **84 localized cargo templates**, split evenly between three difficulties. Personal boards offer up to one job per difficulty per server game day. Accepting a new job requires a nearby owned foom with a free contract slot.
@@ -73,6 +75,7 @@ FOOM is a game about **dangerous deliveries through a magical post-apocalyptic w
 
 ### Verification
 
+- `gradlew build` and all **76 GameTests** passed for 0.6.8. The server tests cover one-time guide and kit grants, saved claim flags, the operator kit, contract reach and cancellation. Visual and full-route playtesting of the guide and crystal compass remains open.
 - `gradlew build` and all **74 GameTests** passed for the local 0.6.7 P0 build. A client test scene confirmed a third-person distance of 4.0 blocks on foot and 5.4 blocks mounted, vanilla wall clipping, and a return to 4.0 blocks after dismount. The marker and HUD were visible during the test contract and cleared after completion.
 - `gradlew build` and all **71 GameTests** passed for 0.6.6. The dedicated GameTest server covered village generation, station registration and persistence, the Master’s job site, route authorization, and one-time fallback delivery. The full hand-played station-to-station ride in a fresh world remains open.
 - The 0.6.6 station integration check found one non-overlapping station, a live Foom Master, and an active node at each of 14 sampled vanilla villages. The three fresh normal-world seeds were `13731`, `420660`, and `-4381902`, covering all five village styles.

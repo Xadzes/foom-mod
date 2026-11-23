@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.concurrent.CompletableFuture;
@@ -19,38 +20,45 @@ final class ContractVillageRoutes {
     private static final int ROUTES_PER_TIER = 4;
     private static final long RETRY_DELAY = 1200;
     private static final long CACHE_DURATION = 24_000;
-    private final Map<BlockPos, Result> cache = new LinkedHashMap<>();
-    private final LinkedHashMap<BlockPos, Search> pending = new LinkedHashMap<>();
-    private BlockPos probing;
+    private final Map<Key, Result> cache = new LinkedHashMap<>();
+    private final LinkedHashMap<Key, Search> pending = new LinkedHashMap<>();
+    private Key probing;
 
-    record Request(UUID player, UUID sender) {}
+    private record Key(BlockPos origin, boolean nearest) {}
+
+    record Request(UUID player, UUID sender, boolean requireAim) {}
 
     private record Result(long expires, Map<ContractDifficulty, BlockPos> destinations,
-                          Map<ContractDifficulty, List<BlockPos>> choices) {}
+                          Map<ContractDifficulty, List<BlockPos>> choices, BlockPos nearest) {}
 
     Map<ContractDifficulty, BlockPos> lookup(ServerLevel level, BlockPos origin, Request request) {
-        var result = search(level, origin, request);
+        var result = search(level, new Key(origin, false), request);
         return result == null ? null : result.destinations;
     }
 
     Map<ContractDifficulty, List<BlockPos>> choices(ServerLevel level, BlockPos origin, Request request) {
-        var result = search(level, origin, request);
+        var result = search(level, new Key(origin, false), request);
         return result == null ? null : result.choices;
     }
 
-    private Result search(ServerLevel level, BlockPos origin, Request request) {
+    Optional<BlockPos> nearest(ServerLevel level, BlockPos origin) {
+        var result = search(level, new Key(origin, true), null);
+        return result == null ? null : Optional.ofNullable(result.nearest);
+    }
+
+    private Result search(ServerLevel level, Key key, Request request) {
         long now = level.getGameTime();
-        Result result = cache.get(origin);
+        Result result = cache.get(key);
         if (result != null && result.expires > now) {
             return result;
         }
-        Search search = pending.get(origin);
+        Search search = pending.get(key);
         if (search == null) {
             if (pending.size() >= MAX_QUEUED_ORIGINS) {
                 return null;
             }
-            search = new Search(origin, VillageSearch.candidates(level, origin).iterator());
-            pending.put(origin, search);
+            search = new Search(key, VillageSearch.candidates(level, key.origin).iterator());
+            pending.put(key, search);
         }
         if (request != null) {
             search.requests.put(request.player, request);
@@ -69,13 +77,13 @@ final class ContractVillageRoutes {
             return;
         }
         // Interleave origins and spend at most one candidate check per tick across the whole server.
-        BlockPos origin = probing == null ? pending.firstEntry().getKey() : probing;
-        Search search = pending.get(origin);
+        Key key = probing == null ? pending.firstEntry().getKey() : probing;
+        Search search = pending.get(key);
         boolean finished = search.step(level);
-        probing = search.probe == null ? null : origin;
-        pending.remove(origin);
+        probing = search.probe == null ? null : key;
+        pending.remove(key);
         if (!finished) {
-            pending.put(origin, search);
+            pending.put(key, search);
             return;
         }
         var destinations = new EnumMap<ContractDifficulty, BlockPos>(ContractDifficulty.class);
@@ -84,27 +92,28 @@ final class ContractVillageRoutes {
             destinations.put(tier, positions.getFirst());
             choices.put(tier, List.copyOf(positions));
         });
-        long duration = destinations.isEmpty() ? RETRY_DELAY : CACHE_DURATION;
-        cache.remove(search.origin);
+        long duration = destinations.isEmpty() && search.nearest == null ? RETRY_DELAY : CACHE_DURATION;
+        cache.remove(key);
         if (cache.size() >= MAX_CACHED_ORIGINS) {
             cache.remove(cache.keySet().iterator().next());
         }
-        cache.put(search.origin, new Result(level.getGameTime() + duration, Map.copyOf(destinations), Map.copyOf(choices)));
+        cache.put(key, new Result(level.getGameTime() + duration, Map.copyOf(destinations), Map.copyOf(choices), search.nearest));
         search.requests.values().forEach(notify);
     }
 
     private static final class Search {
-        final BlockPos origin;
+        final Key key;
         final Iterator<VillageSearch.Candidate> candidates;
         final Map<ContractDifficulty, List<BlockPos>> destinations = new EnumMap<>(ContractDifficulty.class);
         final int[] checksByTier = new int[ContractDifficulty.values().length];
         final Map<UUID, Request> requests = new LinkedHashMap<>();
         int checked;
+        BlockPos nearest;
         VillageSearch.Candidate candidate;
         CompletableFuture<String> probe;
 
-        Search(BlockPos origin, Iterator<VillageSearch.Candidate> candidates) {
-            this.origin = origin;
+        Search(Key key, Iterator<VillageSearch.Candidate> candidates) {
+            this.key = key;
             this.candidates = candidates;
         }
 
@@ -114,9 +123,9 @@ final class ContractVillageRoutes {
             }
             while (candidates.hasNext() && checked < MAX_CHECKS) {
                 var next = candidates.next();
-                double distance = Math.sqrt(VillageSearch.distanceSquared(origin, next.anchor()));
+                double distance = Math.sqrt(VillageSearch.distanceSquared(key.origin, next.anchor()));
                 var tiers = ContractDifficulty.values();
-                boolean useful = false;
+                boolean useful = key.nearest;
                 for (var tier : tiers) {
                     if (tier.accepts(distance) && checksByTier[tier.ordinal()] < MAX_CHECKS / tiers.length
                             && destinations.getOrDefault(tier, List.of()).size() < ROUTES_PER_TIER) {
@@ -140,7 +149,12 @@ final class ContractVillageRoutes {
             String style = probe.getNow(null);
             if (style != null) {
                 com.foom.crystal.CrystalNetworkData.get(level).detect(level, candidate.anchor(), style);
-                double distance = Math.sqrt(VillageSearch.distanceSquared(origin, candidate.anchor()));
+                if (key.nearest) {
+                    nearest = candidate.anchor();
+                    probe = null;
+                    return true;
+                }
+                double distance = Math.sqrt(VillageSearch.distanceSquared(key.origin, candidate.anchor()));
                 for (var tier : ContractDifficulty.values()) {
                     if (tier.accepts(distance)) {
                         var positions = destinations.computeIfAbsent(tier, ignored -> new ArrayList<>(ROUTES_PER_TIER));

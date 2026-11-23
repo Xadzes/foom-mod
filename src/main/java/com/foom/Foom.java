@@ -112,6 +112,8 @@ public final class Foom {
             ITEMS.register("saturated_magic_crystal", () -> new MagicCrystalItem(2));
     public static final DeferredItem<MagicCrystalItem> CONCENTRATED_MAGIC_CRYSTAL =
             ITEMS.register("concentrated_magic_crystal", () -> new MagicCrystalItem(3));
+    public static final DeferredItem<com.foom.item.FoomGuideItem> FOOM_GUIDE =
+            ITEMS.register("foom_guide", com.foom.item.FoomGuideItem::new);
     public static final DeferredItem<SealedCargo> SEALED_CARGO = ITEMS.register("sealed_cargo", SealedCargo::new);
 
     public Foom(IEventBus modBus, net.neoforged.fml.ModContainer container) {
@@ -127,6 +129,7 @@ public final class Foom {
         modBus.addListener(Foom::registerAttributes);
         modBus.addListener(Foom::registerSpawnPlacements);
         modBus.addListener(ContractNetwork::register);
+        modBus.addListener(com.foom.contract.GuideNetwork::register);
     }
 
     private static void registerAttributes(EntityAttributeCreationEvent event) {

@@ -80,9 +80,9 @@ public final class ContractChecks {
         var operator = source.withPermission(2);
         commands.performPrefixedCommand(operator, "foom kit start");
         var inventory = player.getInventory();
-        helper.assertTrue(inventory.countItem(Foom.CATERPILLAR_SPAWN_EGG.get()) == 1
+        helper.assertTrue(inventory.countItem(Foom.CATERPILLAR_SPAWN_EGG.get()) == 0
                 && inventory.countItem(Items.SADDLE) == 1
-                && inventory.countItem(Foom.CONCENTRATED_MAGIC_CRYSTAL.get()) == 6
+                && inventory.countItem(Foom.CONCENTRATED_MAGIC_CRYSTAL.get()) == 3
                 && inventory.countItem(Foom.CARGO_MODULE.get()) == 1, "Starter kit contents are incorrect");
 
         for (int slot = 0; slot < inventory.items.size(); slot++) {
@@ -91,8 +91,58 @@ public final class ContractChecks {
         commands.performPrefixedCommand(operator, "foom kit start");
         var drops = level.getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(2))
                 .stream().map(ItemEntity::getItem).toList();
-        helper.assertTrue(drops.size() == 4 && drops.stream().mapToInt(ItemStack::getCount).sum() == 9,
+        helper.assertTrue(drops.size() == 3 && drops.stream().mapToInt(ItemStack::getCount).sum() == 5,
                 "An overflowing kit did not drop all its contents");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void guideBookAndStarterGearAreIssuedOnlyOnce(GameTestHelper helper) {
+        var player = new TestPlayer(helper);
+        var event = new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent(player);
+        ContractEvents.login(event);
+        ContractEvents.login(event);
+        var data = ContractSavedData.get(player.server);
+        var inventory = player.getInventory();
+        var request = new GuideNetwork.Request(GuideNetwork.Action.CLAIM, null);
+        inventory.selected = 1;
+        GuideNetwork.handle(player, request);
+        helper.assertTrue(inventory.countItem(Foom.FOOM_GUIDE.get()) == 1
+                && inventory.countItem(Foom.CONCENTRATED_MAGIC_CRYSTAL.get()) == 0,
+                "Login duplicated the guide or a player claimed gear without holding it");
+
+        inventory.selected = 0;
+        GuideNetwork.handle(player, request);
+        GuideNetwork.handle(player, request);
+        helper.assertTrue(inventory.countItem(Foom.CONCENTRATED_MAGIC_CRYSTAL.get()) == 3
+                && inventory.countItem(Items.SADDLE) == 1 && inventory.countItem(Foom.CARGO_MODULE.get()) == 1
+                && inventory.countItem(Foom.CATERPILLAR_SPAWN_EGG.get()) == 0,
+                "The non-operator kit was missing, repeated, or contained the spawn egg");
+
+        var restored = reload(helper, data);
+        var flags = restored.players.get(player.getUUID());
+        helper.assertTrue(flags.guideGiven && flags.guideKitClaimed && !GuideGear.claimKit(player, restored),
+                "Guide or claim state did not survive a save");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void guideOffersRespectReachAndCancellationIsBoundToTheActiveId(GameTestHelper helper) {
+        Setup setup = setup(helper);
+        var player = setup.player;
+        player.setItemInHand(HAND, new ItemStack(Foom.FOOM_GUIDE.get()));
+        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(1.5, 1, 1.5)));
+        helper.assertTrue(!ContractVillagers.canTalk(player, setup.recipient),
+                "Opening from the guide bypassed the sender's reach");
+        var progress = setup.progress;
+        helper.assertTrue(!ContractVillagers.openFromGuide(player, setup.data, progress),
+                "Guide opened a second board while the first contract was active");
+        GuideNetwork.handle(player, new GuideNetwork.Request(GuideNetwork.Action.CANCEL_DELIVERY, UUID.randomUUID()));
+        helper.assertTrue(progress.contract.active(), "The guide cancelled a different contract");
+        GuideNetwork.handle(player, new GuideNetwork.Request(GuideNetwork.Action.CANCEL_DELIVERY, setup.contract.id));
+        helper.assertTrue(progress.contract.status == Status.FAILED
+                && ContractNetwork.view(progress.contract, false).marker() == Marker.NONE,
+                "The guide did not use the ordinary cancellation and cleanup");
         helper.succeed();
     }
 

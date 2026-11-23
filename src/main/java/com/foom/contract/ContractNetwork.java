@@ -27,7 +27,7 @@ public final class ContractNetwork {
     private ContractNetwork() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("0.6.6");
+        var registrar = event.registrar("0.6.8");
         registrar.playToServer(Action.TYPE, Action.CODEC, (message, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 if (message.kind == ActionKind.INTERACT) {

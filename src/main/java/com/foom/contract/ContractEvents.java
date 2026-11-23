@@ -4,7 +4,6 @@ import com.foom.Foom;
 import com.foom.entity.Caterpillar;
 import com.foom.entity.Crystallix;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import java.util.List;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -12,8 +11,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -23,7 +20,6 @@ import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 @EventBusSubscriber(modid = Foom.MOD_ID)
 public final class ContractEvents {
@@ -33,6 +29,8 @@ public final class ContractEvents {
     public static void login(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             ContractManager.login(player);
+            GuideGear.grantBook(player, ContractSavedData.get(player.server));
+            GuideNetwork.sync(player);
         }
     }
 
@@ -42,6 +40,7 @@ public final class ContractEvents {
             var data = ContractSavedData.get(player.server);
             data.discovery.cancel(player.getUUID());
             data.networkWaiting.remove(player.getUUID());
+            data.guideWaiting.remove(player.getUUID());
             ContractAmbushes.resetTravel(player.server, player.getUUID());
         }
     }
@@ -58,6 +57,7 @@ public final class ContractEvents {
         ContractSavedData data = ContractSavedData.get(event.getServer());
         data.discovery.tick(event.getServer().overworld(), data);
         CrystalNetwork.tick(event.getServer().overworld(), data);
+        GuideNetwork.tick(event.getServer().overworld(), data);
         data.expireDue(event.getServer());
     }
 
@@ -114,13 +114,7 @@ public final class ContractEvents {
 
     private static int giveStartKit(CommandSourceStack source) throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
-        for (ItemStack stack : List.of(
-                new ItemStack(Foom.CATERPILLAR_SPAWN_EGG.get()),
-                new ItemStack(Items.SADDLE),
-                new ItemStack(Foom.CONCENTRATED_MAGIC_CRYSTAL.get(), 6),
-                new ItemStack(Foom.CARGO_MODULE.get()))) {
-            ItemHandlerHelper.giveItemToPlayer(player, stack);
-        }
+        GuideGear.giveKit(player);
         source.sendSuccess(() -> Component.translatable("foom.command.kit.start.success"), false);
         return 1;
     }

@@ -38,10 +38,11 @@ final class ContractGenerator {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(request.player());
             if (player != null && player.level() == level && !player.isSpectator()
                     && level.getEntity(request.sender()) instanceof Villager sender
-                    && ContractVillagers.lookingAt(player, sender)) {
+                    && (request.requireAim() ? ContractVillagers.lookingAt(player, sender)
+                            : GuideNetwork.hasBook(player) && ContractVillagers.canTalk(player, sender))) {
                 var progress = data.players.get(player.getUUID());
                 if (progress != null && ContractManager.needsOffer(progress)) {
-                    openBoard(player, sender, data, progress);
+                    openBoard(player, sender, data, progress, request.requireAim());
                 }
             }
         });
@@ -101,16 +102,23 @@ final class ContractGenerator {
         return routes.lookup(level, origin, null);
     }
 
+    java.util.Optional<BlockPos> nearestVillage(ServerLevel level, BlockPos origin) {
+        return routes.nearest(level, origin);
+    }
+
     static long currentDay(ServerLevel level) {
         // Monotonic across sleeping and /time changes.
         return Math.floorDiv(level.getGameTime(), 24_000);
     }
 
-    void openBoard(ServerPlayer player, Villager sender, ContractSavedData data, ContractSavedData.Progress progress) {
-        var request = new ContractVillageRoutes.Request(player.getUUID(), sender.getUUID());
+    void openBoard(ServerPlayer player, Villager sender, ContractSavedData data, ContractSavedData.Progress progress, boolean requireAim) {
+        var request = new ContractVillageRoutes.Request(player.getUUID(), sender.getUUID(), requireAim);
         List<CargoContract> offers = visibleOffers(player, sender, data, progress, request);
         if (offers == null) {
-            ContractManager.tell(player, "route_searching");
+            if (requireAim) ContractManager.tell(player, "route_searching");
+            else GuideNetwork.boardStatus(player, progress, GuideNetwork.Notice.BOARD_WAITING);
+        } else if (offers.isEmpty() && !requireAim) {
+            GuideNetwork.boardStatus(player, progress, GuideNetwork.Notice.NO_OFFERS);
         } else {
             ContractNetwork.showBoard(player, offers, true);
         }

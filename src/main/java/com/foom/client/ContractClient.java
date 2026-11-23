@@ -47,6 +47,7 @@ public final class ContractClient {
     private static final String[] HEADINGS = {"s", "sw", "w", "nw", "n", "ne", "e", "se"};
     private static boolean hudVisible = true;
     private static View view;
+    private static net.minecraft.core.BlockPos trackedVillage;
     private static Villager trackedVillager;
     private static Vec3 lastRecipientPosition;
     private static boolean interactionQueued;
@@ -80,7 +81,7 @@ public final class ContractClient {
             minecraft.setScreen(null);
         }
         if (view != null && view.open() && (minecraft.screen == null || minecraft.screen instanceof ContractScreen
-                || minecraft.screen instanceof CrystalNetworkScreen)) {
+                || minecraft.screen instanceof CrystalNetworkScreen || minecraft.screen instanceof GuideScreen)) {
             minecraft.setScreen(new ContractScreen(view));
         }
     }
@@ -101,12 +102,17 @@ public final class ContractClient {
         return trackedVillager;
     }
 
-    private static Vec3 recipientPosition(float partialTick) {
+    static Vec3 recipientPosition(float partialTick) {
         Villager villager = trackedVillager();
         if (villager != null) {
             lastRecipientPosition = villager.getPosition(partialTick);
         }
         return lastRecipientPosition == null ? Vec3.atCenterOf(view.destination()) : lastRecipientPosition;
+    }
+
+    static void guideTarget(net.minecraft.core.BlockPos village, boolean showHud) {
+        trackedVillage = village;
+        if (showHud) hudVisible = true;
     }
 
     @SubscribeEvent
@@ -171,6 +177,8 @@ public final class ContractClient {
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
         view = null;
+        trackedVillage = null;
+        ContractCompass.reset();
         trackedVillager = null;
         lastRecipientPosition = null;
         interactionQueued = false;
@@ -178,10 +186,21 @@ public final class ContractClient {
 
     private static void renderHud(GuiGraphics graphics, float partialTick) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (!hudVisible || view == null || view.marker() != Marker.RECIPIENT || minecraft.options.hideGui
-                || minecraft.player == null) return;
+        if (!hudVisible || minecraft.options.hideGui || minecraft.player == null) {
+            ContractCompass.reset();
+            return;
+        }
         boolean overworld = minecraft.player.level().dimension() == Level.OVERWORLD;
         Vec3 player = minecraft.player.getPosition(partialTick);
+        if (view == null || view.marker() != Marker.RECIPIENT) {
+            if (overworld && trackedVillage != null) {
+                ContractCompass.render(graphics, player, Vec3.atCenterOf(trackedVillage),
+                        minecraft.player.getViewYRot(partialTick));
+            } else {
+                ContractCompass.reset();
+            }
+            return;
+        }
         Vec3 target = recipientPosition(partialTick);
         Component direction = overworld
                 ? Component.translatable("foom.contract.hud_direction", Component.translatable(
@@ -198,16 +217,15 @@ public final class ContractClient {
         graphics.fill(7, 7, 15 + width, 35, 0xAC170D21);
         graphics.drawString(minecraft.font, direction, 11, 11, 0xFFF0D9FF);
         graphics.drawString(minecraft.font, status, 11, 23, view.remaining() <= 1200 ? 0xFFFF7777 : 0xFFE9B9FF);
-        if (view.loaded() && overworld) {
-            ContractCompass.render(graphics, player, target, minecraft.gameRenderer.getMainCamera().getYRot());
-        }
+        if (overworld) ContractCompass.render(graphics, player, target, minecraft.player.getViewYRot(partialTick));
+        else ContractCompass.reset();
     }
 
     static int distanceTo(Vec3 source, Vec3 target) {
         return (int) Math.round(Math.hypot(target.x - source.x, target.z - source.z));
     }
 
-    private static String heading(Vec3 source, Vec3 target) {
+    static String heading(Vec3 source, Vec3 target) {
         double angle = Math.atan2(source.x - target.x, target.z - source.z);
         return HEADINGS[Math.floorMod((int) Math.round(angle / (Math.PI / 4)), HEADINGS.length)];
     }

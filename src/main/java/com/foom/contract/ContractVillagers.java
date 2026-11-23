@@ -41,8 +41,31 @@ public final class ContractVillagers {
                 ContractGenerator.survey(player, data);
                 progress.nextSurvey = now + 100;
             }
-            data.discovery.openBoard(player, villager, data, progress);
+            data.discovery.openBoard(player, villager, data, progress, true);
         }
+    }
+
+    static boolean canTalk(ServerPlayer player, Villager villager) {
+        return villager.isAlive() && villager.level() == player.level()
+                && villager.getBoundingBox().distanceToSqr(player.getEyePosition()) <= REACH * REACH
+                && player.hasLineOfSight(villager);
+    }
+
+    static boolean openFromGuide(ServerPlayer player, ContractSavedData data, ContractSavedData.Progress progress) {
+        var level = player.serverLevel();
+        var legacy = progress.contract;
+        if (legacy != null && legacy.status == CargoContract.Status.OFFERED
+                && level.getEntity(legacy.sender) instanceof Villager sender && canTalk(player, sender)) {
+            ContractManager.sync(player, legacy, true);
+            return true;
+        }
+        if (!ContractManager.needsOffer(progress)) return false;
+        var sender = level.getEntitiesOfClass(Villager.class, player.getBoundingBox().inflate(REACH),
+                        candidate -> canTalk(player, candidate) && data.villages.observe(level, candidate, data) != null)
+                .stream().min(java.util.Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
+        if (sender == null) return false;
+        data.discovery.openBoard(player, sender, data, progress, false);
+        return true;
     }
 
     static void decide(ServerPlayer player, UUID id, boolean accept) {
@@ -72,8 +95,7 @@ public final class ContractVillagers {
             return;
         }
         boolean atStation = !legacy && CrystalNetwork.authorizes(player, progress, contract);
-        if (!atStation && (sender.getBoundingBox().distanceToSqr(player.getEyePosition()) > REACH * REACH
-                || !player.hasLineOfSight(sender))) return;
+        if (!atStation && !canTalk(player, sender)) return;
         if (!contract.villageDestination
                 && player.serverLevel().getEntity(contract.recipient) instanceof Villager recipient && !recipient.isAlive()) {
             return;

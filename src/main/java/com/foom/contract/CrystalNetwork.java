@@ -33,7 +33,7 @@ public final class CrystalNetwork {
     private CrystalNetwork() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("0.6.6");
+        var registrar = event.registrar("0.6.8");
         registrar.playToServer(Request.TYPE, Request.CODEC, (message, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 handle(player, message);
@@ -51,6 +51,34 @@ public final class CrystalNetwork {
         var data = ContractSavedData.get(player.server);
         data.begin(player.getUUID());
         send(player, buildView(player, data, node, true));
+    }
+
+    static boolean openFromGuide(ServerPlayer player) {
+        var level = player.serverLevel();
+        double best = REACH * REACH;
+        BlockPos nearest = null;
+        BlockPos center = player.blockPosition();
+        var chunks = level.getChunkSource();
+        for (int x = (center.getX() - 6) >> 4; x <= (center.getX() + 6) >> 4; x++) {
+            for (int z = (center.getZ() - 6) >> 4; z <= (center.getZ() + 6) >> 4; z++) {
+                var chunk = chunks.getChunkNow(x, z);
+                if (chunk == null) continue;
+                for (var entry : chunk.getBlockEntities().entrySet()) {
+                    if (!(entry.getValue() instanceof CrystalBeacon)) continue;
+                    BlockPos pos = entry.getKey();
+                    double distance = player.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos));
+                    if (distance > best) continue;
+                    var node = station(player, pos);
+                    if (node != null && master(level, node) != null) {
+                        best = distance;
+                        nearest = pos;
+                    }
+                }
+            }
+        }
+        if (nearest == null) return false;
+        open(player, nearest);
+        return true;
     }
 
     static void handle(ServerPlayer player, Request request) {

@@ -25,6 +25,11 @@ final class ContractSavedData extends SavedData {
 
     static final class Progress {
         BlockPos village;
+        boolean guideGiven;
+        boolean guideKitClaimed;
+        BlockPos guideFound;
+        BlockPos guideTracked;
+        long nextGuideSearch;
         CargoContract contract;
         long nextSearch;
         long nextSurvey;
@@ -44,6 +49,7 @@ final class ContractSavedData extends SavedData {
     final Map<UUID, Progress> players = new HashMap<>();
     final ContractGenerator discovery = new ContractGenerator();
     final Map<UUID, BlockPos> networkWaiting = new HashMap<>();
+    final Map<UUID, BlockPos> guideWaiting = new HashMap<>();
     final ContractVillageDirectory villages = new ContractVillageDirectory();
     private final PriorityQueue<Deadline> deadlines = new PriorityQueue<>(Comparator.comparingLong(Deadline::tick));
 
@@ -84,6 +90,10 @@ final class ContractSavedData extends SavedData {
         players.forEach((uuid, progress) -> {
             CompoundTag entry = new CompoundTag();
             entry.putUUID("Player", uuid);
+            entry.putBoolean("GuideGiven", progress.guideGiven);
+            entry.putBoolean("GuideKitClaimed", progress.guideKitClaimed);
+            if (progress.guideFound != null) entry.putLong("GuideFound", progress.guideFound.asLong());
+            if (progress.guideTracked != null) entry.putLong("GuideTracked", progress.guideTracked.asLong());
             if (progress.village != null) {
                 entry.putLong("Village", progress.village.asLong());
             }
@@ -121,6 +131,10 @@ final class ContractSavedData extends SavedData {
             }
             UUID owner = entry.getUUID("Player");
             Progress progress = new Progress();
+            progress.guideGiven = entry.getBoolean("GuideGiven");
+            progress.guideKitClaimed = entry.getBoolean("GuideKitClaimed");
+            if (entry.contains("GuideFound", Tag.TAG_LONG)) progress.guideFound = BlockPos.of(entry.getLong("GuideFound"));
+            if (entry.contains("GuideTracked", Tag.TAG_LONG)) progress.guideTracked = BlockPos.of(entry.getLong("GuideTracked"));
             if (entry.contains("Village", Tag.TAG_LONG)) {
                 progress.village = BlockPos.of(entry.getLong("Village"));
             }
