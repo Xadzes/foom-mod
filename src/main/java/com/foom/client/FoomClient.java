@@ -21,6 +21,7 @@ public final class FoomClient {
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(com.foom.crystal.CrystalRegistry.BEACON_ENTITY.get(), CrystalBeaconRenderer::new);
         event.registerEntityRenderer(Foom.CATERPILLAR.get(), CaterpillarRenderer::new);
         event.registerEntityRenderer(Foom.BONE_GUARDIAN_FOOM.get(), CaterpillarRenderer::new);
         event.registerEntityRenderer(Foom.CRYSTALLIX.get(), CrystallixRenderer::new);

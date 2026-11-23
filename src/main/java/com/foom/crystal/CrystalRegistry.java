@@ -1,0 +1,42 @@
+package com.foom.crystal;
+
+import com.foom.Foom;
+import com.foom.world.VillageStationPiece;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+public final class CrystalRegistry {
+    private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(Foom.MOD_ID);
+    private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Foom.MOD_ID);
+    private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Foom.MOD_ID);
+    private static final DeferredRegister<StructurePieceType> PIECES =
+            DeferredRegister.create(Registries.STRUCTURE_PIECE, Foom.MOD_ID);
+
+    public static final DeferredBlock<CrystalBeaconBlock> BEACON = BLOCKS.register("crystal_beacon",
+            () -> new CrystalBeaconBlock(BlockBehaviour.Properties.of().strength(3.0F).noOcclusion()
+                    .lightLevel(state -> 10).sound(SoundType.AMETHYST)));
+    public static final DeferredItem<BlockItem> BEACON_ITEM = ITEMS.registerSimpleBlockItem(BEACON);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CrystalBeacon>> BEACON_ENTITY =
+            BLOCK_ENTITIES.register("crystal_beacon", () -> BlockEntityType.Builder.of(CrystalBeacon::new, BEACON.get()).build(null));
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> STATION_PIECE =
+            PIECES.register("foom_station", () -> (StructurePieceType.ContextlessType) VillageStationPiece::new);
+
+    private CrystalRegistry() {}
+
+    public static void register(IEventBus bus) {
+        BLOCKS.register(bus);
+        ITEMS.register(bus);
+        BLOCK_ENTITIES.register(bus);
+        PIECES.register(bus);
+    }
+}

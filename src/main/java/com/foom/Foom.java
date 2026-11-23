@@ -121,6 +121,8 @@ public final class Foom {
         CREATIVE_TABS.register(modBus);
         FoomSounds.register(modBus);
         FoomEconomy.register(modBus);
+        com.foom.crystal.CrystalRegistry.register(modBus);
+        modBus.addListener(com.foom.contract.CrystalNetwork::register);
         modBus.addListener(Foom::registerAttributes);
         modBus.addListener(Foom::registerSpawnPlacements);
         modBus.addListener(ContractNetwork::register);

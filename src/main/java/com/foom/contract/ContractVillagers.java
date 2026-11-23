@@ -31,7 +31,7 @@ public final class ContractVillagers {
         if (contract != null && contract.status == CargoContract.Status.OFFERED && contract.sender.equals(target)) {
             ContractManager.sync(player, contract, true);
         } else if (contract != null && contract.active()) {
-            if (contract.recipient.equals(target) || contract.difficulty != null) {
+            if (contract.difficulty != null || target.equals(contract.recipient)) {
                 ContractManager.deliver(player, villager, data, progress);
             }
         } else if (ContractManager.needsOffer(progress)
@@ -41,7 +41,7 @@ public final class ContractVillagers {
                 ContractGenerator.survey(player, data);
                 progress.nextSurvey = now + 100;
             }
-            ContractNetwork.showBoard(player, ContractGenerator.visibleOffers(player, villager, data, progress), true);
+            data.discovery.openBoard(player, villager, data, progress);
         }
     }
 
@@ -68,17 +68,20 @@ public final class ContractVillagers {
         }
         if (contract == null || !contract.owner.equals(player.getUUID()) || contract.status != CargoContract.Status.OFFERED
                 || !(player.serverLevel().getEntity(contract.sender) instanceof Villager sender)
-                || !sender.isAlive() || sender.getBoundingBox().distanceToSqr(player.getEyePosition()) > REACH * REACH
-                || !player.hasLineOfSight(sender)) {
+                || !sender.isAlive()) {
             return;
         }
-        if (player.serverLevel().getEntity(contract.recipient) instanceof Villager recipient && !recipient.isAlive()) {
+        boolean atStation = !legacy && CrystalNetwork.authorizes(player, progress, contract);
+        if (!atStation && (sender.getBoundingBox().distanceToSqr(player.getEyePosition()) > REACH * REACH
+                || !player.hasLineOfSight(sender))) return;
+        if (!contract.villageDestination
+                && player.serverLevel().getEntity(contract.recipient) instanceof Villager recipient && !recipient.isAlive()) {
             return;
         }
         if (accept && !legacy) {
             if (!ContractGenerator.hasDestination(player.serverLevel(), data, contract)
                     || !contract.senderProfession.equals(ContractCargoCatalog.profession(sender))
-                    || !contract.origin.equals(ContractVillageDirectory.villageOf(player.serverLevel(), sender))) {
+                    || !atStation && !contract.origin.equals(ContractVillageDirectory.villageOf(player.serverLevel(), sender))) {
                 ContractManager.tell(player, "offer_unavailable");
                 return;
             }

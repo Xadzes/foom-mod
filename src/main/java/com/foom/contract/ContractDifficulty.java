@@ -27,6 +27,8 @@ public enum ContractDifficulty {
         return reward.min + (int) Math.round(progress * (reward.max - reward.min));
     }
 
+    public int ambushChance() { return ambush.chancePercent(); }
+
     int deliveryTicks() {
         return deliveryMinutes * 60 * 20;
     }

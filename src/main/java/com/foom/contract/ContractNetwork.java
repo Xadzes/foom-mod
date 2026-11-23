@@ -27,7 +27,7 @@ public final class ContractNetwork {
     private ContractNetwork() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("0.6.5");
+        var registrar = event.registrar("0.6.6");
         registrar.playToServer(Action.TYPE, Action.CODEC, (message, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 if (message.kind == ActionKind.INTERACT) {
@@ -137,7 +137,10 @@ public final class ContractNetwork {
             if (view.marker == Marker.NONE) {
                 return;
             }
-            buffer.writeUUID(view.villager);
+            buffer.writeBoolean(view.villager != null);
+            if (view.villager != null) {
+                buffer.writeUUID(view.villager);
+            }
             buffer.writeUUID(view.contract);
             buffer.writeEnum(view.goods);
             buffer.writeUtf(view.profession, 64);
@@ -156,7 +159,8 @@ public final class ContractNetwork {
             if (marker == Marker.NONE) {
                 return view(null, false);
             }
-            return new View(marker, buffer.readUUID(), buffer.readUUID(), buffer.readEnum(CargoContract.Goods.class),
+            return new View(marker, buffer.readBoolean() ? buffer.readUUID() : null,
+                    buffer.readUUID(), buffer.readEnum(CargoContract.Goods.class),
                     buffer.readUtf(64), buffer.readBlockPos(), buffer.readVarInt(), buffer.readVarInt(),
                     buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(), Offer.read(buffer),
                     buffer.readCollection(size -> {

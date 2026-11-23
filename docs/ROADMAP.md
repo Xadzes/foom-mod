@@ -33,7 +33,7 @@ FOOM is a game about **dangerous deliveries through a magical post-apocalyptic w
 
 ## 3. Current status
 
-**Current local build** — FOOM **0.6.5**, Minecraft Java **1.21.1**, NeoForge **21.1.266**.
+**Current local build** — FOOM **0.6.6**, Minecraft Java **1.21.1**, NeoForge **21.1.266**.
 
 ### Rideable fooms and equipment
 
@@ -48,8 +48,10 @@ FOOM is a game about **dangerous deliveries through a magical post-apocalyptic w
 - The starter quest leads to village contracts with sender `!` and recipient `?` markers, Shift+T interaction, a contract screen, and a HUD. Marker outlines are visible through blocks within **64 blocks** while the villager is tracked. Loaded cargo activates the direction compass with a gold tip and outline.
 - All 13 working vanilla professions and the Foom Master use a shared catalog of **84 localized cargo templates**, split evenly between three difficulties. Personal boards offer up to one job per difficulty per server game day. Accepting a new job requires a nearby owned foom with a free contract slot.
 - New contracts use **15 / 25 / 40 minutes** of running server game time, including time offline. Existing contracts retain their **24,000 online ticks** and original reward rules. Sealed cargo remains bound to its owner and module slot. Successful delivery pays emeralds once and can award one Aether Feather at **0% / 15% / 35%**, respectively.
-- Destinations use confirmed villages and working villagers recorded during exploration, with preference for the sender’s profession. Discovery uses loaded chunks and cached residents. A replacement recipient must belong to the original destination village.
+- The first village can offer a route to an unvisited village. The server caches a bounded search for confirmed village structures and checks at most one candidate per tick. Unknown candidates are checked up to the structure-start stage through Minecraft’s scheduled chunk tasks, with one such probe in flight on the server. When no resident is known, the delivery is assigned to the village and a real villager is picked on arrival. Delivery validates the original target village.
 - Medium and hard deliveries check for Crystallix ambushes after **90 seconds of active travel** and at least **100 blocks of net progress**. Waves use loaded neighboring chunks and cap ranged enemies at one. The Bone Guardian can defend a delivery and has a saddle and two improvement slots. Cargo slots are available only on ordinary fooms.
+- The Crystal Network opens at the Crystal Beacon. The server keeps stable settlement names and records detected villages separately from activated stations. The beacon shows directions and opens the existing contract board. A contract bound to a village can use its active station for fallback delivery when no resident is available.
+- New vanilla villages in plains, desert, savanna, taiga, and snowy terrain receive a 7×7 station through village generation. A station uses the existing Crystal Workbench job site and creates or claims one Foom Master. Previously generated villages keep villager contracts. Automatic station installation in older villages is deferred.
 - The Crystal Workbench, the Foom Master’s existing trades, and the resource and equipment recipes remain in use.
 - The **0.6.5** specification supersedes the earlier draft in `CONTRACTS_0.6.2.md` and the historical online timer proposal in this roadmap. The proposed version sequence below remains for design context. Multi-foom caravan automation is deferred.
 
@@ -68,7 +70,9 @@ FOOM is a game about **dangerous deliveries through a magical post-apocalyptic w
 
 ### Verification
 
-- `gradlew build` and all **67 GameTests** passed for the local 0.6.5 build. GitHub Actions is configured to run both on pushes and pull requests.
+- `gradlew build` and all **71 GameTests** passed for 0.6.6. The dedicated GameTest server covered village generation, station registration and persistence, the Master’s job site, route authorization, and one-time fallback delivery. The full hand-played station-to-station ride in a fresh world remains open.
+- The 0.6.6 station integration check found one non-overlapping station, a live Foom Master, and an active node at each of 14 sampled vanilla villages. The three fresh normal-world seeds were `13731`, `420660`, and `-4381902`, covering all five village styles.
+- `gradlew build` and all **68 GameTests** passed for the local 0.6.5 build with first-village routing. A fresh normal world also verified that a farmer offers a delivery before the destination chunk and villager load, that a native villager is assigned on arrival, and that delivery pays out. This client test used teleportation between villages. GitHub Actions is configured to run both automated checks on pushes and pull requests.
 - In the Minecraft client, a prepared world with generated villages verified Shift+T, the three difficulty tabs, ordinary T chat, cargo loading, the HUD and compass, and an easy delivery paying 10 emeralds. Travel between villages was shortened by teleporting the player and cargo foom for this check. Full rides with naturally triggered ambushes, and separate restart and multiplayer playthroughs, remain open.
 - The earlier 0.4.4 client scene verified its three colors, the saddle, and all three cargo modules. Manual verification of the 0.5.5 gait, slower foom sway, and Crystallix encounters in a normal world remains open.
 

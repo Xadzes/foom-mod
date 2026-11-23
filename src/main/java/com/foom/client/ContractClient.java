@@ -74,7 +74,8 @@ public final class ContractClient {
             }
             minecraft.setScreen(null);
         }
-        if (view != null && view.open() && (minecraft.screen == null || minecraft.screen instanceof ContractScreen)) {
+        if (view != null && view.open() && (minecraft.screen == null || minecraft.screen instanceof ContractScreen
+                || minecraft.screen instanceof CrystalNetworkScreen)) {
             minecraft.setScreen(new ContractScreen(view));
         }
     }

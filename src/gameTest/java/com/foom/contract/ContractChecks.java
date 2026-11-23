@@ -1,6 +1,11 @@
 package com.foom.contract;
 
 import com.foom.economy.FoomEconomy;
+import com.foom.economy.FoomMaster;
+import com.foom.crystal.CrystalBeacon;
+import com.foom.crystal.CrystalNetworkData;
+import com.foom.crystal.CrystalRegistry;
+import com.foom.world.VillageStationPiece;
 
 import com.foom.Foom;
 import com.foom.contract.CargoContract.Status;
@@ -8,15 +13,19 @@ import com.foom.contract.ContractNetwork.Marker;
 import com.foom.entity.Caterpillar;
 import com.foom.entity.Crystallix;
 import com.foom.entity.CrystallixVariant;
+import com.foom.equipment.EquipmentLayout.Address;
+import com.foom.equipment.EquipmentLayout.Point;
 import com.google.gson.JsonParser;
 import com.foom.menu.CargoMenu;
 import com.mojang.authlib.GameProfile;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalInt;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -28,6 +37,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
@@ -40,6 +50,13 @@ import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
+import net.minecraft.world.level.levelgen.structure.structures.DesertPyramidPiece;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -368,6 +385,85 @@ public final class ContractChecks {
         helper.succeed();
     }
 
+    @GameTest(template = TEMPLATE, timeoutTicks = 140)
+    public static void firstVillageOffersDeliveryToAnUnloadedVillage(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        TestPlayer player = new TestPlayer(helper);
+        ContractManager.login(player);
+        var data = ContractSavedData.get(player.server);
+        var progress = data.players.get(player.getUUID());
+        Villager sender = villager(helper, 6, VillagerProfession.FARMER);
+        setPlayerFacing(helper, player, 2);
+
+        ChunkPos sourceChunk = sender.chunkPosition();
+        BlockPos origin = sourceChunk.getMiddleBlockPosition(0);
+        var candidate = VillageSearch.candidates(level, origin).stream()
+                .filter(route -> {
+                    double distance = Math.sqrt(VillageSearch.distanceSquared(origin, route.anchor()));
+                    return Arrays.stream(ContractDifficulty.values()).anyMatch(tier -> tier.accepts(distance))
+                            && level.getChunkSource().getChunkNow(route.chunk().x, route.chunk().z) == null;
+                }).findFirst().orElseThrow();
+        Structure village = candidate.villages().getFirst().value();
+        installVillageStart(level, level.getChunk(sourceChunk.x, sourceChunk.z), village, sender.blockPosition());
+        var destination = level.getChunk(candidate.chunk().x, candidate.chunk().z, ChunkStatus.STRUCTURE_STARTS);
+        installVillageStart(level, destination, village, candidate.anchor().atY(sender.getBlockY()));
+        helper.assertTrue(ContractVillageDirectory.villageOf(level, sender).equals(origin)
+                && level.getChunkSource().getChunkNow(candidate.chunk().x, candidate.chunk().z) == null,
+                "The destination must have structure data only");
+
+        Caterpillar mount = helper.spawn(Foom.CATERPILLAR.get(), 3, 1, 6);
+        mount.tame(player);
+        mount.setNoAi(true);
+        helper.assertTrue(mount.equipment().install(player, new Address(0, Point.TOP), new ItemStack(Foom.CARGO_MODULE.get())),
+                "Could not prepare the cargo foom");
+
+        ContractVillagers.interact(player, sender.getUUID());
+        helper.assertTrue(player.hasMessage("route_searching", 1),
+                "Opening the board did not queue a first-village search");
+        helper.runAfterDelay(60, () -> {
+            var board = data.discovery.board(player, sender, data, progress, null);
+            helper.assertTrue(board != null, "The search did not finish");
+            var offer = board.offers().stream().filter(job -> job.destination.equals(candidate.anchor()))
+                    .findFirst().orElseThrow();
+            var registry = CrystalNetworkData.get(level);
+            var detected = registry.node(level.dimension(), candidate.anchor());
+            var routes = data.discovery.networkRoutes(level, origin);
+            helper.assertTrue(detected != null && !detected.activated() && detected.id().equals(offer.villageId)
+                    && routes != null && routes.containsValue(candidate.anchor())
+                    && routes == data.discovery.networkRoutes(level, origin),
+                    "An unloaded village was treated as an activated station or the route was not cached");
+            helper.assertTrue(offer.villageDestination && offer.recipient == null && data.villages.save().stream()
+                    .map(tag -> (CompoundTag) tag).noneMatch(tag -> tag.getLong("Village") == candidate.anchor().asLong()),
+                    "The offer depended on a visited resident");
+            helper.assertTrue(level.getChunkSource().getChunkNow(candidate.chunk().x, candidate.chunk().z) == null,
+                    "The board loaded a full chunk at the destination");
+            ContractVillagers.decide(player, offer.id, true);
+            helper.assertTrue(progress.contract == offer && offer.active(), "The first village offer could not be accepted");
+            ContractVillagers.decide(player, offer.id, true);
+            helper.assertTrue(progress.contract == offer && offer.active(), "Reacceptance replaced the active offer");
+            player.setPos(mount.getParts()[0].position().add(1, 0, 0));
+            helper.assertTrue(ContractManager.load(player, mount, 0), "Could not load cargo for a village destination");
+            helper.assertTrue(!ContractManager.deliver(player, sender, data, progress)
+                    && SealedCargo.matches(mount.getContractCargo(0), offer), "The sending village accepted the delivery");
+            var saved = CargoContract.load(offer.save());
+            helper.assertTrue(saved.villageDestination && saved.recipient == null && saved.berth.equals(offer.berth)
+                    && saved.destination.equals(offer.destination), "The pending recipient did not survive a save");
+            var view = ContractNetwork.view(saved, false);
+            helper.assertTrue(view.marker() == Marker.RECIPIENT && view.villager() == null
+                    && view.destination().equals(candidate.anchor()), "The compass lost an unassigned destination");
+            helper.succeed();
+        });
+    }
+
+    private static void installVillageStart(ServerLevel level, ChunkAccess chunk, Structure village, BlockPos center) {
+        var piece = new DesertPyramidPiece(RandomSource.create(42), center.getX() - 4, center.getZ() - 4);
+        piece.getBoundingBox().move(0, center.getY() - piece.getBoundingBox().minY(), 0);
+        var start = new StructureStart(village, chunk.getPos(), 0, new PiecesContainer(List.of(piece)));
+        chunk.setStartForStructure(village, start);
+        chunk.addReferenceForStructure(village, chunk.getPos().toLong());
+        level.onStructureStartsAvailable(chunk);
+    }
+
     @GameTest(template = TEMPLATE)
     public static void dailyBoardUsesRealDirectoryAndKeepsAcceptedTermsOnReload(GameTestHelper helper) {
         var data = new ContractSavedData();
@@ -377,7 +473,7 @@ public final class ContractChecks {
         for (String profession : PROFESSION_IDS) {
             UUID sender = UUID.randomUUID();
             var origin = new ContractVillageDirectory.Resident(sender, BlockPos.ZERO, profession, null);
-            helper.assertTrue(ContractGenerator.generateBoard(helper.getLevel(), owner, origin, data.villages, 9).offers().isEmpty(),
+            helper.assertTrue(ContractGenerator.generateBoard(helper.getLevel(), owner, origin, data.villages, Map.of(), 9).offers().isEmpty(),
                     "Created an offer without a known destination");
         }
         UUID sameProfession = UUID.randomUUID();
@@ -392,7 +488,7 @@ public final class ContractChecks {
         for (String profession : PROFESSION_IDS) {
             UUID sender = UUID.randomUUID();
             var origin = new ContractVillageDirectory.Resident(sender, BlockPos.ZERO, profession, null);
-            var board = ContractGenerator.generateBoard(helper.getLevel(), owner, origin, data.villages, 9);
+            var board = ContractGenerator.generateBoard(helper.getLevel(), owner, origin, data.villages, Map.of(), 9);
             helper.assertTrue(board.offers().size() == 3 && board.offers().get(0).recipient.equals(
                     profession.equals("minecraft:farmer") ? sameProfession : fallback),
                     "Wrong route count or same-profession priority");
@@ -526,6 +622,109 @@ public final class ContractChecks {
         helper.assertTrue(enemy.isRemoved() && setup.contract.ambush.activeGroupMembers().isEmpty(),
                 "Ending an encounter left a live member or pending state");
         helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void vanillaVillageStartContainsOneNonOverlappingStation(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var chunkSource = level.getChunkSource();
+        var generator = chunkSource.getGenerator();
+        var registry = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
+        var village = registry.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace("village_plains"));
+        var start = village.generate(level.registryAccess(), generator, generator.getBiomeSource(), chunkSource.randomState(),
+                level.getServer().getStructureManager(), 420660L, new ChunkPos(0, 0), 0, level, biome -> true);
+        var stations = start.getPieces().stream().filter(VillageStationPiece.class::isInstance).toList();
+        helper.assertTrue(start.isValid() && stations.size() == 1, "The jigsaw start lacks exactly one station");
+        var box = stations.getFirst().getBoundingBox();
+        helper.assertTrue(box.getXSpan() == 7 && box.getZSpan() == 7 && start.getPieces().stream().noneMatch(piece ->
+                        piece != stations.getFirst() && piece.getBoundingBox().intersects(box.minX(), box.minZ(), box.maxX(), box.maxZ())),
+                "The station lies over a vanilla piece");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 120)
+    public static void crystalBeaconRegistersAndKeepsOneWorkingMaster(GameTestHelper helper) {
+        var level = helper.getLevel();
+        helper.setBlock(4, 1, 4, CrystalRegistry.BEACON.get());
+        helper.setBlock(6, 1, 6, FoomEconomy.CRYSTAL_WORKBENCH.get());
+        for (int x = 2; x <= 6; x++) {
+            for (int z = 2; z <= 6; z++) {
+                helper.setBlock(x, 0, z, Blocks.STONE);
+            }
+        }
+        BlockPos position = helper.absolutePos(new BlockPos(4, 1, 4));
+        BlockPos village = new ChunkPos(position).getMiddleBlockPosition(0);
+        CrystalBeacon beacon = (CrystalBeacon) level.getBlockEntity(position);
+        beacon.setStation(village, "plains");
+        helper.runAfterDelay(30, () -> {
+            var registry = CrystalNetworkData.get(level);
+            var node = registry.station(level, position);
+            helper.assertTrue(node != null && node.activated() && node.village().equals(village),
+                    "A generated beacon did not activate the node");
+            var reloaded = CrystalNetworkData.load(registry.save(new CompoundTag(), level.registryAccess()), level.registryAccess());
+            helper.assertTrue(node.equals(reloaded.station(level, position)), "Node identity did not survive save and load");
+            var master = level.getEntity(beacon.masterId());
+            helper.assertTrue(master instanceof Villager villager && villager.getVillagerData().getProfession() == FoomMaster.PROFESSION.get()
+                    && villager.getBrain().getMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.JOB_SITE)
+                    .filter(site -> site.pos().equals(beacon.workbench())).isPresent(), "The Master has no station job site");
+            var saved = beacon.saveWithoutMetadata(level.registryAccess());
+            helper.assertTrue(saved.getBoolean("MasterSpawned"), "Station did not persist its one-time master flag");
+            beacon.loadWithComponents(saved, level.registryAccess());
+            helper.runAfterDelay(30, () -> {
+                helper.assertTrue(level.getEntity(beacon.masterId()) == master, "Reload replaced the original Master");
+                var player = new TestPlayer(helper);
+                ContractManager.login(player);
+                player.setPos(position.getX() + 0.5, position.getY(), position.getZ() - 2.5);
+                var progress = ContractSavedData.get(player.server).players.get(player.getUUID());
+                helper.assertTrue(CrystalNetwork.station(player, position) != null, "Test player cannot reach the beacon");
+                CrystalNetwork.handle(player, new CrystalNetwork.Request(position, CrystalNetwork.Action.REFRESH, null));
+                long cooldown = progress.nextCrystalRefresh;
+                CrystalNetwork.handle(player, new CrystalNetwork.Request(position, CrystalNetwork.Action.REFRESH, null));
+                helper.assertTrue(cooldown > level.getGameTime() && cooldown == progress.nextCrystalRefresh,
+                        "Repeated refresh requests bypassed the cooldown");
+                var offer = new CargoContract(UUID.randomUUID(), player.getUUID(), master.getUUID(), null,
+                        village, village.offset(320, 0, 0), CargoContract.Goods.IRON, "", 10, 7);
+                offer.difficulty = ContractDifficulty.EASY;
+                offer.villageDestination = true;
+                offer.villageId = CrystalNetworkData.nodeId(level.dimension(), offer.destination);
+                progress.boards.put(master.getUUID(), new ContractGenerator.Board(ContractGenerator.currentDay(level), List.of(offer)));
+                CrystalNetwork.handle(player, new CrystalNetwork.Request(position, CrystalNetwork.Action.CONTRACTS, UUID.randomUUID()));
+                helper.assertTrue(progress.stationOffer == null, "An invented route was accepted");
+                CrystalNetwork.handle(player, new CrystalNetwork.Request(position, CrystalNetwork.Action.CONTRACTS, offer.villageId));
+                helper.assertTrue(offer.id.equals(progress.stationOffer), "A real board route did not acquire station authorization");
+                helper.succeed();
+            });
+        });
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void stationDeliveryRejectsOtherNodesAndConsumesCargoOnce(GameTestHelper helper) {
+        Setup setup = setup(helper);
+        var level = helper.getLevel();
+        setup.recipient.discard();
+        setup.progress.contract = setup.contract;
+        setup.contract.status = Status.ACTIVE;
+        setup.contract.difficulty = ContractDifficulty.EASY;
+        setup.contract.cargoId = "farmer_1";
+        setup.contract.senderProfession = "minecraft:farmer";
+        setup.contract.villageDestination = true;
+        setup.contract.villageId = CrystalNetworkData.nodeId(level.dimension(), setup.contract.destination);
+        setup.contract.villageDimension = level.dimension().location();
+        helper.runAfterDelay(3, () -> {
+            installAndOpen(helper, setup, 0);
+            helper.assertTrue(ContractManager.load(setup.player, setup.mount, 0), "Could not load the shipment");
+            var station = new CrystalNetworkData.Node(setup.contract.villageId, 1, level.dimension(),
+                    setup.contract.destination, setup.mount.blockPosition(), "plains", 0);
+            var wrong = new CrystalNetworkData.Node(UUID.randomUUID(), 2, level.dimension(),
+                    station.village(), station.beacon(), "plains", 0);
+            helper.assertTrue(!ContractManager.deliverAtStation(setup.player, wrong, setup.data, setup.progress)
+                    && SealedCargo.matches(setup.mount.getContractCargo(0), setup.contract), "A different node took the shipment");
+            helper.assertTrue(ContractManager.deliverAtStation(setup.player, station, setup.data, setup.progress)
+                    && !ContractManager.deliverAtStation(setup.player, station, setup.data, setup.progress)
+                    && setup.player.getInventory().countItem(Items.EMERALD) == setup.contract.reward,
+                    "Station delivery did not pay exactly once");
+            helper.succeed();
+        });
     }
 
     private static Setup setup(GameTestHelper helper) {

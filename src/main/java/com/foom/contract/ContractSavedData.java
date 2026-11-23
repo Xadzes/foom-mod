@@ -26,11 +26,16 @@ final class ContractSavedData extends SavedData {
         CargoContract contract;
         long nextSearch;
         long nextSurvey;
+        long nextCrystalRefresh;
+        long stationOfferUntil;
+        BlockPos stationOfferBeacon;
+        UUID stationOffer;
         final Map<UUID, ContractGenerator.Board> boards = new HashMap<>();
     }
 
     final Map<UUID, Progress> players = new HashMap<>();
     final ContractGenerator discovery = new ContractGenerator();
+    final Map<UUID, BlockPos> networkWaiting = new HashMap<>();
     final ContractVillageDirectory villages = new ContractVillageDirectory();
     private final PriorityQueue<Deadline> deadlines = new PriorityQueue<>(Comparator.comparingLong(Deadline::tick));
 

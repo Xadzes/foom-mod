@@ -2,6 +2,9 @@ package com.foom.contract;
 
 import com.foom.economy.FoomEconomy;
 import com.foom.entity.Caterpillar;
+import java.util.Comparator;
+import com.foom.crystal.CrystalNetworkData;
+import net.minecraft.world.phys.Vec3;
 import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
@@ -81,7 +84,11 @@ public final class ContractManager {
                 return;
             }
             if (player.tickCount % 20 == 0) {
-                updateRecipient(player.server.overworld(), data, contract);
+                if (contract.villageDestination) {
+                    resolveVillageRecipient(player, data, contract);
+                } else {
+                    updateRecipient(player.server.overworld(), data, contract);
+                }
             }
             ContractAmbushes.travel(player, data, contract);
         } else {
@@ -113,6 +120,39 @@ public final class ContractManager {
             return true;
         }
         return false;
+    }
+
+    static void resolveVillageRecipient(ServerPlayer player, ContractSavedData data, CargoContract contract) {
+        ServerLevel level = player.serverLevel();
+        if (level != player.server.overworld() || !ContractGenerator.withinVillageApproach(player, contract.destination)) {
+            return;
+        }
+        if (contract.recipient != null && level.getEntity(contract.recipient) instanceof Villager current
+                && isVillageRecipient(level, current, contract)) {
+            return;
+        }
+        var replacement = level.getEntitiesOfClass(Villager.class, player.getBoundingBox().inflate(48, 24, 48),
+                        villager -> isVillageRecipient(level, villager, contract))
+                .stream().min(Comparator.<Villager, Boolean>comparing(villager ->
+                                !contract.senderProfession.equals(ContractCargoCatalog.profession(villager)))
+                        .thenComparing(villager -> !ContractCargoCatalog.supports(ContractCargoCatalog.profession(villager)))
+                        .thenComparingDouble(player::distanceToSqr)).orElse(null);
+        if (replacement != null) {
+            setVillageRecipient(contract, replacement);
+            data.setDirty();
+            sync(player, contract, false);
+        }
+    }
+
+    private static boolean isVillageRecipient(ServerLevel level, Villager villager, CargoContract contract) {
+        return villager.level() == level && villager.isAlive() && !villager.isBaby()
+                && contract.destination.equals(ContractVillageDirectory.villageOf(level, villager));
+    }
+
+    private static void setVillageRecipient(CargoContract contract, Villager villager) {
+        contract.recipient = villager.getUUID();
+        String profession = ContractCargoCatalog.profession(villager);
+        contract.profession = ContractCargoCatalog.supports(profession) ? profession : "";
     }
 
     static void updateRecipient(ServerLevel level, ContractSavedData data, CargoContract contract) {
@@ -301,15 +341,19 @@ public final class ContractManager {
                     continue;
                 }
                 if (contract.status == CargoContract.Status.OFFERED
-                        && (contract.sender.equals(removed) || contract.recipient.equals(removed))) {
+                        && (contract.sender.equals(removed) || removed.equals(contract.recipient))) {
                     progress.contract = null;
                     data.setDirty();
                     ServerPlayer owner = level.getServer().getPlayerList().getPlayer(contract.owner);
                     if (owner != null) {
                         sync(owner, null, false);
                     }
-                } else if (contract.active() && contract.recipient.equals(removed)) {
-                    if (contract.difficulty == null) {
+                } else if (contract.active() && removed.equals(contract.recipient)) {
+                    if (contract.villageDestination) {
+                        contract.recipient = null;
+                        contract.profession = "";
+                        data.setDirty();
+                    } else if (contract.difficulty == null) {
                         fail(level.getServer(), data, progress, "recipient_lost");
                    } else {
                         contract.recipientLost = true;
@@ -336,15 +380,44 @@ public final class ContractManager {
         }
         CargoContract contract = progress.contract;
         if (contract == null || !contract.owner.equals(player.getUUID()) || !contract.active() || contract.rewardPaid
-                || !validRecipient(player.server.overworld(), recipient, contract)) {
+                || recipient.level() != player.level() || !validRecipient(player.server.overworld(), recipient, contract)) {
             return false;
         }
+        return finishDelivery(player, recipient.position(), recipient instanceof Villager villager ? villager : null, data, progress);
+    }
+
+    static boolean matchesStation(ServerLevel level, CrystalNetworkData.Node node, CargoContract contract) {
+        return contract != null && contract.active() && contract.villageDestination && node.activated()
+                && node.dimension().equals(level.dimension()) && contract.destination.equals(node.village())
+                && (contract.villageId == null || contract.villageId.equals(node.id())
+                        && level.dimension().location().equals(contract.villageDimension));
+    }
+
+    static boolean deliverAtStation(ServerPlayer player, CrystalNetworkData.Node node, ContractSavedData data,
+                                    ContractSavedData.Progress progress) {
+        if (expire(player.server, data, progress) || !matchesStation(player.serverLevel(), node, progress.contract)
+                || !player.getUUID().equals(progress.contract.owner)) return false;
+        var level = player.serverLevel();
+        var nearby = new net.minecraft.world.phys.AABB(node.beacon()).inflate(112, 64, 112);
+        if (!level.getEntitiesOfClass(Villager.class, nearby, villager -> isVillageRecipient(level, villager, progress.contract)).isEmpty()) {
+            tell(player, "station_use_villager");
+            return false;
+        }
+        return finishDelivery(player, Vec3.atCenterOf(node.beacon()), null, data, progress);
+    }
+
+    private static boolean finishDelivery(ServerPlayer player, Vec3 location, Villager recipient,
+                                          ContractSavedData data, ContractSavedData.Progress progress) {
+        CargoContract contract = progress.contract;
         Caterpillar mount = findMount(player.server, contract.berth);
-        if (mount == null || !mount.isAlive() || !player.getUUID().equals(mount.getOwnerUUID()) || recipient.level() != mount.level()
-                || mount.distanceToSqr(recipient) > DELIVERY_RANGE * DELIVERY_RANGE
+        if (mount == null || !mount.isAlive() || !player.getUUID().equals(mount.getOwnerUUID()) || player.level() != mount.level()
+                || mount.distanceToSqr(location) > DELIVERY_RANGE * DELIVERY_RANGE
                 || !validateSlot(mount, contract.berth.segment())) {
             tell(player, "bring_mount");
             return false;
+        }
+        if (contract.villageDestination && recipient != null) {
+            setVillageRecipient(contract, recipient);
         }
         mount.setContractCargo(contract.berth.segment(), ItemStack.EMPTY);
         contract.berth = null;
@@ -362,6 +435,11 @@ public final class ContractManager {
     }
 
     private static boolean validRecipient(ServerLevel level, Entity entity, CargoContract contract) {
+        if (contract.villageDestination) {
+            return entity instanceof Villager villager
+                    && (contract.villageDimension == null || level.dimension().location().equals(contract.villageDimension))
+                    && isVillageRecipient(level, villager, contract);
+        }
         if (contract.difficulty == null) {
             return contract.recipient.equals(entity.getUUID());
         }

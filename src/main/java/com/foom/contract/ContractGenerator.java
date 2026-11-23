@@ -3,6 +3,7 @@ package com.foom.contract;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -10,10 +11,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
 
 final class ContractGenerator {
     private final LinkedHashSet<UUID> waiting = new LinkedHashSet<>();
+    private final ContractVillageRoutes routes = new ContractVillageRoutes();
 
     record Board(long day, List<CargoContract> offers) {}
 
@@ -23,9 +26,21 @@ final class ContractGenerator {
 
     void cancel(UUID owner) {
         waiting.remove(owner);
+        routes.cancel(owner);
     }
 
     void tick(ServerLevel level, ContractSavedData data) {
+        routes.tick(level, request -> {
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(request.player());
+            if (player != null && player.level() == level && !player.isSpectator()
+                    && level.getEntity(request.sender()) instanceof Villager sender
+                    && ContractVillagers.lookingAt(player, sender)) {
+                var progress = data.players.get(player.getUUID());
+                if (progress != null && ContractManager.needsOffer(progress)) {
+                    openBoard(player, sender, data, progress);
+                }
+            }
+        });
         long now = level.getGameTime();
         if (now % 20 != 0 || waiting.isEmpty()) {
             return;
@@ -54,8 +69,12 @@ final class ContractGenerator {
         }
         progress.nextSearch = now + 400;
         if (sender != null) {
-            List<CargoContract> offers = visibleOffers(player, sender, data, progress);
-            ContractNetwork.showBoard(player, offers, false);
+            List<CargoContract> offers = visibleOffers(player, sender, data, progress, null);
+            if (offers == null) {
+                progress.nextSearch = now + 20;
+            } else {
+                ContractNetwork.showBoard(player, offers, false);
+            }
         } else {
             ContractManager.sync(player, null, false);
         }
@@ -74,25 +93,49 @@ final class ContractGenerator {
         return nearest;
     }
 
+    Map<ContractDifficulty, BlockPos> networkRoutes(ServerLevel level, BlockPos origin) {
+        return routes.lookup(level, origin, null);
+    }
+
     static long currentDay(ServerLevel level) {
         // Monotonic across sleeping and /time changes.
         return Math.floorDiv(level.getGameTime(), 24_000);
     }
 
-    static List<CargoContract> visibleOffers(ServerPlayer player, Villager sender, ContractSavedData data,
-                                             ContractSavedData.Progress progress) {
+    void openBoard(ServerPlayer player, Villager sender, ContractSavedData data, ContractSavedData.Progress progress) {
+        var request = new ContractVillageRoutes.Request(player.getUUID(), sender.getUUID());
+        List<CargoContract> offers = visibleOffers(player, sender, data, progress, request);
+        if (offers == null) {
+            ContractManager.tell(player, "route_searching");
+        } else {
+            ContractNetwork.showBoard(player, offers, true);
+        }
+    }
+
+    private List<CargoContract> visibleOffers(ServerPlayer player, Villager sender, ContractSavedData data,
+                                               ContractSavedData.Progress progress, ContractVillageRoutes.Request request) {
+        Board board = board(player, sender, data, progress, request);
+        if (board == null) {
+            return null;
+        }
         String profession = ContractCargoCatalog.profession(sender);
-        return board(player, sender, data, progress).offers().stream()
+        return board.offers().stream()
                 .filter(offer -> offer.senderProfession.equals(profession) && hasDestination(player.serverLevel(), data, offer))
                 .toList();
     }
 
     static boolean hasDestination(ServerLevel level, ContractSavedData data, CargoContract offer) {
+        if (offer.villageDestination) {
+            return !offer.origin.equals(offer.destination)
+                    && level.getWorldBorder().isWithinBounds(new ChunkPos(offer.destination))
+                    && offer.difficulty.accepts(offer.distance());
+        }
         var recipient = data.villages.lookup(offer.recipient);
         return recipient != null && recipient.village().equals(offer.destination) && data.villages.available(level, recipient);
     }
 
-    static Board board(ServerPlayer player, Villager sender, ContractSavedData data, ContractSavedData.Progress progress) {
+    Board board(ServerPlayer player, Villager sender, ContractSavedData data,
+                ContractSavedData.Progress progress, ContractVillageRoutes.Request request) {
         ServerLevel level = player.serverLevel();
         long day = currentDay(level);
         Board cached = progress.boards.get(sender.getUUID());
@@ -103,31 +146,56 @@ final class ContractGenerator {
         if (origin == null) {
             return new Board(day, List.of());
         }
-        Board result = generateBoard(level, player.getUUID(), origin, data.villages, day);
-        // An empty board can become available once a second village has been discovered.
+        return board(level, player.getUUID(), data, progress, origin, day, request);
+    }
+
+    Board stationBoard(ServerPlayer player, Villager sender, BlockPos stationVillage, ContractSavedData data,
+                       ContractSavedData.Progress progress) {
+        var level = player.serverLevel();
+        long day = currentDay(level);
+        Board cached = progress.boards.get(sender.getUUID());
+        if (cached != null && cached.day == day) return cached;
+        var origin = new ContractVillageDirectory.Resident(sender.getUUID(), stationVillage,
+                ContractCargoCatalog.profession(sender), sender.chunkPosition().toLong());
+        return board(level, player.getUUID(), data, progress, origin, day, null);
+    }
+
+    private Board board(ServerLevel level, UUID player, ContractSavedData data, ContractSavedData.Progress progress,
+                        ContractVillageDirectory.Resident origin, long day, ContractVillageRoutes.Request request) {
+        var destinations = routes.lookup(level, origin.village(), request);
+        if (destinations == null) {
+            return null;
+        }
+        Board result = generateBoard(level, player, origin, data.villages, destinations, day);
         if (!result.offers().isEmpty()) {
             progress.boards.values().removeIf(board -> board.day() != day);
-            progress.boards.put(sender.getUUID(), result);
+            progress.boards.put(origin.id(), result);
             data.setDirty();
         }
         return result;
     }
 
     static Board generateBoard(ServerLevel level, UUID owner, ContractVillageDirectory.Resident origin,
-                               ContractVillageDirectory villages, long day) {
+                               ContractVillageDirectory villages, Map<ContractDifficulty, BlockPos> destinations, long day) {
         List<CargoContract> offers = new ArrayList<>(3);
         RandomSource random = RandomSource.create(day ^ origin.id().getMostSignificantBits()
                 ^ origin.id().getLeastSignificantBits() ^ owner.getLeastSignificantBits());
         for (ContractDifficulty difficulty : ContractDifficulty.values()) {
             var recipient = villages.destination(level, origin, difficulty);
-            if (recipient == null) {
+            BlockPos discovered = destinations.get(difficulty);
+            BlockPos destination = discovered != null ? discovered : recipient == null ? null : recipient.village();
+            if (recipient != null && !recipient.village().equals(destination)) recipient = null;
+            if (destination == null) {
                 continue;
             }
             List<String> cargo = ContractCargoCatalog.cargo(origin.profession(), difficulty);
-            double distance = Math.sqrt(VillageSearch.distanceSquared(origin.village(), recipient.village()));
-            var offer = new CargoContract(UUID.randomUUID(), owner, origin.id(), recipient.id(),
-                    origin.village(), recipient.village(), CargoContract.Goods.IRON, recipient.profession(),
+            double distance = Math.sqrt(VillageSearch.distanceSquared(origin.village(), destination));
+            var offer = new CargoContract(UUID.randomUUID(), owner, origin.id(), recipient == null ? null : recipient.id(),
+                    origin.village(), destination, CargoContract.Goods.IRON, recipient == null ? "" : recipient.profession(),
                     5 + random.nextInt(26), difficulty.rewardAt(distance));
+            offer.villageDestination = true;
+            offer.villageId = com.foom.crystal.CrystalNetworkData.nodeId(level.dimension(), destination);
+            offer.villageDimension = level.dimension().location();
             offer.difficulty = difficulty;
             offer.remaining = difficulty.deliveryTicks();
             offer.cargoId = cargo.get(random.nextInt(cargo.size()));

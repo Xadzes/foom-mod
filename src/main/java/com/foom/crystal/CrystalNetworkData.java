@@ -1,0 +1,114 @@
+package com.foom.crystal;
+
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.saveddata.SavedData;
+
+public final class CrystalNetworkData extends SavedData {
+    private static final Factory<CrystalNetworkData> FACTORY =
+            new Factory<>(CrystalNetworkData::new, CrystalNetworkData::load);
+
+    public record Node(UUID id, int number, ResourceKey<Level> dimension, BlockPos village,
+                       BlockPos beacon, String style, long lastChecked) {
+        public boolean activated() { return beacon != null; }
+    }
+
+    private final Map<UUID, Node> nodes = new HashMap<>();
+    private final Map<GlobalPos, UUID> beacons = new HashMap<>();
+    private int nextNumber = 1;
+
+    public static CrystalNetworkData get(ServerLevel level) {
+        return level.getServer().overworld().getDataStorage().computeIfAbsent(FACTORY, "foom_crystal_network");
+    }
+
+    public static UUID nodeId(ResourceKey<Level> dimension, BlockPos village) {
+        String id = dimension.location() + ":" + village.getX() + ":" + village.getZ();
+        return UUID.nameUUIDFromBytes(id.getBytes(StandardCharsets.UTF_8));
+    }
+
+    public Node node(ResourceKey<Level> dimension, BlockPos village) {
+        return nodes.get(nodeId(dimension, village));
+    }
+
+    public Node station(ServerLevel level, BlockPos beacon) {
+        return nodes.get(beacons.get(GlobalPos.of(level.dimension(), beacon)));
+    }
+
+    public Node detect(ServerLevel level, BlockPos village, String style) {
+        UUID id = nodeId(level.dimension(), village);
+        Node previous = nodes.get(id);
+        Node node = previous == null
+                ? new Node(id, nextNumber++, level.dimension(), village, null, style, level.getGameTime())
+                : new Node(id, previous.number, previous.dimension, previous.village, previous.beacon, previous.style, level.getGameTime());
+        nodes.put(id, node);
+        setDirty();
+        return node;
+    }
+
+    public void activate(ServerLevel level, CrystalBeacon beacon) {
+        Node node = node(level.dimension(), beacon.village());
+        if (node == null) node = detect(level, beacon.village(), beacon.style());
+        BlockPos pos = beacon.getBlockPos();
+        if (node.beacon != null && !node.beacon.equals(pos)) return;
+        nodes.put(node.id, new Node(node.id, node.number, node.dimension, node.village, pos, beacon.style(), level.getGameTime()));
+        beacons.put(GlobalPos.of(node.dimension, pos), node.id);
+        setDirty();
+    }
+
+    public void deactivate(ServerLevel level, BlockPos pos) {
+        Node node = nodes.get(beacons.remove(GlobalPos.of(level.dimension(), pos)));
+        if (node != null) {
+            nodes.put(node.id, new Node(node.id, node.number, node.dimension, node.village, null, node.style, level.getGameTime()));
+            setDirty();
+        }
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        ListTag list = new ListTag();
+        for (Node node : nodes.values()) {
+            CompoundTag entry = new CompoundTag();
+            entry.putUUID("Id", node.id);
+            entry.putInt("Number", node.number);
+            entry.putString("Dimension", node.dimension.location().toString());
+            entry.putLong("Village", node.village.asLong());
+            if (node.beacon != null) entry.putLong("Beacon", node.beacon.asLong());
+            entry.putString("Style", node.style);
+            entry.putLong("LastChecked", node.lastChecked);
+            list.add(entry);
+        }
+        tag.put("Nodes", list);
+        tag.putInt("NextNumber", nextNumber);
+        return tag;
+    }
+
+    public static CrystalNetworkData load(CompoundTag tag, HolderLookup.Provider registries) {
+        CrystalNetworkData data = new CrystalNetworkData();
+        data.nextNumber = Math.max(1, tag.getInt("NextNumber"));
+        for (Tag value : tag.getList("Nodes", Tag.TAG_COMPOUND)) {
+            CompoundTag entry = (CompoundTag) value;
+            ResourceLocation dimension = ResourceLocation.tryParse(entry.getString("Dimension"));
+            if (dimension == null || !entry.hasUUID("Id")) continue;
+            Node node = new Node(entry.getUUID("Id"), entry.getInt("Number"), ResourceKey.create(Registries.DIMENSION, dimension),
+                    BlockPos.of(entry.getLong("Village")), entry.contains("Beacon") ? BlockPos.of(entry.getLong("Beacon")) : null,
+                    entry.getString("Style"), entry.getLong("LastChecked"));
+            data.nodes.put(node.id, node);
+            data.nextNumber = Math.max(data.nextNumber, node.number + 1);
+            if (node.beacon != null) data.beacons.put(GlobalPos.of(node.dimension, node.beacon), node.id);
+        }
+        return data;
+    }
+}

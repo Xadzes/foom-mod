@@ -83,6 +83,9 @@ public final class CargoContract {
     long finishedAt = -1;
     long deadline = -1;
     boolean recipientLost;
+    boolean villageDestination;
+    UUID villageId;
+    ResourceLocation villageDimension;
     boolean failureNotified;
     String failureReason = "expired";
     ContractAmbushState ambush = ContractAmbushState.EMPTY;
@@ -142,7 +145,9 @@ public final class CargoContract {
         tag.putUUID("Id", id);
         tag.putUUID("Owner", owner);
         tag.putUUID("Sender", sender);
-        tag.putUUID("Recipient", recipient);
+        if (recipient != null) {
+            tag.putUUID("Recipient", recipient);
+        }
         tag.putLong("Origin", origin.asLong());
         tag.putLong("Destination", destination.asLong());
         tag.putString("Goods", goods.name());
@@ -162,6 +167,11 @@ public final class CargoContract {
             tag.putLong("FinishedAt", finishedAt);
             tag.putLong("Deadline", deadline);
             tag.putBoolean("RecipientLost", recipientLost);
+            tag.putBoolean("VillageDestination", villageDestination);
+            if (villageId != null && villageDimension != null) {
+                tag.putUUID("VillageId", villageId);
+                tag.putString("VillageDimension", villageDimension.toString());
+            }
             tag.putBoolean("FailureNotified", failureNotified);
             tag.putString("FailureReason", failureReason);
             tag.put("Ambush", ambush.save());
@@ -173,12 +183,22 @@ public final class CargoContract {
     }
 
     static CargoContract load(CompoundTag tag) {
+        boolean villageDestination = tag.getBoolean("VillageDestination");
+        UUID recipient = villageDestination && !tag.hasUUID("Recipient") ? null : tag.getUUID("Recipient");
         CargoContract contract = new CargoContract(tag.getUUID("Id"), tag.getUUID("Owner"),
-                tag.getUUID("Sender"), tag.getUUID("Recipient"), BlockPos.of(tag.getLong("Origin")),
+                tag.getUUID("Sender"), recipient, BlockPos.of(tag.getLong("Origin")),
                 BlockPos.of(tag.getLong("Destination")), Goods.valueOf(tag.getString("Goods")),
                 tag.getString("Profession"), Mth.clamp(tag.getInt("Volume"), 5, 30),
                 Mth.clamp(tag.getInt("Reward"), 1, 64));
         contract.difficulty = ContractDifficulty.read(tag.getString("Difficulty"));
+        if (villageDestination && contract.difficulty == null) {
+            throw new IllegalArgumentException("A village delivery requires a difficulty");
+        }
+        contract.villageDestination = villageDestination;
+        if (tag.hasUUID("VillageId")) {
+            contract.villageId = tag.getUUID("VillageId");
+            contract.villageDimension = ResourceLocation.tryParse(tag.getString("VillageDimension"));
+        }
         if (contract.difficulty != null) {
             contract.cargoId = tag.getString("CargoId");
             contract.senderProfession = tag.getString("SenderProfession");

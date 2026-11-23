@@ -126,13 +126,18 @@ final class ContractScreen extends Screen {
         } else {
             lines.add(Component.translatable("foom.contract.offer_goods", offer.goods().description()));
         }
-        lines.add(Component.translatable("foom.contract.offer_recipient", profession(offer.profession())));
+        lines.add(offer.profession().isEmpty()
+                ? Component.translatable("foom.contract.offer_village_recipient")
+                : Component.translatable("foom.contract.offer_recipient", profession(offer.profession())));
         lines.add(Component.translatable("foom.contract.offer_destination", offer.destination().getX(), offer.destination().getZ()));
         lines.add(Component.translatable("foom.contract.offer_distance", offer.distance()));
         lines.add(Component.translatable("foom.contract.offer_time", CargoContract.formatTime(offer.remaining())));
         lines.add(Component.translatable("foom.contract.offer_reward", offer.reward()));
         lines.add(Component.translatable("foom.contract.offer_feather", offer.featherChance()));
         lines.add(Component.translatable("foom.contract.offer_ambush", offer.ambushChance()));
+        if (offer.ambushChance() > 0) {
+            lines.add(Component.translatable("foom.contract.crystallix_lore"));
+        }
         if (view.marker() == Marker.RECIPIENT) {
             lines.add(Component.translatable(view.loaded() ? "foom.contract.hud_loaded" : "foom.contract.hud_waiting",
                     CargoContract.formatTime(offer.remaining())));

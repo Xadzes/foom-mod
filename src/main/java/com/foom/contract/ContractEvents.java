@@ -39,7 +39,9 @@ public final class ContractEvents {
     @SubscribeEvent
     public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            ContractSavedData.get(player.server).discovery.cancel(player.getUUID());
+            var data = ContractSavedData.get(player.server);
+            data.discovery.cancel(player.getUUID());
+            data.networkWaiting.remove(player.getUUID());
             ContractAmbushes.resetTravel(player.server, player.getUUID());
         }
     }
@@ -55,6 +57,7 @@ public final class ContractEvents {
     public static void serverTick(ServerTickEvent.Post event) {
         ContractSavedData data = ContractSavedData.get(event.getServer());
         data.discovery.tick(event.getServer().overworld(), data);
+        CrystalNetwork.tick(event.getServer().overworld(), data);
         data.expireDue(event.getServer());
     }
 
