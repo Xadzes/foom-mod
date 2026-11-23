@@ -18,7 +18,8 @@ import net.minecraft.world.phys.Vec3;
 public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
     private static final ResourceLocation TEXTURE =
             ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, "textures/entity/caterpillar.png");
-    private static final float MAX_SWAY = 0.05F;
+    private static final float MAX_SWAY = 0.035F;
+    private static final float SWAY_PHASE_SPEED = 0.625F;
     private static final float MAX_HEAD_TURN = 65.0F;
     private static final float REAR_LOOK_START = 120.0F;
     private static final float SEGMENT_PHASE = Mth.TWO_PI / 3.0F;
@@ -55,7 +56,7 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
             CaterpillarVariant variant = caterpillar.getVariant();
             int traits = caterpillar.getVisualTraitMask();
             float sway = MAX_SWAY * Mth.clamp(caterpillar.walkAnimation.speed(partialTick) * 2.0F, 0.0F, 1.0F);
-            float phase = caterpillar.walkAnimation.position(partialTick) * 1.25F;
+            float phase = caterpillar.walkAnimation.position(partialTick) * SWAY_PHASE_SPEED;
 
             poses.pushPose();
             poses.mulPose(Axis.YP.rotationDegrees(headRotation));

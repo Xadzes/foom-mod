@@ -3,6 +3,8 @@ package com.foom;
 import com.foom.contract.ContractNetwork;
 import com.foom.contract.SealedCargo;
 import com.foom.entity.Caterpillar;
+import com.foom.entity.Crystallix;
+import com.foom.entity.CrystallixShard;
 import com.foom.item.CargoModuleItem;
 import com.foom.item.CargoModuleItem.Type;
 import com.foom.item.MagicCrystalItem;
@@ -34,7 +36,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class Foom {
     public static final String MOD_ID = "foom";
     public static final GameRules.Key<GameRules.BooleanValue> CATERPILLAR_CLEARS_VEGETATION = GameRules.register(
-            "foomCaterpillarClearsVegetation", GameRules.Category.MOBS, GameRules.BooleanValue.create(false));
+            "foomCaterpillarClearsVegetation", GameRules.Category.MOBS, GameRules.BooleanValue.create(true));
 
     private static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
             DeferredRegister.create(Registries.ENTITY_TYPE, MOD_ID);
@@ -47,10 +49,26 @@ public final class Foom {
                     .sized(Caterpillar.HEAD_WIDTH, Caterpillar.HEAD_HEIGHT)
                     .passengerAttachments(new Vec3(0.0, Caterpillar.HEAD_HEIGHT, -0.48))
                     .build(id.toString()));
+    public static final DeferredHolder<EntityType<?>, EntityType<Crystallix>> CRYSTALLIX =
+            ENTITY_TYPES.register("crystallix", id -> EntityType.Builder
+                    .of(Crystallix::new, MobCategory.MONSTER)
+                    .sized(Crystallix.HEAD_WIDTH, Crystallix.HEAD_HEIGHT)
+                    .build(id.toString()));
+    public static final DeferredHolder<EntityType<?>, EntityType<CrystallixShard>> CRYSTALLIX_SHARD =
+            ENTITY_TYPES.register("crystallix_shard", id -> EntityType.Builder
+                    .of(CrystallixShard::new, MobCategory.MISC)
+                    .sized(0.2F, 0.2F)
+                    .noSave()
+                    .clientTrackingRange(4)
+                    .updateInterval(1)
+                    .build(id.toString()));
 
     public static final DeferredItem<DeferredSpawnEggItem> CATERPILLAR_SPAWN_EGG =
             ITEMS.register("caterpillar_spawn_egg", () -> new DeferredSpawnEggItem(
                     CATERPILLAR, 0x657B2E, 0xDFCCA0, new Item.Properties()));
+    public static final DeferredItem<DeferredSpawnEggItem> CRYSTALLIX_SPAWN_EGG =
+            ITEMS.register("crystallix_spawn_egg", () -> new DeferredSpawnEggItem(
+                    CRYSTALLIX, 0x3A2638, 0x7DE8E4, new Item.Properties()));
 
     // Preserve the original item ID so already packed modules also become wooden modules.
     public static final DeferredItem<CargoModuleItem> CARGO_MODULE =
@@ -85,16 +103,20 @@ public final class Foom {
 
     private static void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(CATERPILLAR.get(), Caterpillar.createAttributes().build());
+        event.put(CRYSTALLIX.get(), Crystallix.createAttributes().build());
     }
 
     private static void registerSpawnPlacements(RegisterSpawnPlacementsEvent event) {
         event.register(CATERPILLAR.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 Animal::checkAnimalSpawnRules, RegisterSpawnPlacementsEvent.Operation.REPLACE);
+        event.register(CRYSTALLIX.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                net.minecraft.world.entity.monster.Monster::checkMonsterSpawnRules, RegisterSpawnPlacementsEvent.Operation.REPLACE);
     }
 
     private static void addCreativeItems(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey().equals(CreativeModeTabs.SPAWN_EGGS)) {
             event.accept(CATERPILLAR_SPAWN_EGG.get());
+            event.accept(CRYSTALLIX_SPAWN_EGG.get());
         } else if (event.getTabKey().equals(CreativeModeTabs.TOOLS_AND_UTILITIES)) {
             event.accept(CARGO_MODULE.get());
             event.accept(IRON_CARGO_MODULE.get());
