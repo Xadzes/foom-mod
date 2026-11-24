@@ -132,6 +132,11 @@ public final class CaterpillarEquipment {
     }
 
     public boolean canInstall(Address address, ItemStack stack) {
+        if (mount.isBaby()) return false;
+        var cargo = CaterpillarCargo.validType(stack);
+        if (mount.genome().has(CaterpillarGenome.Organ.WINGS) && cargo != null && cargo != com.foom.item.CargoModuleItem.Type.WOOD) {
+            return false;
+        }
         Segment segment = layout().segment(address.segment());
         Mount target = segment == null ? null : segment.mount(address.point());
         if (target == null || !target.editable() || stack.isEmpty()
@@ -147,6 +152,25 @@ public final class CaterpillarEquipment {
             }
         }
         return true;
+    }
+
+    int sprintLoadPercent() {
+        double occupied = 0;
+        int capacity = 0;
+        for (int segment = 0; segment < mount.getSegmentCount(); segment++) {
+            var module = cargo(segment);
+            if (module == null) continue;
+            int slots = module.type().capacity();
+            capacity += slots;
+            for (int slot = 0; slot < slots; slot++) {
+                ItemStack stack = module.getItem(slot);
+                if (!stack.isEmpty()) occupied += (double) stack.getCount() / stack.getMaxStackSize();
+            }
+            occupied += com.foom.contract.SealedCargo.volume(module.contractCargo());
+        }
+        if (capacity == 0 || occupied == 0) return 100;
+        if (occupied * 3 <= capacity) return 115;
+        return occupied * 3 <= capacity * 2 ? 135 : 160;
     }
 
     private boolean occupied(Segment segment, Point point) {

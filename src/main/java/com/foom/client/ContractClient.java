@@ -169,6 +169,10 @@ public final class ContractClient {
         interactionQueued = false;
     }
 
+    static boolean hasDeliveryHud() {
+        return hudVisible && view != null && view.marker() == Marker.RECIPIENT;
+    }
+
     private static void renderHud(GuiGraphics graphics, float partialTick) {
         Minecraft minecraft = Minecraft.getInstance();
         if (!hudVisible || minecraft.options.hideGui || minecraft.player == null) {

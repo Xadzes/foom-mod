@@ -21,14 +21,13 @@ final class CaterpillarTaming {
         if (caterpillar.isTame()) {
             return heal(caterpillar, player, held, crystal);
         }
-        int requiredTier = caterpillar instanceof BoneGuardianFoom ? 3
-                : Math.max(1, caterpillar.getSegmentCount() - Caterpillar.MIN_BODY_SEGMENTS + 1);
+        int requiredTier = requiredTier(caterpillar);
         if (crystal.tier() < requiredTier) {
             return InteractionResult.PASS;
         }
         if (!caterpillar.level().isClientSide()) {
             player.setItemInHand(hand, held.copyWithCount(held.getCount() - 1));
-            boolean success = caterpillar.getRandom().nextInt(10) < CHANCES_OUT_OF_TEN[requiredTier - 1]
+            boolean success = successfulRoll(caterpillar, caterpillar.getRandom())
                     && !EventHooks.onAnimalTame(caterpillar, player);
             caterpillar.playCaterpillarSound(FoomSounds.EAT.get(), 0.45F);
             if (success) {
@@ -39,6 +38,15 @@ final class CaterpillarTaming {
             caterpillar.level().broadcastEntityEvent(caterpillar, success ? (byte) 7 : (byte) 6);
         }
         return InteractionResult.sidedSuccess(caterpillar.level().isClientSide());
+    }
+
+    static int requiredTier(Caterpillar caterpillar) {
+        return caterpillar instanceof BoneGuardianFoom || caterpillar.hasBombardierOrgan() ? 3
+                : Math.max(1, caterpillar.getSegmentCount() - Caterpillar.MIN_BODY_SEGMENTS + 1);
+    }
+
+    static boolean successfulRoll(Caterpillar caterpillar, net.minecraft.util.RandomSource random) {
+        return random.nextInt(10) < (caterpillar.hasBombardierOrgan() ? 1 : CHANCES_OUT_OF_TEN[requiredTier(caterpillar) - 1]);
     }
 
     private static InteractionResult heal(Caterpillar caterpillar, Player player, ItemStack held, MagicCrystalItem crystal) {

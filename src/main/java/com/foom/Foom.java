@@ -128,6 +128,7 @@ public final class Foom {
 
     public Foom(IEventBus modBus, net.neoforged.fml.ModContainer container) {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, FoomClientConfig.SPEC);
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, FoomGeneticsConfig.SPEC);
         ENTITY_TYPES.register(modBus);
         ITEMS.register(modBus);
         MENUS.register(modBus);
@@ -139,6 +140,7 @@ public final class Foom {
         modBus.addListener(Foom::registerAttributes);
         modBus.addListener(Foom::registerSpawnPlacements);
         modBus.addListener(ContractNetwork::register);
+        modBus.addListener(com.foom.entity.CaterpillarRidingInput::register);
         modBus.addListener(com.foom.contract.GuideNetwork::register);
     }
 

@@ -5,6 +5,7 @@ import static com.foom.entity.CaterpillarGenome.Organ.*;
 import com.foom.entity.CaterpillarGenome;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
@@ -51,10 +52,6 @@ final class CaterpillarOrganModel {
                     PartPose.offset(side * 7.74F, 21.6F, 1.15F));
             add(parts, "electric" + suffix, crystal(1.6F, 3.7F),
                     PartPose.offsetAndRotation(side * 6.97F, 12.3F, -2.84F, 0.19F, 0, -side * 0.25F));
-            add(parts, "spring" + suffix, box()
-                    .addBox(-0.84F, -1.85F, -0.94F, 1.68F, 3.35F, 1.88F)
-                    .addBox(-1.12F, -3.15F, -2.35F, 2.24F, 1.25F, 3.6F),
-                    PartPose.offsetAndRotation(side * 6.5F, 3.2F, -3.2F, 0.62F, 0, -side * 0.21F));
             add(parts, "wing" + suffix, box()
                     .addBox(side < 0 ? -13.5F : 0, -0.24F, -1.5F, 13.5F, 0.48F, 6.0F)
                     .addBox(side < 0 ? -19.0F : 12.8F, -0.19F, -1.1F, 6.2F, 0.38F, 4.3F)
@@ -65,6 +62,18 @@ final class CaterpillarOrganModel {
                     .addBox(side < 0 ? -13.35F : 2.9F, 0.19F, -1.24F, 10.45F, 0.28F, 0.55F),
                     PartPose.offsetAndRotation(side * 7.72F, 14.2F, 1.3F, 0.12F, side * 0.19F, side * 0.47F));
         }
+        var tail = add(parts, "spring_tail", box()
+                .addBox(-2.35F, -1.21F, -3.9F, 4.7F, 2.95F, 4.25F)
+                .addBox(-1.68F, 1.51F, -2.75F, 3.36F, 0.58F, 2.25F),
+                PartPose.offset(0, 5.5F, -5.4F));
+        var flex = add(tail, "flex", box()
+                .addBox(-1.84F, -1.08F, -3.35F, 3.68F, 2.35F, 3.6F)
+                .addBox(-1.70F, 1.13F, -2.9F, 3.4F, 0.46F, 1.15F),
+                PartPose.offset(0, 0, -3.64F));
+        add(flex, "tip", box()
+                .addBox(-1.23F, -0.75F, -2.46F, 2.46F, 1.64F, 2.65F)
+                .addBox(-1.42F, -0.96F, -2.56F, 2.84F, 1.05F, 1.3F),
+                PartPose.offset(0, 0, -3.1F));
         add(parts, "symbiont", crystal(3.35F, 6.3F),
                 PartPose.offsetAndRotation(0, 14.2F, -1.0F, 0.24F, 0.52F, 0));
         add(parts, "camouflage", box()
@@ -76,36 +85,79 @@ final class CaterpillarOrganModel {
         root = LayerDefinition.create(mesh, 128, 64).bakeRoot();
     }
 
-    void head(PoseStack pose, VertexConsumer buffer, int light, int overlay, CaterpillarGenome genome) {
+    void head(PoseStack pose, VertexConsumer buffer, int light, int overlay, CaterpillarGenome genome, CaterpillarMotion motion) {
         if (genome.has(GILLS)) pair("gill", pose, buffer, light, overlay, 0xFFDB837C);
         if (genome.has(SCANNER)) {
+            pose.pushPose();
+            if (motion.petting() > 0) {
+                pose.translate(0, 1, 2.45 / 16);
+                pose.mulPose(Axis.XP.rotation(-0.48F * motion.petting()));
+                pose.mulPose(Axis.ZP.rotation(0.052F * motion.pettingWave()));
+                pose.translate(0, -1, -2.45 / 16);
+            }
             pair("scanner", pose, buffer, light, overlay, 0xFF48A9A9);
-            if (genome.has(GLOW_TIPS)) pair("glow_scan", pose, buffer, LightTexture.FULL_BRIGHT, overlay, 0xFFCCFFF0);
+            if (motion.scan() > 0) {
+                int pulse = net.minecraft.util.Mth.color(0.35F + motion.scan() * 0.45F, 1, 0.94F) | 0xFF000000;
+                pair("glow_scan", pose, buffer, LightTexture.FULL_BRIGHT, overlay, pulse);
+            } else if (motion.antennaGlow() != 0) {
+                pair("glow_scan", pose, buffer, LightTexture.FULL_BRIGHT, overlay, motion.antennaGlow());
+            }
+            pose.popPose();
         }
     }
 
     void segment(PoseStack pose, VertexConsumer buffer, int light, int overlay, CaterpillarGenome genome,
-                 int index, int count, int symbiontSegment, boolean top, boolean left, boolean right) {
+                 int index, int count, int symbiontSegment, boolean top, boolean left, boolean right, CaterpillarMotion motion) {
         if (genome.has(ARMOR)) {
             if (!left) draw("armor_left", pose, buffer, light, overlay, 0xFF9E849F);
             if (!right) draw("armor_right", pose, buffer, light, overlay, 0xFFAE97AF);
         }
         if (genome.has(CAMOUFLAGE)) draw("camouflage", pose, buffer, light, overlay, 0xFF52653D);
-        if (genome.has(FINS)) pair("fin", pose, buffer, light, overlay, 0xFF6BBBAB);
-        if (genome.has(FRONT_CLAWS) && index == 0) pair("claw", pose, buffer, light, overlay, 0xFFAD7A5E);
-        if (genome.has(SPRING_LEGS) && index == count - 1) pair("spring", pose, buffer, light, overlay, 0xFF664961);
+        if (genome.has(FINS)) {
+            var leftFin = root.getChild("fin_left");
+            var rightFin = root.getChild("fin_right");
+            leftFin.yRot = -0.46F - motion.stroke() * 0.47F;
+            rightFin.yRot = 0.46F + motion.stroke() * 0.47F;
+            leftFin.zRot = 0.12F + motion.stroke() * 0.31F;
+            rightFin.zRot = -0.12F - motion.stroke() * 0.31F;
+            pair("fin", pose, buffer, light, overlay, 0xFF6BBBAB);
+        }
+        if (genome.has(FRONT_CLAWS) && index == 0) {
+            root.getChild("claw_left").xRot = motion.claw();
+            root.getChild("claw_right").xRot = motion.claw();
+            pair("claw", pose, buffer, light, overlay, 0xFFAD7A5E);
+        }
+        if (genome.has(SPRING_LEGS) && index == count - 1) {
+            var tail = root.getChild("spring_tail");
+            var flex = tail.getChild("flex");
+            tail.xRot = -0.22F - 0.44F * motion.springCompress() + 0.25F * motion.springRelease()
+                    + 0.22F * motion.springAir() - 0.25F * motion.springLand();
+            tail.yRot = motion.roll() * -0.34F;
+            flex.xRot = -0.24F + 0.45F * motion.springCompress() + 0.22F * motion.springRelease()
+                    + 0.19F * motion.springAir();
+            flex.getChild("tip").xRot = -0.43F + 0.52F * motion.springCompress() + 0.36F * motion.springRelease();
+            tail.render(pose, buffer, light, overlay, 0xFF86646D);
+        }
         if (genome.has(WINGS) && index < 2) {
+            for (String wing : new String[]{"wing", "wing_spar"}) {
+                root.getChild(wing + "_left").zRot = motion.wings();
+                root.getChild(wing + "_right").zRot = -motion.wings();
+            }
             pair("wing", pose, buffer, light, overlay, index == 0 ? 0xFFA383DE : 0xFFBF95E3);
             pair("wing_spar", pose, buffer, light, overlay, 0xFF674E9F);
         }
         if (genome.has(ELECTRIC_SPINES) && index % 2 == 0) {
-            if (!left) draw("electric_left", pose, buffer, light, overlay, 0xFFA3B2FF);
-            if (!right) draw("electric_right", pose, buffer, light, overlay, 0xFF84DDFF);
+            int electricLight = LightTexture.pack(Math.max(LightTexture.block(light), (int) (motion.shock() * 15)),
+                    LightTexture.sky(light));
+            if (!left) draw("electric_left", pose, buffer, electricLight, overlay, 0xFFA3B2FF);
+            if (!right) draw("electric_right", pose, buffer, electricLight, overlay, 0xFF84DDFF);
         }
         if (index == symbiontSegment) {
             pose.pushPose();
             if (top) pose.translate(0, 0.04, -0.38);
-            draw("symbiont", pose, buffer, light, overlay, 0xFF54E7C1);
+            int crystalLight = LightTexture.pack(Math.max(LightTexture.block(light), (int) (6 + motion.heal() * 9)),
+                    LightTexture.sky(light));
+            draw("symbiont", pose, buffer, crystalLight, overlay, 0xFF54E7C1);
             pose.popPose();
         }
     }

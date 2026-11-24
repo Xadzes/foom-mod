@@ -48,4 +48,13 @@ public record CaterpillarStats(double health, double land, double swim, double d
     }
 
     public static double equippedFlightSpeed() { return 0.34; }
+    public static double naturalFlightSpeed() { return 0.43; }
+
+    static float sprintMultiplier(CaterpillarGenome.Form form) {
+        return form == CaterpillarGenome.Form.SPRINTER ? 1.45F : 1.25F;
+    }
+
+    static int sprintDrainPerSecond(CaterpillarGenome.Form form) {
+        return form == CaterpillarGenome.Form.SPRINTER ? 3 : 5;
+    }
 }

@@ -83,7 +83,7 @@ final class CaterpillarAppearance {
         int fixed = genome.form().fixedSegments;
         if (fixed != 0 && (hasEquipmentPast(tag, "CargoModules", fixed)
                 || hasEquipmentPast(tag, "MountedEquipment", fixed))) {
-            genome = new CaterpillarGenome(genome.body(), CaterpillarGenome.Form.LAND, genome.organs(), genome.scale());
+            genome = genome.withForm(CaterpillarGenome.Form.LAND);
         }
         caterpillar.setGenome(genome);
     }

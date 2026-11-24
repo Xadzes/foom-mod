@@ -69,7 +69,7 @@ final class EquipmentScreen extends AbstractContainerScreen<EquipmentMenu> {
         refreshButtons();
     }
 
-    private void sendButton(int id) {
+    void sendButton(int id) {
         if (minecraft.gameMode != null) {
             minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id);
         }

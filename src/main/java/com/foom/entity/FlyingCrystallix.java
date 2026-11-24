@@ -48,7 +48,12 @@ public final class FlyingCrystallix extends Phantom {
     @Override
     protected void registerGoals() {
         targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, true, false,
-                this::isCombatTarget));
+                this::isCombatTarget) {
+            @Override
+            public boolean canContinueToUse() {
+                return isCombatTarget(getTarget()) && super.canContinueToUse();
+            }
+        });
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -71,7 +76,8 @@ public final class FlyingCrystallix extends Phantom {
     }
 
     boolean isCombatTarget(@Nullable LivingEntity target) {
-        return target != null && target.isAlive() && !Crystallix.isCrystallix(target) && canAttack(target);
+        return target != null && target.isAlive() && !Crystallix.isCrystallix(target) && canAttack(target)
+                && CaterpillarTargets.visibleToCrystallix(this, target, getAttributeValue(Attributes.FOLLOW_RANGE));
     }
 
     boolean tryShoot(LivingEntity target) {

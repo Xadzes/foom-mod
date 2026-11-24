@@ -17,7 +17,6 @@ import net.minecraft.world.phys.Vec3;
 final class CaterpillarDefense {
     private static final int SCAN_PERIOD = 10;
     private static final int HORN_CHARGE_TIME = 6;
-    private static final double SPIKE_RANGE = 2.5;
     private static final double HORN_RANGE = 12.0;
     private static final double GUARDIAN_RANGE = 3.0;
     private static final double HERD_RANGE = 12.0;
@@ -37,8 +36,10 @@ final class CaterpillarDefense {
     }
 
     boolean defending() {
-        return threat != null && threat.isAlive() && (canShoot() || spikes());
+        return hasThreat() && guardian;
     }
+
+    boolean hasThreat() { return threat != null && threat.isAlive(); }
 
     void tick(ServerLevel level) {
         long now = level.getGameTime();
@@ -67,7 +68,7 @@ final class CaterpillarDefense {
             return;
         }
 
-        if (now + HORN_CHARGE_TIME < nextAttack || !canShoot() && now < nextAttack) {
+        if (!guardian || now + HORN_CHARGE_TIME < nextAttack) {
             cancelCharge();
             return;
         }
@@ -75,11 +76,12 @@ final class CaterpillarDefense {
             cancelCharge();
             if (now >= nextAttack) {
                 mount.doHurtTarget(threat);
+                mount.abilities().reveal();
                 nextAttack = now + CaterpillarStats.defenseCooldown(mount);
             }
             return;
         }
-        if (!canShoot() || !shotInReach(threat)) {
+        if (!shotInReach(threat)) {
             cancelCharge();
             return;
         }
@@ -87,11 +89,19 @@ final class CaterpillarDefense {
             chargingTarget = threat;
             mount.setHornsCharged(true);
             releaseAt = Math.max(now + HORN_CHARGE_TIME, nextAttack);
+            if (guardian) mount.playSound(net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_RESONATE, 0.38F, 0.64F);
         } else if (now >= releaseAt) {
+            Vec3 origin = shotOrigin();
             cancelCharge();
             float damage = CaterpillarStats.defenseShotDamage(mount);
-            if (CrystallixShard.fireDefense(level, mount, threat, shotOrigin(), damage)) {
+            if (CrystallixShard.fireDefense(level, mount, threat, origin, damage)) {
+                mount.abilities().reveal();
                 nextAttack = now + CaterpillarStats.defenseCooldown(mount);
+                if (mount instanceof BoneGuardianFoom stinger) {
+                    stinger.shotReleased();
+                    level.playSound(null, origin.x, origin.y, origin.z, net.minecraft.sounds.SoundEvents.CROSSBOW_SHOOT,
+                            mount.getSoundSource(), 0.52F, 0.77F);
+                }
             }
         }
     }
@@ -126,35 +136,8 @@ final class CaterpillarDefense {
         return ally.getLastHurtByMob() == enemy && ally.tickCount - ally.getLastHurtByMobTimestamp() <= 100;
     }
 
-    private boolean canFight() {
-        return spikes() || canShoot();
-    }
-
-    private boolean spikes() {
-        return !guardian && mount.hasVisualTrait(CaterpillarVisualTrait.SIDE_SPIKES);
-    }
-
-    private boolean canShoot() {
-        return guardian || mount.hasVisualTrait(CaterpillarVisualTrait.CRYSTAL_HORNS);
-    }
-
     private boolean meleeInReach(LivingEntity enemy) {
-        double reach = guardian ? GUARDIAN_RANGE : SPIKE_RANGE;
-        if (!guardian && !spikes()) {
-            return false;
-        }
-        if (mount.distanceToSqr(enemy) <= reach * reach && clear(mount.getEyePosition(), enemy)) {
-            return true;
-        }
-        if (spikes()) {
-            for (int segment = 0; segment < mount.getSegmentCount(); segment++) {
-                Vec3 part = mount.getSegmentPosition(segment, 1.0F);
-                if (part.distanceToSqr(enemy.position()) <= reach * reach && clear(part.add(0, 1, 0), enemy)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return mount.distanceToSqr(enemy) <= GUARDIAN_RANGE * GUARDIAN_RANGE && clear(mount.getEyePosition(), enemy);
     }
 
     private Vec3 shotOrigin() {
@@ -224,9 +207,9 @@ final class CaterpillarDefense {
             if (target == null || mount.isVehicle()) {
                 return;
             }
-            if (defense.canFight()) {
+            if (defense.guardian) {
                 mount.getLookControl().setLookAt(target);
-                if (defense.meleeInReach(target) || defense.canShoot() && defense.shotInReach(target)) {
+                if (defense.meleeInReach(target) || defense.shotInReach(target)) {
                     mount.getNavigation().stop();
                     return;
                 }
@@ -235,7 +218,7 @@ final class CaterpillarDefense {
                 return;
             }
             nextPath = adjustedTickDelay(12);
-            if (defense.canFight()) {
+            if (defense.guardian) {
                 mount.getNavigation().moveTo(target, 1.0);
             } else {
                 Vec3 escape = DefaultRandomPos.getPosAway(mount, 9, 4, target.position());

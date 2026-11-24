@@ -69,12 +69,12 @@ public final class CaterpillarEvolutionChecks {
         near(helper, seat.y, Caterpillar.HEAD_HEIGHT * 0.85, "Seat height");
         near(helper, seat.horizontalDistance(), 0.48 * 0.85, "Seat position under narrow body");
 
-        var armored = new CaterpillarGenome(Body.LARGE, Form.AQUATIC, Organ.ARMOR.bit(), 1.15F);
+        var armored = new CaterpillarGenome(Body.LARGE, Form.ARMORED, 0, 1.15F);
         foom.setGenome(armored);
         foom.setSegmentCounts(5, 5);
-        helper.assertTrue(foom.getSegmentCount() == 1, "Aquatic length is not fixed");
+        helper.assertTrue(foom.getSegmentCount() == 5, "Armored length should remain flexible");
         near(helper, foom.getAttributeValue(Attributes.MOVEMENT_SPEED), 0.22 * 0.75, "Armored ground speed");
-        near(helper, foom.getAttributeValue(NeoForgeMod.SWIM_SPEED), 1.20, "Aquatic armor and fins");
+        near(helper, foom.getAttributeValue(NeoForgeMod.SWIM_SPEED), 0.85, "Armored swim speed");
         near(helper, foom.getAttributeValue(Attributes.ATTACK_DAMAGE), 3.15, "Large body melee damage");
         near(helper, foom.getMaxHealth(), 24, "Large armored maximum health");
         foom.setHealth(23);
@@ -84,6 +84,11 @@ public final class CaterpillarEvolutionChecks {
         helper.assertTrue(foom.genome().equals(armored), "Loaded genome changed");
         near(helper, foom.getMaxHealth(), 24, "Modifiers accumulated after repeat loads");
         near(helper, foom.getHealth(), 23, "Load truncated health above the legacy maximum");
+
+        foom.setGenome(new CaterpillarGenome(Body.STANDARD, Form.AQUATIC, Organ.ARMOR.bit(), 1));
+        foom.setSegmentCounts(5, 5);
+        helper.assertTrue(foom.getSegmentCount() == 1 && !foom.genome().has(Organ.ARMOR), "Invalid aquatic anatomy");
+        near(helper, foom.getAttributeValue(NeoForgeMod.SWIM_SPEED), 1.35, "Fins swim speed");
 
         foom.setGenome(new CaterpillarGenome(Body.STANDARD, Form.FLYING, 0, 1));
         foom.setSegmentCounts(4, 5);

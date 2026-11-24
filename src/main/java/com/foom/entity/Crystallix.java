@@ -192,13 +192,14 @@ public final class Crystallix extends Monster {
 
             @Override
             public boolean canContinueToUse() {
-                return ambushContract == null && super.canContinueToUse();
+                return ambushContract == null && isCombatTarget(getTarget()) && super.canContinueToUse();
             }
         });
     }
 
     boolean isCombatTarget(@Nullable LivingEntity target) {
-        return target != null && !isCrystallix(target) && target.isAlive() && canAttack(target);
+        return target != null && !isCrystallix(target) && target.isAlive() && canAttack(target)
+                && (ambushContract != null || CaterpillarTargets.visibleToCrystallix(this, target, getAttributeValue(Attributes.FOLLOW_RANGE)));
     }
 
     static boolean isCrystallix(Entity entity) {
@@ -241,7 +242,8 @@ public final class Crystallix extends Monster {
     }
 
     private boolean inAmbushRange(LivingEntity candidate) {
-        return isCombatTarget(candidate) && distanceToSqr(candidate) <= 32 * 32;
+        return isCombatTarget(candidate) && distanceToSqr(candidate) <= 32 * 32
+                && CaterpillarTargets.visibleToCrystallix(this, candidate, 32);
     }
 
     @Override

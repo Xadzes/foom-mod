@@ -12,11 +12,11 @@ final class CaterpillarMounting {
     private CaterpillarMounting() {}
 
     static boolean canRide(Caterpillar caterpillar, Player player) {
-        return caterpillar.isSaddled() && caterpillar.isOwner(player);
+        return caterpillar.isSaddled() && !caterpillar.isBaby() && caterpillar.isOwner(player);
     }
 
     static InteractionResult interact(Caterpillar caterpillar, Player player, InteractionHand hand) {
-        if (!caterpillar.isOwner(player) || caterpillar.isVehicle()) {
+        if (!caterpillar.isOwner(player) || caterpillar.isBaby() || caterpillar.isVehicle()) {
             return InteractionResult.PASS;
         }
         ItemStack held = player.getItemInHand(hand);

@@ -103,7 +103,7 @@ final class CaterpillarTraitsModel {
     }
 
     void head(PoseStack poses, VertexConsumer buffer, int light, int overlay, int traits, int stemColor, int tipsColor,
-              int furColor, float antennaSway, float antennaPitch, boolean glow, boolean charged) {
+              int furColor, float antennaSway, float antennaPitch, int glowColor, boolean charged) {
         boolean horns = CaterpillarVisualTrait.CRYSTAL_HORNS.isSet(traits);
         if (CaterpillarVisualTrait.FLUFFY_CREST.isSet(traits)) {
             draw(horns ? "split_crest" : "head_crest", poses, buffer, light, overlay, furColor);
@@ -123,8 +123,8 @@ final class CaterpillarTraitsModel {
                 poses.pushPose();
                 antenna.translateAndRotate(poses);
                 antenna.getChild("stalk").render(poses, buffer, light, overlay, stemColor);
-                antenna.getChild("tip").render(poses, buffer, glow ? LightTexture.FULL_BRIGHT : light, overlay,
-                        glow ? 0xFFCCFFF0 : tipsColor);
+                antenna.getChild("tip").render(poses, buffer, glowColor != 0 ? LightTexture.FULL_BRIGHT : light, overlay,
+                        glowColor != 0 ? glowColor : tipsColor);
                 poses.popPose();
             }
         }

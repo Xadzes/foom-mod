@@ -25,6 +25,8 @@ import net.neoforged.neoforge.common.NeoForgeMod;
 public final class EquipmentMenu extends AbstractContainerMenu {
     public static final int OPEN_CARGO_BUTTON = 0;
     public static final int FIRST_SEGMENT_BUTTON = 1;
+    public static final int SCANNER_BUTTON = 100;
+    public static final int DIGGING_BUTTON = 101;
     public static final int WIDTH = 306;
     public static final int SELECTOR_X = 168;
     public static final int SELECTOR_Y = 30;
@@ -45,6 +47,7 @@ public final class EquipmentMenu extends AbstractContainerMenu {
     private final DataSlot landSpeed = DataSlot.standalone();
     private final DataSlot swimSpeed = DataSlot.standalone();
     private final DataSlot attackDamage = DataSlot.standalone();
+    private final DataSlot scannerSeconds = DataSlot.standalone();
     private final int equipmentY;
     private final int detailsY;
     private final int inventoryY;
@@ -103,6 +106,7 @@ public final class EquipmentMenu extends AbstractContainerMenu {
         addDataSlot(landSpeed);
         addDataSlot(swimSpeed);
         addDataSlot(attackDamage);
+        addDataSlot(scannerSeconds);
     }
 
     private static int rows(int entries, int columns) {
@@ -140,6 +144,7 @@ public final class EquipmentMenu extends AbstractContainerMenu {
     public double landSpeed() { return landSpeed.get() / 1000.0; }
     public double swimSpeed() { return swimSpeed.get() / 1000.0; }
     public double attackDamage() { return attackDamage.get() / 100.0; }
+    public int scannerSeconds() { return scannerSeconds.get(); }
 
     public List<EquipmentSlot> equipmentSlots() {
         return List.copyOf(equipmentSlots);
@@ -172,6 +177,7 @@ public final class EquipmentMenu extends AbstractContainerMenu {
             landSpeed.set((int) Math.round(mount.getAttributeValue(Attributes.MOVEMENT_SPEED) * 1000));
             swimSpeed.set((int) Math.round(mount.getAttributeValue(NeoForgeMod.SWIM_SPEED) * 1000));
             attackDamage.set((int) Math.round(mount.getAttributeValue(Attributes.ATTACK_DAMAGE) * 100));
+            scannerSeconds.set(mount.scannerSeconds());
         }
     }
 
@@ -183,6 +189,8 @@ public final class EquipmentMenu extends AbstractContainerMenu {
         if (id == OPEN_CARGO_BUTTON) {
             return !selectedCargo().isEmpty() && mount.equipment().openCargo(player, layout.segments().get(selectedIndex()).id());
         }
+        if (id == SCANNER_BUTTON) return mount.activateScanner(player);
+        if (id == DIGGING_BUTTON) return mount.toggleDigging(player);
         int index = id - FIRST_SEGMENT_BUTTON;
         if (index < 0 || index >= layout.segments().size()) {
             return false;

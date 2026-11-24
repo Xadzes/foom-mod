@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "source": "blockbench/assemblies/foom_base.bbmodel",
+  "texture": "blockbench/textures/bodies/caterpillar.png",
+  "originalAtlas": "src/main/resources/assets/foom/textures/entity/caterpillar.png",
+  "derived": "src/main/resources/assets/foom/anatomy/land.json",
+  "resolution": [128, 64],
+  "head": ["head_shell", "belly", "left_feet", "right_feet", "head_spots", "head_fur", "antennae", "antenna_tips"],
+  "face": ["mouth", "labrum", "left_jaw", "right_jaw", "ROUND"],
+  "segment": ["segment_shell", "belly", "left_feet", "right_feet", "front_spots", "rear_spots", "segment_fur"],
+  "anchors": {
+    "head": {"head_anchor":[0,0,0], "saddle_anchor":[0,14.45,-3.65], "rider_anchor":[0,15,-3.84], "antenna_pivot":[0,14.45,2.5], "mouth_anchor":[0,5.4,6.36]},
+    "segment": {"segment_front":[0,8,6.85], "segment_back":[0,8,-6.85], "dorsal_anchor":[0,14.5,0], "cargo_anchor":[0,14.5,0]}
+  },
+  "previewSegments": [
+    {"offset":-12.96,"scale":0.96},
+    {"offset":-25.92,"scale":0.84},
+    {"offset":-37.76,"scale":0.80}
+  ]
+}

@@ -47,4 +47,9 @@ public final class SealedCargo extends Item {
         return stack.is(Foom.SEALED_CARGO.get()) && stack.getCount() == 1
                 && stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().equals(manifest(contract));
     }
+
+    public static int volume(ItemStack stack) {
+        if (!stack.is(Foom.SEALED_CARGO.get())) return 0;
+        return Math.max(0, stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getInt("Volume"));
+    }
 }

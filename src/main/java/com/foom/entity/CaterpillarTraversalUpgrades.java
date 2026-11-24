@@ -22,14 +22,16 @@ final class CaterpillarTraversalUpgrades {
     }
 
     static boolean mountedFlight(Caterpillar mount) {
-        return mount.getControllingPassenger() instanceof Player && mount.equipment().hasUpgrade(Upgrade.ICARUS_WINGS);
+        return mount.getControllingPassenger() instanceof Player
+                && (CaterpillarFlight.eligible(mount) || mount.equipment().hasUpgrade(Upgrade.ICARUS_WINGS));
     }
 
     static boolean fly(Caterpillar mount, Vec3 input) {
-        if (!mountedFlight(mount)) {
+        if (!mountedFlight(mount) || mount.abilities().springMotion()) {
             return false;
         }
         var rider = mount.getControllingPassenger();
+        if (CaterpillarFlight.eligible(mount)) return CaterpillarFlight.ridden(mount, rider, input);
         if (mount.isControlledByLocalInstance()) {
             float yaw = rider.getYRot() * Mth.DEG_TO_RAD;
             float pitch = rider.getXRot() * Mth.DEG_TO_RAD;

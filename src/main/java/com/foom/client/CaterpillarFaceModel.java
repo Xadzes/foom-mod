@@ -14,8 +14,18 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.renderer.LightTexture;
 
 final class CaterpillarFaceModel {
+    // In model pixels. The socket flares out so the iris stays visible from the front and side.
+    private static final float IRIS_RECESS = -1.55F;
+    private static final int ECLIPSE_MARK = 0xFF08060B;
     private final ModelPart root;
     private final EnumMap<CaterpillarEyeShape, Eyes> eyes = new EnumMap<>(CaterpillarEyeShape.class);
+
+    CaterpillarFaceModel(ModelPart imported, CaterpillarFaceModel fallback) {
+        root = imported;
+        eyes.putAll(fallback.eyes);
+        var pair = root.getChild("ROUND");
+        eyes.put(CaterpillarEyeShape.ROUND, new Eyes(new Eye(pair.getChild("left")), new Eye(pair.getChild("right"))));
+    }
 
     CaterpillarFaceModel() {
         var mesh = new MeshDefinition();
@@ -72,31 +82,46 @@ final class CaterpillarFaceModel {
             case HOODED -> 3.17F;
             case ASYMMETRIC -> side < 0 ? 2.53F : 3.74F;
         };
-        var corner = add(pair, name, box(), PartPose.offsetAndRotation(side * 6.53F, 10.04F, 5.43F,
-                0, side * 0.90F, 0));
-        add(corner, "temple", box().addBox(-2.47F, -2.60F, -1.43F, 4.94F, 5.23F, 1.56F), PartPose.ZERO);
+        var corner = add(pair, name, box(), PartPose.offsetAndRotation(side * 6.45F, 10.04F, 5.38F,
+                0, side * 0.76F, 0));
+        add(corner, "temple", ring(6.90F, 5.56F, width + 1.48F, height + 0.81F,
+                -0.56F, 0.87F), PartPose.ZERO);
         float roll = shape == CaterpillarEyeShape.NARROW ? side * 0.13F : 0;
         var socket = add(corner, "socket", box(), PartPose.offsetAndRotation(0, 0, 0, 0, 0, roll));
-        add(socket, "well", disc(width + 0.43F, height + 0.43F, 0.07F, 0.17F), PartPose.ZERO);
-        add(socket, "iris", disc(width, height, 0.22F, 0.16F), PartPose.ZERO);
-        add(socket, "pupil", disc(width * 0.68F, height * 0.72F, 0.37F, 0.08F), PartPose.ZERO);
-        add(socket, "glint", box()
+        add(socket, "inner_wall", ring(width + 1.92F, height + 1.21F, width + 0.48F, height + 0.48F,
+                -1.73F, 0.86F), PartPose.ZERO);
+        add(socket, "bevel", ring(width + 1.92F, height + 1.21F, width + 1.31F, height + 0.75F,
+                -0.87F, 1.34F), PartPose.ZERO);
+        var lens = add(socket, "lens", box(), PartPose.offset(side * 0.15F, 0, IRIS_RECESS));
+        add(lens, "well", disc(width + 0.47F, height + 0.47F, 0.07F, 0.17F), PartPose.ZERO);
+        add(lens, "iris", disc(width, height, 0.22F, 0.16F), PartPose.ZERO);
+        add(lens, "pupil", disc(width * 0.68F, height * 0.72F, 0.37F, 0.08F), PartPose.ZERO);
+        float markDiameter = Math.min(width, height) * 0.47F;
+        add(lens, "eclipse_large", disc(markDiameter, markDiameter, 0.37F, 0.08F),
+                PartPose.offset(-side * width * 0.11F, -height * 0.08F, 0));
+        add(lens, "eclipse_small", disc(markDiameter * 0.52F, markDiameter * 0.52F, 0.37F, 0.08F),
+                PartPose.offset(side * width * 0.24F, height * 0.16F, 0));
+        add(lens, "glint", box()
                 .addBox(-0.56F, height * 0.15F - 0.13F, 0.45F, 0.56F, 0.34F, 0.045F), PartPose.ZERO);
-        add(socket, "rim", box()
-                .addBox(-width * 0.37F, height * 0.44F, 0.09F, width * 0.74F, 0.34F, 0.68F)
-                .addBox(-width * 0.37F, -height * 0.44F - 0.30F, 0.09F, width * 0.74F, 0.30F, 0.56F)
-                .addBox(-width * 0.52F - 0.22F, -height * 0.30F, 0.09F, 0.30F, height * 0.60F, 0.56F)
-                .addBox(width * 0.52F - 0.08F, -height * 0.30F, 0.09F, 0.30F, height * 0.60F, 0.56F),
-                PartPose.ZERO);
         add(socket, "hood", box()
                 .addBox(-width * 0.53F, 0.35F, -0.13F, width * 1.06F, height * 0.45F, 0.94F)
                 .addBox(-width * 0.39F, 0.23F, 0.56F, width * 0.78F, 0.27F, 0.27F), PartPose.ZERO);
-        add(socket, "lid", disc(width + 0.09F, height + 0.09F, 0.40F, 0.15F), PartPose.ZERO);
+        add(lens, "lid", disc(width + 0.09F, height + 0.09F, 0.40F, 0.15F), PartPose.ZERO);
         add(socket, "chitin", box()
                 .addBox(-width * 0.60F, -height * 0.57F, -0.21F, width * 1.2F, 0.64F, 0.82F)
                 .addBox(-width * 0.60F, -height * 0.24F, -0.15F, 0.40F, height * 0.88F, 0.95F)
                 .addBox(width * 0.60F - 0.4F, -height * 0.24F, -0.15F, 0.40F, height * 0.88F, 0.95F),
                 PartPose.ZERO);
+    }
+
+    static CubeListBuilder ring(float width, float height, float openingWidth, float openingHeight,
+                               float z, float depth) {
+        float side = (width - openingWidth) * 0.5F;
+        float edge = (height - openingHeight) * 0.5F;
+        return box().addBox(-width / 2, -height / 2, z, width, edge, depth)
+                .addBox(-width / 2, openingHeight / 2, z, width, edge, depth)
+                .addBox(-width / 2, -openingHeight / 2, z, side, openingHeight, depth)
+                .addBox(openingWidth / 2, -openingHeight / 2, z, side, openingHeight, depth);
     }
 
     private static CubeListBuilder disc(float width, float height, float z, float depth) {
@@ -109,12 +134,13 @@ final class CaterpillarFaceModel {
 
     void render(PoseStack poses, VertexConsumer buffer, int light, int overlay, CaterpillarEyeShape shape,
                 int shell, int mandibles, int iris, boolean eclipse, boolean bombardier, boolean diggingJaws,
-                CaterpillarMood mood) {
+                CaterpillarMood mood, CaterpillarMotion motion) {
         if (bombardier) {
             draw("throat", poses, buffer, light, overlay, 0xFF241324);
             draw("nozzle", poses, buffer, light, overlay, 0xFF722C44);
             draw("nozzle_rim", poses, buffer, light, overlay, 0xFFBD4866);
-            draw("ember", poses, buffer, LightTexture.pack(9, LightTexture.sky(light)), overlay, 0xFFEA6847);
+            int emission = (int) (9 + motion.bomb() * 6);
+            draw("ember", poses, buffer, LightTexture.pack(emission, LightTexture.sky(light)), overlay, 0xFFEA6847);
         } else {
             draw("mouth", poses, buffer, light, overlay, 0xFF312731);
             draw("labrum", poses, buffer, light, overlay, shell);
@@ -122,7 +148,9 @@ final class CaterpillarFaceModel {
                 poses.pushPose();
                 poses.translate(0, -0.13, -0.17);
                 poses.scale(1.28F, 1.35F, 1.42F);
+                poses.translate(-motion.dig() * 0.18F, 0, 0);
                 draw("left_jaw", poses, buffer, light, overlay, 0xFFC19869);
+                poses.translate(motion.dig() * 0.36F, 0, 0);
                 draw("right_jaw", poses, buffer, light, overlay, 0xFFC19869);
                 poses.popPose();
             } else {
@@ -156,28 +184,43 @@ final class CaterpillarFaceModel {
             anchor.getChild("temple").render(poses, buffer, light, overlay, shell);
             var socket = anchor.getChild("socket");
             socket.translateAndRotate(poses);
-            socket.getChild("well").render(poses, buffer, light, overlay, 0xFF332A36);
-            socket.getChild("rim").render(poses, buffer, light, overlay, shell);
-            socket.getChild("iris").render(poses, buffer, eyeLight, overlay, bombardier ? 0xFFEB584C : iris);
-            socket.getChild("pupil").render(poses, buffer, eyeLight, overlay, eclipse ? 0xFFC02739 : 0xFF201823);
-            if (shape != CaterpillarEyeShape.HOODED) {
-                socket.getChild("glint").render(poses, buffer, eyeLight, overlay, 0xFFFFE5CF);
-            }
+            socket.getChild("inner_wall").render(poses, buffer, light, overlay, shade(shell, 0.48F));
+            socket.getChild("bevel").render(poses, buffer, light, overlay, shade(shell, 0.72F));
             if ((shape == CaterpillarEyeShape.HOODED || bombardier) && mood != CaterpillarMood.FRIGHTENED) {
                 socket.getChild("hood").render(poses, buffer, light, overlay, bombardier ? 0xFF492635 : shell);
+            }
+            if (bombardier) {
+                socket.getChild("chitin").render(poses, buffer, light, overlay, 0xFF662F43);
+            }
+            var lens = socket.getChild("lens");
+            lens.translateAndRotate(poses);
+            lens.getChild("well").render(poses, buffer, light, overlay, 0xFF332A36);
+            lens.getChild("iris").render(poses, buffer, eyeLight, overlay, iris);
+            if (eclipse) {
+                lens.getChild("eclipse_large").render(poses, buffer, eyeLight, overlay, ECLIPSE_MARK);
+                lens.getChild("eclipse_small").render(poses, buffer, eyeLight, overlay, ECLIPSE_MARK);
+            } else {
+                lens.getChild("pupil").render(poses, buffer, eyeLight, overlay, 0xFF201823);
+                if (shape != CaterpillarEyeShape.HOODED) {
+                    lens.getChild("glint").render(poses, buffer, eyeLight, overlay, 0xFFFFE5CF);
+                }
             }
             if (mood == CaterpillarMood.DROWSY) {
                 poses.pushPose();
                 poses.translate(0, 0.045, 0);
                 poses.scale(1, 0.65F, 1);
-                socket.getChild("lid").render(poses, buffer, light, overlay, shell);
+                lens.getChild("lid").render(poses, buffer, light, overlay, shell);
                 poses.popPose();
-            }
-            if (bombardier) {
-                socket.getChild("chitin").render(poses, buffer, light, overlay, 0xFF662F43);
             }
             poses.popPose();
         }
+    }
+
+    private static int shade(int color, float amount) {
+        int red = (int) (((color >>> 16) & 255) * amount);
+        int green = (int) (((color >>> 8) & 255) * amount);
+        int blue = (int) ((color & 255) * amount);
+        return 0xFF000000 | red << 16 | green << 8 | blue;
     }
 
     private static CubeListBuilder box() {

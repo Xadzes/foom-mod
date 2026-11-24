@@ -1,0 +1,92 @@
+package com.foom.entity;
+
+import com.foom.Foom;
+import com.foom.economy.FoomEconomy;
+import com.foom.entity.CaterpillarGenome.Form;
+import com.foom.entity.CaterpillarGenome.Organ;
+import com.foom.entity.CaterpillarMarkings.Color;
+import com.foom.entity.CaterpillarMarkings.Pattern;
+import java.util.function.Supplier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.player.Player;
+
+final class CaterpillarInheritance {
+    private CaterpillarInheritance() {}
+
+    static boolean eligible(Caterpillar foom) {
+        return foom.getType() == Foom.CATERPILLAR.get() && foom.isAlive() && foom.isTame()
+                && foom.getOwnerUUID() != null && !foom.isBaby() && (foom.level().isClientSide() || foom.getAge() == 0)
+                && !foom.isVehicle() && !foom.hasContractCargo();
+    }
+
+    static InteractionResult feed(Caterpillar foom, Player player, InteractionHand hand) {
+        var stack = player.getItemInHand(hand);
+        boolean client = foom.level().isClientSide();
+        if (!player.isSecondaryUseActive() || player.isSpectator() || !foom.isOwner(player)
+                || !stack.is(FoomEconomy.LIVING_FOLIAGE.get()) || !eligible(foom)
+                || !client && !foom.canFallInLove()) return InteractionResult.PASS;
+        if (!client) {
+            stack.consume(1, player);
+            foom.setInLove(player);
+            foom.cueContent();
+            foom.playCaterpillarSound(com.foom.FoomSounds.EAT.get(), 0.45F);
+        }
+        return InteractionResult.sidedSuccess(client);
+    }
+
+    static boolean compatibleParents(Caterpillar first, Animal other) {
+        return other instanceof Caterpillar second && first != second && eligible(first) && eligible(second)
+                && first.getOwnerUUID().equals(second.getOwnerUUID());
+    }
+
+    static Caterpillar offspring(ServerLevel level, Caterpillar first, Caterpillar second) {
+        if (!compatibleParents(first, second)) return null;
+        var baby = Foom.CATERPILLAR.get().create(level);
+        if (baby == null) return null;
+        RandomSource random = first.getRandom();
+        var genome = inherit(first.genome(), second.genome(), random);
+        baby.setGenome(genome);
+        int maximum = pick(random, first.getMaxSegments(), second.getMaxSegments(),
+                () -> (random.nextBoolean() ? first.getMaxSegments() : second.getMaxSegments())
+                        + (random.nextBoolean() ? 1 : -1));
+        baby.setSegmentCounts(Caterpillar.MIN_BODY_SEGMENTS, maximum);
+        baby.setAppearance(pick(random, first.getVariant(), second.getVariant(), () -> CaterpillarVariant.random(random)),
+                pick(random, first.getVisualTraitMask(), second.getVisualTraitMask(), () -> CaterpillarAppearance.randomTraits(random)));
+        baby.setEyeShape(pick(random, first.getEyeShape(), second.getEyeShape(), () -> CaterpillarEyeShape.random(random)));
+        var temperaments = CaterpillarHabits.Temperament.values();
+        baby.setTemperament(pick(random, first.temperament(), second.temperament(),
+                () -> temperaments[random.nextInt(temperaments.length)]));
+        baby.setOwnerUUID(first.getOwnerUUID());
+        baby.setTame(true, false);
+        baby.setBaby(true);
+        baby.setHealth(baby.getMaxHealth());
+        return baby;
+    }
+
+    static CaterpillarGenome inherit(CaterpillarGenome first, CaterpillarGenome second, RandomSource random) {
+        Form form = pick(random, first.form(), second.form(),
+                () -> random.nextInt(4) == 0 ? CaterpillarGenome.randomSpecialForm(random) : Form.LAND);
+        Organ mutation = pick(random, first.mutation(), second.mutation(),
+                () -> random.nextBoolean() ? CaterpillarGenome.randomMutation(form, random) : null);
+        if (mutation != null && !CaterpillarGenome.compatible(form, mutation)) {
+            Organ other = mutation == first.mutation() ? second.mutation() : first.mutation();
+            mutation = other != null && CaterpillarGenome.compatible(form, other) ? other : null;
+        }
+        float scale = (first.scale() + second.scale()) / 2 + (random.nextFloat() - 0.5F) * 0.08F;
+        return new CaterpillarGenome(pick(random, first.body(), second.body(), () -> CaterpillarGenome.randomBody(random)),
+                form, mutation, scale, pick(random, first.pattern(), second.pattern(), () -> Pattern.random(random)),
+                pick(random, first.glowColor(), second.glowColor(), () -> Color.random(random)),
+                pick(random, first.eyeColor(), second.eyeColor(), () -> Color.random(random)));
+    }
+
+    private static <T> T pick(RandomSource random, T first, T second, Supplier<T> variation) {
+        int roll = random.nextInt(100);
+        if (roll < 45) return first;
+        if (roll < 90) return second;
+        return variation.get();
+    }
+}

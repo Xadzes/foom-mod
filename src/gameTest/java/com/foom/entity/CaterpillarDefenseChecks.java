@@ -29,11 +29,10 @@ public final class CaterpillarDefenseChecks {
     private static final String TEMPLATE = "caterpillar_check";
 
     @GameTest(template = TEMPLATE, timeoutTicks = 80)
-    public static void spikesOnlyDefendAndShareCooldownWithHorns(GameTestHelper helper) {
-        Caterpillar mount = helper.spawn(Foom.CATERPILLAR.get(), 2, 1, 4);
+    public static void guardianSharesCooldownBetweenMeleeAndStinger(GameTestHelper helper) {
+        Caterpillar mount = helper.spawn(Foom.BONE_GUARDIAN_FOOM.get(), 2, 1, 4);
         keepStill(mount);
-        int traits = CaterpillarVisualTrait.SIDE_SPIKES.bit() | CaterpillarVisualTrait.CRYSTAL_HORNS.bit();
-        mount.setAppearance(CaterpillarVariant.ECLIPSE, traits);
+        mount.tame(helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL));
         Crystallix enemy = helper.spawn(Foom.CRYSTALLIX.get(), 4, 1, 4);
         keepStill(enemy);
         mount.defense().tick(helper.getLevel());
@@ -41,34 +40,33 @@ public final class CaterpillarDefenseChecks {
         enemy.setTarget(mount);
         helper.runAfterDelay(10, () -> {
             mount.defense().tick(helper.getLevel());
-            helper.assertTrue(enemy.getHealth() == 11 && !mount.areHornsCharged(), "Melee was not prioritized in reach");
+            helper.assertTrue(enemy.getHealth() == 7 && !mount.areHornsCharged(), "Melee was not prioritized in reach");
             enemy.setPos(enemy.position().add(4, 0, 0));
             mount.defense().tick(helper.getLevel());
             helper.assertTrue(!mount.areHornsCharged(), "Horns bypassed shared melee cooldown");
             var saved = mount.saveWithoutId(new CompoundTag());
-            helper.assertTrue(saved.getInt("DefenseCooldown") == 40, "Shared cooldown did not save");
-            helper.runAfterDelay(34, () -> {
+            helper.assertTrue(saved.getInt("DefenseCooldown") == 50, "Shared cooldown did not save");
+            helper.runAfterDelay(44, () -> {
                 mount.defense().tick(helper.getLevel());
                 helper.assertTrue(mount.areHornsCharged(), "Horns did not start winding up in the final six ticks");
             });
-            helper.runAfterDelay(39, () -> {
+            helper.runAfterDelay(49, () -> {
                 mount.defense().tick(helper.getLevel());
-                helper.assertTrue(mount.areHornsCharged() && enemy.getHealth() == 11, "Horns released before 40 ticks");
+                helper.assertTrue(mount.areHornsCharged() && enemy.getHealth() == 7, "Stinger released before 50 ticks");
             });
-            helper.runAfterDelay(40, () -> {
+            helper.runAfterDelay(50, () -> {
                 mount.defense().tick(helper.getLevel());
-                helper.assertTrue(!mount.areHornsCharged() && mount.saveWithoutId(new CompoundTag()).getInt("DefenseCooldown") == 40,
-                        "Horns did not release after 40 ticks");
+                helper.assertTrue(!mount.areHornsCharged() && mount.saveWithoutId(new CompoundTag()).getInt("DefenseCooldown") == 50,
+                        "Stinger did not release after 50 ticks");
                 helper.succeed();
             });
         });
     }
 
     @GameTest(template = TEMPLATE, timeoutTicks = 60)
-    public static void hornsRespectWallsAndIgnoreOtherCreatures(GameTestHelper helper) {
-        Caterpillar mount = helper.spawn(Foom.CATERPILLAR.get(), 1, 1, 4);
+    public static void stingerRespectsWallsAndIgnoresOtherCreatures(GameTestHelper helper) {
+        Caterpillar mount = helper.spawn(Foom.BONE_GUARDIAN_FOOM.get(), 2, 1, 4);
         keepStill(mount);
-        mount.setAppearance(CaterpillarVariant.AZURE, CaterpillarVisualTrait.CRYSTAL_HORNS.bit());
         Caterpillar ally = helper.spawn(Foom.CATERPILLAR.get(), 8, 1, 6);
         keepStill(ally);
         Crystallix enemy = helper.spawn(Foom.CRYSTALLIX.get(), 8, 1, 4);
@@ -76,13 +74,15 @@ public final class CaterpillarDefenseChecks {
         var cow = helper.spawn(EntityType.COW, 5, 1, 4);
         keepStill(cow);
         enemy.setTarget(ally);
-        helper.setBlock(4, 1, 4, Blocks.STONE);
-        helper.setBlock(4, 2, 4, Blocks.STONE);
+        for (int y = 1; y <= 6; y++) {
+            for (int z = 2; z <= 6; z++) helper.setBlock(4, y, z, Blocks.STONE);
+        }
         var level = helper.getLevel();
         mount.defense().tick(level);
         helper.assertTrue(!mount.areHornsCharged(), "Horns charged through an opaque wall");
-        helper.setBlock(4, 1, 4, Blocks.AIR);
-        helper.setBlock(4, 2, 4, Blocks.AIR);
+        for (int y = 1; y <= 6; y++) {
+            for (int z = 2; z <= 6; z++) helper.setBlock(4, y, z, Blocks.AIR);
+        }
         mount.defense().tick(level);
         helper.assertTrue(mount.areHornsCharged(), "Horns did not signal charge to protect the herd");
         helper.runAfterDelay(6, () -> {
@@ -90,7 +90,7 @@ public final class CaterpillarDefenseChecks {
             helper.assertTrue(!mount.areHornsCharged(), "Horns stayed charged after the shot");
         });
         helper.runAfterDelay(22, () -> {
-            helper.assertTrue(enemy.getHealth() == 11 && cow.getHealth() == cow.getMaxHealth(),
+            helper.assertTrue(enemy.getHealth() == 7 && cow.getHealth() == cow.getMaxHealth(),
                     "Defensive projectile missed or harmed a non-Crystallix");
             helper.succeed();
         });
@@ -191,7 +191,7 @@ public final class CaterpillarDefenseChecks {
             guardian.defense().tick(level);
             helper.assertTrue(muzzle.y > guardian.getEyeY() && !guardian.areHornsCharged()
                     && level.getEntitiesOfClass(CrystallixShard.class, new net.minecraft.world.phys.AABB(muzzle, muzzle).inflate(0.15),
-                            shard -> shard.getOwner() == guardian).size() == 1,
+                            shard -> shard.getOwner() == guardian && shard.isGuardianShot()).size() == 1,
                     "Projectile did not spawn at the stinger");
         });
         helper.runAfterDelay(22, () -> {
@@ -201,20 +201,19 @@ public final class CaterpillarDefenseChecks {
     }
 
     @GameTest(template = TEMPLATE, timeoutTicks = 50)
-    public static void foomHornsDefendAgainstFlyingCrystallix(GameTestHelper helper) {
-        Caterpillar mount = helper.spawn(Foom.CATERPILLAR.get(), 1, 1, 4);
+    public static void guardianStingerDefendsAgainstFlyingCrystallix(GameTestHelper helper) {
+        Caterpillar mount = helper.spawn(Foom.BONE_GUARDIAN_FOOM.get(), 2, 1, 4);
         FlyingCrystallix enemy = helper.spawn(Foom.FLYING_CRYSTALLIX.get(), 8, 1, 4);
         keepStill(mount);
         keepStill(enemy);
-        mount.setAppearance(CaterpillarVariant.AZURE, CaterpillarVisualTrait.CRYSTAL_HORNS.bit());
         enemy.setTarget(mount);
         mount.defense().tick(helper.getLevel());
         helper.assertTrue(mount.areHornsCharged(), "Foom did not recognize the flying Crystallix as a threat");
         helper.runAfterDelay(6, () -> {
             mount.defense().tick(helper.getLevel());
             helper.runAfterDelay(20, () -> {
-                helper.assertTrue(enemy.getHealth() == 1.0F && !mount.areHornsCharged(),
-                        "Foom's horns did not hit the flying Crystallix");
+                helper.assertTrue(!enemy.isAlive() && !mount.areHornsCharged(),
+                        "The stinger did not hit the flying Crystallix");
                 helper.succeed();
             });
         });
@@ -223,19 +222,34 @@ public final class CaterpillarDefenseChecks {
     @GameTest(template = TEMPLATE)
     public static void wildGuardianSpawnsByAndDefendsHerd(GameTestHelper helper) {
         var level = helper.getLevel();
-        for (int x = -3; x <= 12; x++) {
-            for (int z = -3; z <= 12; z++) {
-                helper.setBlock(x, 0, z, Blocks.GRASS_BLOCK);
-            }
-        }
-        Caterpillar leader = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
+        buildGuardianPlatform(helper, Blocks.GRASS_BLOCK);
+        Caterpillar leader = helper.spawn(Foom.CATERPILLAR.get(), 4, 10, 4);
         keepStill(leader);
-        helper.assertTrue(GuardianHerd.spawnNear(leader, level), "No valid guardian position found by the herd");
-        var guardian = level.getEntitiesOfClass(BoneGuardianFoom.class, leader.getBoundingBox().inflate(8))
-                .stream().filter(candidate -> candidate.leader() == leader).findFirst().orElseThrow();
+        helper.assertTrue(spawnGuardianPairInDaylight(leader, level), "No valid guardian position found by the herd");
+        var pair = level.getEntitiesOfClass(BoneGuardianFoom.class, leader.getBoundingBox().inflate(8),
+                candidate -> candidate.leader() == leader);
+        helper.assertTrue(pair.size() == 2 && pair.get(0).getCoat() != pair.get(1).getCoat()
+                && !pair.get(0).getBoundingBox().intersects(pair.get(1).getBoundingBox()),
+                "Natural spawn did not produce two separate guards in different colors");
+        for (var member : pair) keepStill(member);
+        var guardian = pair.stream().filter(member -> member.getCoat() == BoneGuardianFoom.Coat.SLATE).findFirst().orElseThrow();
+        var saved = guardian.saveWithoutId(new CompoundTag());
+        helper.assertTrue(saved.hasUUID("HerdPartner") && !saved.getBoolean("GuardianPending"),
+                "A pair link was lost or a child requested another spawn");
+        var restored = Foom.BONE_GUARDIAN_FOOM.get().create(level);
+        restored.load(saved);
+        helper.assertTrue(restored.getCoat() == BoneGuardianFoom.Coat.SLATE && restored.leader() == leader,
+                "Guardian coloration or herd link was lost on reload");
+        var clientCopy = Foom.BONE_GUARDIAN_FOOM.get().create(level);
+        clientCopy.getEntityData().assignValues(guardian.getEntityData().getNonDefaultValues());
+        helper.assertTrue(clientCopy.getCoat() == BoneGuardianFoom.Coat.SLATE, "Slate coat was not synchronized");
+        saved.remove("GuardianCoat");
+        restored.load(saved);
+        helper.assertTrue(restored.getCoat() == BoneGuardianFoom.Coat.ASH, "A pre-coat save did not use the default appearance");
+        helper.assertTrue(!GuardianHerd.spawnNear(leader, level), "The herd produced a duplicate pair");
         helper.assertTrue(guardian.getSegmentCount() == 1, "Wrong wild guardian segment count");
         keepStill(guardian);
-        var enemy = helper.spawn(Foom.CRYSTALLIX.get(), 4, 1, 4);
+        var enemy = helper.spawn(Foom.CRYSTALLIX.get(), 4, 10, 4);
         keepStill(enemy);
         Vec3 towardLeader = leader.position().subtract(guardian.position()).multiply(1, 0, 1).normalize();
         enemy.setPos(guardian.position().add(towardLeader.scale(2.55)));
@@ -251,8 +265,67 @@ public final class CaterpillarDefenseChecks {
         helper.succeed();
     }
 
+    @GameTest(template = TEMPLATE)
+    public static void guardianPairRequiresTwoUnobstructedPositions(GameTestHelper helper) {
+        buildGuardianPlatform(helper, Blocks.STONE);
+        helper.setBlock(10, 9, 4, Blocks.GRASS_BLOCK);
+        helper.setBlock(4, 9, 10, Blocks.GRASS_BLOCK);
+        helper.setBlock(4, 11, 10, Blocks.STONE);
+        var leader = helper.spawn(Foom.CATERPILLAR.get(), 4, 10, 4);
+        keepStill(leader);
+        helper.assertTrue(!spawnGuardianPairInDaylight(leader, helper.getLevel())
+                && helper.getLevel().getEntitiesOfClass(BoneGuardianFoom.class, leader.getBoundingBox().inflate(8)).isEmpty(),
+                "A restricted site allowed half a pair or a guard inside blocks");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void guardianSpawnEggProducesOnlyOneGuardian(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        var floor = helper.absolutePos(new net.minecraft.core.BlockPos(4, 0, 4));
+        helper.setBlock(4, 0, 4, Blocks.GRASS_BLOCK);
+        var egg = new ItemStack(Foom.BONE_GUARDIAN_FOOM_SPAWN_EGG.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, egg);
+        var hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atBottomCenterOf(floor.above()),
+                net.minecraft.core.Direction.UP, floor, false);
+        helper.assertTrue(egg.useOn(new net.minecraft.world.item.context.UseOnContext(player, InteractionHand.MAIN_HAND,
+                hit)).consumesAction(), "Spawn egg went unused");
+        helper.runAfterDelay(4, () -> {
+            var center = Vec3.atBottomCenterOf(floor.above());
+            var spawned = helper.getLevel().getEntitiesOfClass(BoneGuardianFoom.class,
+                    new net.minecraft.world.phys.AABB(center, center).inflate(4));
+            helper.assertTrue(spawned.size() == 1, "The spawn egg did not produce exactly one guardian near the click");
+            var guardian = spawned.getFirst();
+            var saved = guardian.saveWithoutId(new CompoundTag());
+            helper.assertTrue(!saved.hasUUID("HerdPartner") && !saved.getBoolean("GuardianPending"),
+                    "A manually spawned guardian formed a pair");
+            helper.succeed();
+        });
+    }
+
     private static void keepStill(Mob mob) {
         mob.setNoAi(true);
         mob.setNoGravity(true);
+    }
+
+    private static boolean spawnGuardianPairInDaylight(Caterpillar leader, net.minecraft.server.level.ServerLevel level) {
+        long previousTime = level.getDayTime();
+        try {
+            level.setDayTime(6000);
+            level.updateSkyBrightness();
+            return GuardianHerd.spawnNear(leader, level);
+        } finally {
+            level.setDayTime(previousTime);
+            level.updateSkyBrightness();
+        }
+    }
+
+    private static void buildGuardianPlatform(GameTestHelper helper, net.minecraft.world.level.block.Block floor) {
+        for (int x = -3; x <= 12; x++) {
+            for (int z = -3; z <= 12; z++) {
+                helper.setBlock(x, 9, z, floor);
+                for (int y = 10; y <= 12; y++) helper.setBlock(x, y, z, Blocks.AIR);
+            }
+        }
     }
 }

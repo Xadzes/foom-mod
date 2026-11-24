@@ -203,3 +203,51 @@ idea {
         downloadJavadoc = true
     }
 }
+
+// Blockbench tools use the same Minecraft classes as the renderer, outside the shipped mod.
+sourceSets {
+    modelTools {
+        java.srcDir 'blockbench/tools/java'
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+tasks.register('captureFoomGeometry', JavaExec) {
+    dependsOn modelToolsClasses
+    classpath = sourceSets.modelTools.runtimeClasspath
+    mainClass = 'com.foom.client.Capture'
+    args layout.buildDirectory.file('blockbench/baked.json').get().asFile
+}
+['export', 'import', 'validate'].each { action ->
+    tasks.register(action + 'FoomModels', Exec) {
+        if (action == 'export') dependsOn 'captureFoomGeometry'
+        commandLine 'node', 'blockbench/tools/models.mjs', action
+    }
+}
+
+def modelProbeMod = container(net.neoforged.moddevgradle.dsl.ModModel).create(mod_id) {
+    sourceSet(sourceSets.main)
+    sourceSet(sourceSets.modelTools)
+}
+neoForge.runs {
+    modelProbe {
+        client()
+        gameDirectory = layout.buildDirectory.dir('blockbench/probe-client')
+        loadedMods.set([modelProbeMod])
+        systemProperty 'foom.probe.baseline', file('src/main/resources/assets/foom/anatomy/land.json').absolutePath
+    }
+}
+tasks.register('prepareFoomModelProbe', Exec) {
+    commandLine 'node', 'blockbench/tools/models.mjs', 'probe'
+}
+tasks.named('runModelProbe') { dependsOn 'prepareFoomModelProbe' }
+tasks.register('checkFoomGeometryParity', JavaExec) {
+    dependsOn 'exportFoomModels'
+    classpath = sourceSets.modelTools.runtimeClasspath
+    mainClass = 'com.foom.client.GeometryParity'
+    args layout.buildDirectory.file('blockbench/reference.json').get().asFile
+}
+tasks.register('checkFoomModelTools', Exec) {
+    dependsOn 'captureFoomGeometry'
+    commandLine 'node', 'blockbench/tools/checks.mjs'
+}

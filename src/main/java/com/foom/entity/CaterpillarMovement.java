@@ -42,7 +42,9 @@ final class CaterpillarMovement {
             if (climb != null && horizontal.normalize().dot(climb.direction()) < 0.7) {
                 climb = null;
             }
-            if (climb == null && (inWater || caterpillar.onGround() && requested.y <= 0.0)
+            boolean diving = inWater && caterpillar.usesAquaticRiding() && requested.y < -0.04;
+            if (diving) climb = null;
+            if (climb == null && !diving && (inWater || caterpillar.onGround() && requested.y <= 0.0)
                     && groundMove.horizontalDistanceSqr() + EPSILON < requested.horizontalDistanceSqr()
                     && !hitsBarrier(body, horizontal)) {
                 double maxRise = inWater ? WATER_CLIMB_HEIGHT : caterpillar.maxUpStep();
@@ -134,6 +136,25 @@ final class CaterpillarMovement {
         }
         Vec3 seat = caterpillar.getPassengerRidingPosition(rider).subtract(rider.getVehicleAttachmentPoint(caterpillar));
         return rider.getDimensions(rider.getPose()).makeBoundingBox(seat);
+    }
+
+    boolean hasSpringClearance(double lift) {
+        AABB body = caterpillar.getBoundingBox();
+        AABB rider = riderBox();
+        if (rider == null) return false;
+        var bodySweep = body.expandTowards(0, lift, 0).deflate(0.001);
+        var riderSweep = rider.expandTowards(0, lift, 0).deflate(0.001);
+        var swept = bodySweep.minmax(riderSweep);
+        return caterpillar.level().hasChunksAt(BlockPos.containing(swept.minX, swept.minY, swept.minZ),
+                BlockPos.containing(swept.maxX, swept.maxY, swept.maxZ))
+                && !caterpillar.level().getBlockCollisions(caterpillar, bodySweep).iterator().hasNext()
+                && !caterpillar.level().getBlockCollisions(caterpillar.getControllingPassenger(), riderSweep).iterator().hasNext()
+                && resolve(body, rider, new Vec3(0, lift, 0)).y >= lift - EPSILON;
+    }
+
+    boolean hasSpringSupport() {
+        return caterpillar.onGround() || caterpillar.getDeltaMovement().y <= 0.05
+                && resolveBody(caterpillar.getBoundingBox(), new Vec3(0, -0.025, 0)).y > -0.025;
     }
 
     private Vec3 resolve(AABB body, AABB rider, Vec3 requested) {

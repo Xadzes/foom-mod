@@ -2,7 +2,9 @@ package com.foom.crystal;
 
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -28,6 +30,7 @@ public final class CrystalNetworkData extends SavedData {
 
     private final Map<UUID, Node> nodes = new HashMap<>();
     private final Map<GlobalPos, UUID> beacons = new HashMap<>();
+    private final Map<GlobalPos, Set<BlockPos>> stationChunks = new HashMap<>();
     private int nextNumber = 1;
 
     public static CrystalNetworkData get(ServerLevel level) {
@@ -47,6 +50,29 @@ public final class CrystalNetworkData extends SavedData {
         return nodes.get(beacons.get(GlobalPos.of(level.dimension(), beacon)));
     }
 
+    public boolean nearStation(ServerLevel level, BlockPos pos) {
+        for (int x = (pos.getX() - 7) >> 4; x <= (pos.getX() + 7) >> 4; x++) {
+            for (int z = (pos.getZ() - 7) >> 4; z <= (pos.getZ() + 7) >> 4; z++) {
+                var nearby = stationChunks.get(GlobalPos.of(level.dimension(), new BlockPos(x, 0, z)));
+                if (nearby == null) continue;
+                for (BlockPos beacon : nearby) {
+                    if (Math.abs(beacon.getX() - pos.getX()) <= 7 && Math.abs(beacon.getZ() - pos.getZ()) <= 7
+                            && Math.abs(beacon.getY() - pos.getY()) <= 7) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static GlobalPos stationChunk(ResourceKey<Level> dimension, BlockPos beacon) {
+        return GlobalPos.of(dimension, new BlockPos(beacon.getX() >> 4, 0, beacon.getZ() >> 4));
+    }
+
+    private void indexBeacon(Node node) {
+        beacons.put(GlobalPos.of(node.dimension, node.beacon), node.id);
+        stationChunks.computeIfAbsent(stationChunk(node.dimension, node.beacon), key -> new HashSet<>()).add(node.beacon);
+    }
+
     public Node detect(ServerLevel level, BlockPos village, String style) {
         UUID id = nodeId(level.dimension(), village);
         Node previous = nodes.get(id);
@@ -63,14 +89,18 @@ public final class CrystalNetworkData extends SavedData {
         if (node == null) node = detect(level, beacon.village(), beacon.style());
         BlockPos pos = beacon.getBlockPos();
         if (node.beacon != null && !node.beacon.equals(pos)) return;
-        nodes.put(node.id, new Node(node.id, node.number, node.dimension, node.village, pos, beacon.style(), level.getGameTime()));
-        beacons.put(GlobalPos.of(node.dimension, pos), node.id);
+        Node active = new Node(node.id, node.number, node.dimension, node.village, pos, beacon.style(), level.getGameTime());
+        nodes.put(node.id, active);
+        indexBeacon(active);
         setDirty();
     }
 
     public void deactivate(ServerLevel level, BlockPos pos) {
         Node node = nodes.get(beacons.remove(GlobalPos.of(level.dimension(), pos)));
         if (node != null) {
+            GlobalPos chunk = stationChunk(node.dimension, pos);
+            var nearby = stationChunks.get(chunk);
+            if (nearby != null && nearby.remove(pos) && nearby.isEmpty()) stationChunks.remove(chunk);
             nodes.put(node.id, new Node(node.id, node.number, node.dimension, node.village, null, node.style, level.getGameTime()));
             setDirty();
         }
@@ -107,7 +137,7 @@ public final class CrystalNetworkData extends SavedData {
                     entry.getString("Style"), entry.getLong("LastChecked"));
             data.nodes.put(node.id, node);
             data.nextNumber = Math.max(data.nextNumber, node.number + 1);
-            if (node.beacon != null) data.beacons.put(GlobalPos.of(node.dimension, node.beacon), node.id);
+            if (node.beacon != null) data.indexBeacon(node);
         }
         return data;
     }

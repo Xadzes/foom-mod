@@ -53,12 +53,13 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.entity.PartEntity;
 
-public class Caterpillar extends TamableAnimal implements HasCustomInventoryScreen {
+public class Caterpillar extends TamableAnimal implements HasCustomInventoryScreen, net.minecraft.world.entity.PlayerRideableJumping {
     public static final float MODEL_SCALE = 2.0F;
     public static final float HEAD_WIDTH = 1.98F;
     public static final float HEAD_HEIGHT = 1.875F;
     public static final int MIN_BODY_SEGMENTS = 3;
     public static final int MAX_BODY_SEGMENTS = 5;
+    public static final int PETTING_TICKS = 55;
     private static final float[] SEGMENT_SCALES = {0.96F, 0.84F, 0.80F, 0.77F, 0.74F, 0.72F};
     private static final double[] SEGMENT_DISTANCES = {1.62, 3.24, 4.72, 6.15, 7.53, 8.88};
     private static final double BASE_SPEED = 0.22;
@@ -88,6 +89,26 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
             SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<Byte> MOOD =
             SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Long> PETTING_STARTED =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Boolean> CAMOUFLAGED =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DIGGING_ENABLED =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Byte> HABIT =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Integer> STAMINA =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Long> EXHAUSTED_AT =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Byte> SPRING_PHASE =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Long> HABIT_STARTED =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Byte> TEMPERAMENT =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<BlockPos> PEBBLE =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.BLOCK_POS);
 
     private final CaterpillarTrail trail = new CaterpillarTrail(this);
     private final CaterpillarPart[] bodyParts = new CaterpillarPart[bodyCapacity()];
@@ -98,11 +119,17 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     private final CaterpillarEquipment equipment = new CaterpillarEquipment(this);
     private final CaterpillarDefense defense = new CaterpillarDefense(this);
     private final CaterpillarMood.State mood = new CaterpillarMood.State();
+    private final CaterpillarAbilities abilities = new CaterpillarAbilities(this);
+    private final CaterpillarStamina stamina = new CaterpillarStamina(this);
+    private final CaterpillarDigging digging = new CaterpillarDigging();
+    private CaterpillarHabits habits;
+    private Vec3 autonomousFlightInput;
     private boolean guardianPending;
     private boolean applyingCheckedMovement;
     private boolean appearanceInitialized;
     private CaterpillarGenome genome = CaterpillarGenome.LEGACY;
     private long nextAmbientSoundTime;
+    private long lastPurrTime = -100;
     private long nextStepSoundTime;
     private Vec3 movementStart = Vec3.ZERO;
     private boolean groundedAtMovementStart;
@@ -137,11 +164,11 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     }
 
     public float segmentSize(int segment) {
-        return segmentScale(segment) * getScale();
+        return segmentScale(segment) * bodyScale();
     }
 
     double segmentSpacing(int segment) {
-        return segmentDistance(segment) * getScale() * genome().body().length;
+        return segmentDistance(segment) * bodyScale() * genome().body().length;
     }
 
     @Override
@@ -221,6 +248,16 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
         builder.define(EYE_SHAPE, CaterpillarEyeShape.ROUND.id());
         builder.define(GENOME, new CompoundTag());
         builder.define(MOOD, (byte) CaterpillarMood.NEUTRAL.ordinal());
+        builder.define(PETTING_STARTED, -1L);
+        builder.define(CAMOUFLAGED, false);
+        builder.define(DIGGING_ENABLED, false);
+        builder.define(HABIT, (byte) 0);
+        builder.define(STAMINA, CaterpillarStamina.MAX);
+        builder.define(EXHAUSTED_AT, -1L);
+        builder.define(SPRING_PHASE, (byte) 0);
+        builder.define(HABIT_STARTED, 0L);
+        builder.define(TEMPERAMENT, (byte) -1);
+        builder.define(PEBBLE, BlockPos.ZERO);
     }
 
     @Override
@@ -308,8 +345,13 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
+        if (hasGills() && source.is(net.minecraft.world.damagesource.DamageTypes.DROWN)) return false;
         float before = getHealth();
         boolean applied = super.hurt(source, amount);
+        if (applied && level() instanceof ServerLevel level) {
+            habits().interrupt(false);
+            abilities.onHurt(level, source);
+        }
         if (applied && !level().isClientSide() && before - getHealth() >= 3) {
             mood.startle(level().getGameTime());
         }
@@ -333,6 +375,13 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
         if (GENOME.equals(accessor)) {
             genome = CaterpillarGenome.load(entityData.get(GENOME));
             refreshDimensions();
+        }
+    }
+
+    @Override
+    public void refreshDimensions() {
+        super.refreshDimensions();
+        if (bodyParts != null) {
             for (var part : bodyParts) part.refreshDimensions();
             trail.reset();
         }
@@ -342,6 +391,8 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     public float getScale() {
         return super.getScale() * genome().scale();
     }
+
+    public float bodyScale() { return getScale() * getAgeScale(); }
 
     @Override
     protected EntityDimensions getDefaultDimensions(Pose pose) {
@@ -502,6 +553,11 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(1, new CaterpillarDefense.Movement(this));
+        if (!(this instanceof BoneGuardianFoom)) {
+            goalSelector.addGoal(2, new net.minecraft.world.entity.ai.goal.BreedGoal(this, 1));
+            goalSelector.addGoal(2, habits());
+            goalSelector.addGoal(2, new CaterpillarFlight.Wander(this));
+        }
         if (this instanceof BoneGuardianFoom guardian) {
             goalSelector.addGoal(2, new GuardianHerd.Follow(guardian));
         }
@@ -511,7 +567,58 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     }
 
     @Override
+    public InteractionResult interactAt(Player player, Vec3 hit, InteractionHand hand) {
+        // A click on the rear deck still reaches the existing saddle-removal interaction.
+        if (isSaddled() && hit.y >= getBbHeight() * 0.78
+                && hit.dot(Vec3.directionFromRotation(0, getYHeadRot())) < -0.10 * getScale()) {
+            return super.interactAt(player, hit, hand);
+        }
+        InteractionResult petting = interactPetting(player, hand);
+        return petting.consumesAction() ? petting : super.interactAt(player, hit, hand);
+    }
+
+    InteractionResult interactPetting(Player player, InteractionHand hand) {
+        if (hand != InteractionHand.MAIN_HAND || !player.getItemInHand(hand).isEmpty()
+                || !player.isSecondaryUseActive() || !isOwner(player) || player.isSpectator()) {
+            return InteractionResult.PASS;
+        }
+        if (!level().isClientSide() && !player.isPassenger() && canBePetted() && pettingAge(0) >= PETTING_TICKS) {
+            habits().interrupt(false);
+            long now = level().getGameTime();
+            entityData.set(PETTING_STARTED, now);
+            cueContent();
+            getNavigation().stop();
+            nextAmbientSoundTime = Math.max(nextAmbientSoundTime, now + MIN_AMBIENT_INTERVAL);
+            playPurr();
+        }
+        return InteractionResult.sidedSuccess(level().isClientSide());
+    }
+
+    public float pettingAge(float partialTick) {
+        long start = entityData.get(PETTING_STARTED);
+        return start < 0 ? PETTING_TICKS : Math.max(0, level().getGameTime() - start + partialTick);
+    }
+
+    void playPurr() {
+        long now = level().getGameTime();
+        if (now - lastPurrTime < 55) return;
+        if (level().getEntitiesOfClass(Caterpillar.class, getBoundingBox().inflate(7),
+                other -> other != this && now - other.lastPurrTime < 35).isEmpty()) {
+            lastPurrTime = now;
+            playSound(net.minecraft.sounds.SoundEvents.CAT_PURR, 0.22F, 0.65F);
+        }
+    }
+
+    private boolean canBePetted() {
+        return isAlive() && !isVehicle() && hurtTime == 0 && !areHornsCharged() && !defense.hasThreat()
+                && (getTarget() == null || !getTarget().isAlive());
+    }
+
+    @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (!level().isClientSide() && isOwner(player)) habits().interrupt(true);
+        InteractionResult breeding = CaterpillarInheritance.feed(this, player, hand);
+        if (breeding.consumesAction()) return breeding;
         InteractionResult taming = CaterpillarTaming.interact(this, player, hand);
         if (taming.consumesAction()) {
             return taming;
@@ -568,7 +675,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     }
 
     private void tickAmbientSound(long now) {
-        if (now >= nextAmbientSoundTime && isAlive()) {
+        if (now >= nextAmbientSoundTime && isAlive() && habit() != CaterpillarHabits.Action.SLEEP) {
             boolean wasScheduled = nextAmbientSoundTime != 0;
             nextAmbientSoundTime = now + getRandom().nextIntBetweenInclusive(MIN_AMBIENT_INTERVAL, MAX_AMBIENT_INTERVAL);
             if (wasScheduled) {
@@ -585,7 +692,12 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
 
     @Override
     public AgeableMob getBreedOffspring(ServerLevel level, AgeableMob mate) {
-        return null;
+        return mate instanceof Caterpillar other ? CaterpillarInheritance.offspring(level, this, other) : null;
+    }
+
+    @Override
+    public boolean canMate(net.minecraft.world.entity.animal.Animal other) {
+        return super.canMate(other) && CaterpillarInheritance.compatibleParents(this, other);
     }
 
     @Override
@@ -610,7 +722,8 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     @Override
     protected Vec3 getRiddenInput(Player player, Vec3 travelVector) {
         float forward = player.zza < 0.0F ? player.zza * 0.35F : player.zza;
-        return new Vec3(player.xxa * 0.5F, 0.0, forward);
+        if (usesAquaticRiding()) return CaterpillarSwimming.input(player, player.xxa * 0.5F, forward);
+        return new Vec3(player.xxa * 0.5F, 0.0, forward).scale(abilities.preparingJump() ? 0.24 : 1);
     }
 
     @Override
@@ -623,11 +736,51 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
 
     @Override
     protected float getRiddenSpeed(Player player) {
-        return (float) getAttributeValue(Attributes.MOVEMENT_SPEED);
+        return (float) getAttributeValue(Attributes.MOVEMENT_SPEED)
+                * (stamina.canSprint(player) ? CaterpillarStats.sprintMultiplier(genome().form()) : 1);
     }
+
+    public void requestSprint(Player rider, boolean sprint) { stamina.request(rider, sprint); }
+
+    @Override
+    protected void removePassenger(Entity passenger) {
+        super.removePassenger(passenger);
+        stamina.clearRequest();
+    }
+
+    CaterpillarStamina staminaState() { return stamina; }
+    void setStaminaState(int state) { entityData.set(STAMINA, state); }
+    public int stamina() { return entityData.get(STAMINA) & 127; }
+    public int maxStamina() { return CaterpillarStamina.MAX; }
+    public boolean isFoomSprinting() {
+        if (level().isClientSide() && isControlledByLocalInstance() && getControllingPassenger() instanceof Player rider) {
+            return stamina.canSprint(rider);
+        }
+        return (entityData.get(STAMINA) & CaterpillarStamina.SPRINTING) != 0;
+    }
+    public boolean isExhausted() { return (entityData.get(STAMINA) & CaterpillarStamina.EXHAUSTED) != 0; }
+    public float runAmount(float partial) { return stamina.runAmount(partial); }
+    void setExhaustedAt(long time) { entityData.set(EXHAUSTED_AT, time); }
+    public float exhaustionAge(float partial) {
+        long start = entityData.get(EXHAUSTED_AT);
+        return start < 0 ? Float.POSITIVE_INFINITY : Math.max(0, level().getGameTime() - start + partial);
+    }
+    public byte springPhase() { return entityData.get(SPRING_PHASE); }
+    void setSpringPhase(byte phase) { entityData.set(SPRING_PHASE, phase); }
+    boolean springClearance(double lift) { return movement.hasSpringClearance(lift); }
+    boolean hasSpringSupport() { return movement.hasSpringSupport(); }
 
     @Override
     public void travel(Vec3 input) {
+        if (autonomousFlightInput != null && !isVehicle() && CaterpillarFlight.eligible(this)) {
+            CaterpillarFlight.move(this, autonomousFlightInput);
+            calculateEntityAnimation(false);
+            return;
+        }
+        if (usesAquaticRiding()) {
+            super.travel(input);
+            return;
+        }
         if (CaterpillarTraversalUpgrades.fly(this, input)) {
             return;
         }
@@ -636,14 +789,121 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
         CaterpillarTraversalUpgrades.floatInSupportedFluid(this);
     }
 
+    void setAutonomousFlightInput(Vec3 input) { autonomousFlightInput = input; }
+
     @Override
     public boolean canStandOnFluid(FluidState fluid) {
-        return CaterpillarTraversalUpgrades.supportsFluid(this, fluid);
+        return !(hasGills() && getControllingPassenger() instanceof Player rider
+                && fluid.is(net.minecraft.tags.FluidTags.WATER) && CaterpillarSwimming.wantsWaterTravel(this, rider))
+                && CaterpillarTraversalUpgrades.supportsFluid(this, fluid);
     }
 
     @Override
     public boolean isNoGravity() {
-        return super.isNoGravity() || CaterpillarTraversalUpgrades.mountedFlight(this);
+        return super.isNoGravity() || !usesAquaticRiding() && CaterpillarTraversalUpgrades.mountedFlight(this);
+    }
+
+    private boolean hasGills() { return genome().has(CaterpillarGenome.Organ.GILLS); }
+
+    boolean usesAquaticRiding() {
+        return hasGills() && isInWater() && getControllingPassenger() instanceof Player rider
+                && CaterpillarSwimming.wantsWaterTravel(this, rider);
+    }
+
+    @Override
+    public boolean canDrownInFluidType(net.neoforged.neoforge.fluids.FluidType type) {
+        return !(hasGills() && type == net.neoforged.neoforge.common.NeoForgeMod.WATER_TYPE.value())
+                && super.canDrownInFluidType(type);
+    }
+
+    @Override
+    public boolean canBeRiddenUnderFluidType(net.neoforged.neoforge.fluids.FluidType type, Entity rider) {
+        return hasGills() && type == net.neoforged.neoforge.common.NeoForgeMod.WATER_TYPE.value()
+                || super.canBeRiddenUnderFluidType(type, rider);
+    }
+
+    CaterpillarAbilities abilities() { return abilities; }
+    public boolean activateScanner(Player player) { return abilities.activateScanner(player); }
+    public int scannerSeconds() { return abilities.scannerSeconds(); }
+    public float scannerPulseAge(float partialTick) { return abilities.scannerPulseAge(partialTick); }
+    public float healingPulseAge(float partialTick) { return abilities.healingPulseAge(partialTick); }
+    public float abilityAge(byte event, float partialTick) { return abilities.actionAge(event, partialTick); }
+
+    public boolean isCamouflaged() { return entityData.get(CAMOUFLAGED); }
+    public float camouflage(float partial) { return abilities.camouflage(partial); }
+    void setCamouflaged(boolean value) { entityData.set(CAMOUFLAGED, value); }
+
+    @Override
+    public double getVisibilityPercent(Entity observer) {
+        return super.getVisibilityPercent(observer)
+                * (isCamouflaged() && observer instanceof net.minecraft.world.entity.monster.Enemy ? 0.5 : 1);
+    }
+
+    public boolean diggingEnabled() { return entityData.get(DIGGING_ENABLED); }
+    CaterpillarHabits habits() {
+        if (habits == null) habits = new CaterpillarHabits(this);
+        return habits;
+    }
+
+    public CaterpillarHabits.Temperament temperament() {
+        int id = entityData.get(TEMPERAMENT);
+        return id < 0 ? habits().temperament() : CaterpillarHabits.Temperament.values()[id];
+    }
+
+    void setTemperament(CaterpillarHabits.Temperament value) { entityData.set(TEMPERAMENT, (byte) value.ordinal()); }
+
+    public CaterpillarHabits.Action habit() { return CaterpillarHabits.Action.values()[entityData.get(HABIT)]; }
+    public BlockPos pebble() { return entityData.get(PEBBLE); }
+    void setPebble(BlockPos pos) { entityData.set(PEBBLE, pos); }
+    public float habitAge(float partial) { return Math.max(0, level().getGameTime() - entityData.get(HABIT_STARTED) + partial); }
+
+    void setHabit(CaterpillarHabits.Action action) {
+        entityData.set(HABIT_STARTED, level().getGameTime());
+        entityData.set(HABIT, (byte) action.ordinal());
+    }
+    boolean hasContractCargo() {
+        for (int segment = 0; segment < getSegmentCount(); segment++) {
+            if (!getContractCargo(segment).isEmpty()) return true;
+        }
+        return false;
+    }
+    void setDiggingEnabled(boolean value) { entityData.set(DIGGING_ENABLED, value); }
+
+    public boolean toggleDigging(Player player) {
+        if (level().isClientSide() || !isOwner(player) || !equipment().accessibleWhileRiding(player)
+                || !genome().has(CaterpillarGenome.Organ.DIGGING_JAWS)) return false;
+        setDiggingEnabled(!diggingEnabled());
+        return true;
+    }
+
+    @Override
+    public boolean canJump() { return abilities.canJump(); }
+
+    @Override
+    public void onPlayerJump(int strength) {}
+
+    @Override
+    public void handleStartJump(int strength) {
+        if (strength > 0 && level() instanceof ServerLevel level) abilities.startJump(level);
+    }
+
+    @Override
+    public void handleStopJump() {}
+
+    void springImpulse() {
+        Vec3 velocity = getDeltaMovement();
+        setDeltaMovement(velocity.x, CaterpillarAbilities.SPRING_LIFT, velocity.z);
+        setOnGround(false);
+        resetFallDistance();
+    }
+
+    @Override
+    public void handleEntityEvent(byte event) {
+        if (event >= CaterpillarAbilities.SCAN_PULSE && event <= CaterpillarAbilities.JUMP_PREPARE) {
+            abilities.pulse(event);
+            if (event == CaterpillarAbilities.JUMP_PULSE && isControlledByLocalInstance()) springImpulse();
+        }
+        else super.handleEntityEvent(event);
     }
 
     @Override
@@ -655,11 +915,12 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
 
     @Override
     public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
-        if (CaterpillarTraversalUpgrades.mountedFlight(this)) {
+        if (CaterpillarTraversalUpgrades.mountedFlight(this) && !abilities.springMotion()) {
             return false;
         }
-        return super.causeFallDamage(distance,
-                equipment().hasUpgrade(Upgrade.FEATHER_GLIDER) ? multiplier * 0.35F : multiplier, source);
+        float fallMultiplier = equipment().hasUpgrade(Upgrade.FEATHER_GLIDER) ? 0.35F
+                : genome().has(CaterpillarGenome.Organ.SPRING_LEGS) ? 0.50F : 1;
+        return super.causeFallDamage(distance, multiplier * fallMultiplier, source);
     }
 
     @Override
@@ -734,7 +995,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
             if (guardianPending) {
                 guardianPending = false;
                 if (!isTame() && isAlive() && serverLevel.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)) {
-                    GuardianHerd.spawnNear(this, serverLevel);
+                    GuardianHerd.tryNaturalPair(this, serverLevel);
                 }
             }
             if (!isNoAi() && isAlive()) {
@@ -742,11 +1003,20 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
             } else if (!isAlive() && areHornsCharged()) {
                 defense.cancelCharge();
             }
+            if (entityData.get(PETTING_STARTED) >= 0 && (pettingAge(0) >= PETTING_TICKS || !canBePetted())) {
+                entityData.set(PETTING_STARTED, -1L);
+            }
             if (isAlive() && !(this instanceof BoneGuardianFoom) && tickCount % 5 == 0) {
                 entityData.set(MOOD, (byte) mood.update(this, serverLevel.getGameTime(), defense.defending()).ordinal());
             }
+            if (isAlive()) {
+                abilities.tick(serverLevel);
+                stamina.tick(serverLevel);
+            }
+            if (isAlive() && !isNoAi() && !(this instanceof BoneGuardianFoom)) habits().observe(serverLevel);
             tickAmbientSound(serverLevel.getGameTime());
             if (getControllingPassenger() instanceof Player rider) {
+                digging.tick(this, serverLevel, rider);
                 vegetation.tick(this, serverLevel, rider);
                 if (rider instanceof ServerPlayer operator) {
                     CaterpillarWeaponController.tickMounted(this, operator);
@@ -754,6 +1024,9 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
             } else if (isVehicle()) {
                 ejectPassengers();
             }
+        } else if (isAlive()) {
+            stamina.tickVisuals();
+            if (!isInvisible()) abilities.tickVisuals();
         }
     }
 
@@ -767,7 +1040,8 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
 
     @Override
     public AABB getBoundingBoxForCulling() {
-        return super.getBoundingBoxForCulling().inflate(segmentSpacing(getSegmentCount() - 1));
+        double tail = genome().has(CaterpillarGenome.Organ.SPRING_LEGS) ? 0.8 * bodyScale() : 0;
+        return super.getBoundingBoxForCulling().inflate(segmentSpacing(getSegmentCount() - 1) + tail);
     }
 
     public Vec3 getSegmentPosition(int segment, float partialTick) {
