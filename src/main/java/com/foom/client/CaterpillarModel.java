@@ -42,6 +42,11 @@ final class CaterpillarModel {
         this.face = face;
     }
 
+    static CaterpillarModel studio(ModelPart limbsAndEquipment, ModelPart face, ModelPart traits) {
+        return new CaterpillarModel(limbsAndEquipment, limbsAndEquipment, new CaterpillarFaceModel(face),
+                new CaterpillarTraitsModel(traits));
+    }
+
     CaterpillarModel withLandParts(ModelPart parts) {
         var selectedFace = parts.hasChild("ROUND") ? new CaterpillarFaceModel(parts, face) : face;
         return new CaterpillarModel(parts, runnerParts, selectedFace, features);

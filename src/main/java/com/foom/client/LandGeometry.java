@@ -42,24 +42,38 @@ record LandGeometry(ModelPart head, ModelPart segment, ResourceLocation texture)
 
     static LandGeometry read(Reader reader) {
         var json = JsonParser.parseReader(reader).getAsJsonObject();
-        return new LandGeometry(root(json.getAsJsonObject("head")), root(json.getAsJsonObject("segment")),
+        return new LandGeometry(root(json.getAsJsonObject("head"), 128, 64), root(json.getAsJsonObject("segment"), 128, 64),
                 ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, json.get("texture").getAsString()));
     }
 
-    private static ModelPart root(JsonObject bindings) {
-        return new ModelPart(List.of(), children(bindings));
+    static ModelPart studio(ResourceManager resources, String name) {
+        var id = ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, "anatomy/studio/" + name + ".json");
+        try (var reader = resources.openAsReader(id)) {
+            return readStudio(reader);
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot load " + id, e);
+        }
     }
 
-    private static Map<String, ModelPart> children(JsonObject json) {
+    static ModelPart readStudio(Reader reader) {
+        var json = JsonParser.parseReader(reader).getAsJsonObject();
+        return root(json.getAsJsonObject("children"), json.get("width").getAsInt(), json.get("height").getAsInt());
+    }
+
+    private static ModelPart root(JsonObject bindings, int width, int height) {
+        return new ModelPart(List.of(), children(bindings, width, height));
+    }
+
+    private static Map<String, ModelPart> children(JsonObject json, int width, int height) {
         Map<String, ModelPart> parts = new LinkedHashMap<>();
-        json.entrySet().forEach(entry -> parts.put(entry.getKey(), part(entry.getValue().getAsJsonObject())));
+        json.entrySet().forEach(entry -> parts.put(entry.getKey(), part(entry.getValue().getAsJsonObject(), width, height)));
         return parts;
     }
 
-    private static ModelPart part(JsonObject json) {
+    private static ModelPart part(JsonObject json, int width, int height) {
         List<ModelPart.Cube> cubes = new ArrayList<>();
-        json.getAsJsonArray("cubes").forEach(cube -> cubes.add(new TexturedCube(cube.getAsJsonObject())));
-        var part = new ModelPart(cubes, children(json.getAsJsonObject("children")));
+        json.getAsJsonArray("cubes").forEach(cube -> cubes.add(new TexturedCube(cube.getAsJsonObject(), width, height)));
+        var part = new ModelPart(cubes, children(json.getAsJsonObject("children"), width, height));
         var p = vector(json.getAsJsonArray("pivot"));
         var r = vector(json.getAsJsonArray("angles"));
         part.setInitialPose(PartPose.offsetAndRotation(p.x, p.y, p.z, r.x, r.y, r.z));
@@ -91,13 +105,13 @@ record LandGeometry(ModelPart head, ModelPart segment, ResourceLocation texture)
     private static final class TexturedCube extends ModelPart.Cube {
         private final List<Quad> quads = new ArrayList<>(6);
 
-        TexturedCube(JsonObject json) {
-            this(vector(json.getAsJsonArray("from")), vector(json.getAsJsonArray("to")), json.getAsJsonObject("faces"));
+        TexturedCube(JsonObject json, int width, int height) {
+            this(vector(json.getAsJsonArray("from")), vector(json.getAsJsonArray("to")), json.getAsJsonObject("faces"), width, height);
         }
 
-        private TexturedCube(Vector3f from, Vector3f to, JsonObject faces) {
+        private TexturedCube(Vector3f from, Vector3f to, JsonObject faces, int width, int height) {
             super(0, 0, from.x, from.y, from.z, to.x-from.x, to.y-from.y, to.z-from.z,
-                    0, 0, 0, false, 128, 64, Set.of());
+                    0, 0, 0, false, width, height, Set.of());
             for (Face face : Face.values()) {
                 var uv = faces.getAsJsonArray(face.name().toLowerCase(java.util.Locale.ROOT));
                 Vertex[] vertices = new Vertex[4];
@@ -105,7 +119,7 @@ record LandGeometry(ModelPart head, ModelPart segment, ResourceLocation texture)
                     int bits = face.corners[i];
                     vertices[i] = new Vertex(((bits & 4) == 0 ? from.x : to.x)/16,
                             ((bits & 2) == 0 ? from.y : to.y)/16, ((bits & 1) == 0 ? from.z : to.z)/16,
-                            uv.get(i < 2 ? 0 : 2).getAsFloat()/128, uv.get(i == 1 || i == 2 ? 3 : 1).getAsFloat()/64);
+                            uv.get(i < 2 ? 0 : 2).getAsFloat()/width, uv.get(i == 1 || i == 2 ? 3 : 1).getAsFloat()/height);
                 }
                 quads.add(new Quad(face.normal, vertices));
             }

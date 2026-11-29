@@ -32,6 +32,15 @@ final class BoneGuardianModel {
     private final ModelPart[] tail = new ModelPart[BoneGuardianTail.LINKS];
 
     BoneGuardianModel() {
+        this(createLegacyModel());
+    }
+
+    BoneGuardianModel(ModelPart root) {
+        this.root = root;
+        for (int index = 0; index < tail.length; index++) tail[index] = root.getChild("tail_" + index);
+    }
+
+    private static ModelPart createLegacyModel() {
         var mesh = new MeshDefinition();
         var parts = mesh.getRoot();
         add(parts, "skull", material(32)
@@ -99,12 +108,12 @@ final class BoneGuardianModel {
             leg(parts, "fore_" + suffix, side, true);
             leg(parts, "hind_" + suffix, side, false);
         }
-        for (int index = 0; index < tail.length; index++) {
+        for (int index = 0; index < BoneGuardianTail.LINKS; index++) {
             var joint = add(parts, "tail_" + index, material(32), PartPose.ZERO);
             float width = TAIL_WIDTHS[index];
             float length = BoneGuardianTail.length(index);
             float half = width * 0.5F;
-            if (index == tail.length - 1) {
+            if (index == BoneGuardianTail.LINKS - 1) {
                 add(joint, "mount", material(32).addBox(-half, -0.44F, -half, width, length * 0.29F + 0.44F, width), PartPose.ZERO);
                 add(joint, "crystal", material(96)
                         .addBox(-half * 0.91F, length * 0.19F, -half * 0.91F, width * 0.91F, length * 0.31F, width * 0.91F)
@@ -119,8 +128,7 @@ final class BoneGuardianModel {
                         width * 1.03F, 0.43F, width * 0.83F), PartPose.ZERO);
             }
         }
-        root = LayerDefinition.create(mesh, 128, 128).bakeRoot();
-        for (int index = 0; index < tail.length; index++) tail[index] = root.getChild("tail_" + index);
+        return LayerDefinition.create(mesh, 128, 128).bakeRoot();
     }
 
     private static CubeListBuilder material(int v) { return CubeListBuilder.create().texOffs(0, v); }

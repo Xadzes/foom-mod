@@ -20,6 +20,10 @@ final class CrystallixShardRenderer extends ThrownItemRenderer<CrystallixShard> 
 
     CrystallixShardRenderer(EntityRendererProvider.Context context) {
         super(context);
+        projectile = LandGeometry.studio(context.getResourceManager(), "guardian_shard");
+    }
+
+    static ModelPart createProjectile() {
         var mesh = new MeshDefinition();
         var root = mesh.getRoot();
         root.addOrReplaceChild("core", CubeListBuilder.create().texOffs(0, 96)
@@ -29,7 +33,7 @@ final class CrystallixShardRenderer extends ThrownItemRenderer<CrystallixShard> 
         root.addOrReplaceChild("wake", CubeListBuilder.create().texOffs(0, 96)
                 .addBox(-0.46F, -0.46F, -5.2F, 0.92F, 0.92F, 3.0F)
                 .addBox(-0.2F, -0.2F, -6.5F, 0.4F, 0.4F, 1.28F), PartPose.ZERO);
-        projectile = LayerDefinition.create(mesh, 128, 128).bakeRoot();
+        return LayerDefinition.create(mesh, 128, 128).bakeRoot();
     }
 
     @Override

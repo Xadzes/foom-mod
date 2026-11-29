@@ -16,10 +16,11 @@ import net.minecraft.util.Mth;
 public final class FlyingCrystallixRenderer extends EntityRenderer<FlyingCrystallix> {
     private static final ResourceLocation TEXTURE =
             ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, "textures/entity/crystallix.png");
-    private final CrystallixModel model = new CrystallixModel();
+    private final CrystallixModel model;
 
     public FlyingCrystallixRenderer(EntityRendererProvider.Context context) {
         super(context);
+        model = new CrystallixModel(LandGeometry.studio(context.getResourceManager(), "crystallix"));
         shadowRadius = 0.48F;
     }
 

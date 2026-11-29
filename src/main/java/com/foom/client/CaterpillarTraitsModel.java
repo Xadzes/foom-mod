@@ -20,6 +20,16 @@ final class CaterpillarTraitsModel {
     private final ModelPart[] antennae = new ModelPart[2];
 
     CaterpillarTraitsModel() {
+        this(createLegacyModel());
+    }
+
+    CaterpillarTraitsModel(ModelPart root) {
+        this.root = root;
+        antennae[0] = root.getChild("antenna_left");
+        antennae[1] = root.getChild("antenna_right");
+    }
+
+    private static ModelPart createLegacyModel() {
         MeshDefinition mesh = new MeshDefinition();
         PartDefinition parts = mesh.getRoot();
         add(parts, "visor", box()
@@ -78,9 +88,7 @@ final class CaterpillarTraitsModel {
             tuft(cargoCrest, "shoulder" + suffix, side * 6.9F, 13.0F, 3.8F, -0.30F, -side * 0.26F, 4.3F);
         }
 
-        root = LayerDefinition.create(mesh, 128, 64).bakeRoot();
-        antennae[0] = root.getChild("antenna_left");
-        antennae[1] = root.getChild("antenna_right");
+        return LayerDefinition.create(mesh, 128, 64).bakeRoot();
     }
 
     static CubeListBuilder box() {

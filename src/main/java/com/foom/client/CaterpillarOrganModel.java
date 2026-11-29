@@ -16,6 +16,10 @@ import net.minecraft.client.renderer.LightTexture;
 final class CaterpillarOrganModel {
     private final ModelPart root;
 
+    CaterpillarOrganModel(ModelPart root) {
+        this.root = root;
+    }
+
     CaterpillarOrganModel() {
         var mesh = new MeshDefinition();
         var parts = mesh.getRoot();

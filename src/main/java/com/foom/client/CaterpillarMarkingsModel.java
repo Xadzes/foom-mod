@@ -20,6 +20,16 @@ final class CaterpillarMarkingsModel {
     private final EnumMap<Pattern, ModelPart> patterns = new EnumMap<>(Pattern.class);
 
     CaterpillarMarkingsModel() {
+        this(createLegacyModel());
+    }
+
+    CaterpillarMarkingsModel(ModelPart root) {
+        for (Pattern pattern : Pattern.values()) {
+            if (pattern != Pattern.NONE) patterns.put(pattern, root.getChild(pattern.name()));
+        }
+    }
+
+    private static ModelPart createLegacyModel() {
         var mesh = new MeshDefinition();
         for (Pattern pattern : Pattern.values()) {
             if (pattern == Pattern.NONE) continue;
@@ -63,10 +73,7 @@ final class CaterpillarMarkingsModel {
                         .addBox(-6.27F, 14.51F, 2.45F, 12.54F, 0.025F, 0.55F), PartPose.ZERO);
             }
         }
-        var root = LayerDefinition.create(mesh, 128, 64).bakeRoot();
-        for (Pattern pattern : Pattern.values()) {
-            if (pattern != Pattern.NONE) patterns.put(pattern, root.getChild(pattern.name()));
-        }
+        return LayerDefinition.create(mesh, 128, 64).bakeRoot();
     }
 
     void render(PoseStack poses, VertexConsumer buffer, Caterpillar mount, CaterpillarMotion motion, int segment,

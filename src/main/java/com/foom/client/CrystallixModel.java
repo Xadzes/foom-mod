@@ -24,6 +24,24 @@ final class CrystallixModel {
     private final ModelPart[] legs = new ModelPart[8];
 
     CrystallixModel() {
+        this(createLegacyModel());
+        meleeCrystal.xScale = 1.85F;
+        meleeCrystal.zScale = 3.15F;
+    }
+
+    CrystallixModel(ModelPart root) {
+        this.root = root;
+        jaw = root.getChild("jaw");
+        glints = root.getChild("eyes");
+        meleeCrystal = root.getChild("melee_crystal");
+        rangedCrystals = root.getChild("ranged_crystals");
+        for (int pair = 0; pair < LEG_DEPTHS.length; pair++) {
+            legs[pair * 2] = root.getChild(legName(pair, -1));
+            legs[pair * 2 + 1] = root.getChild(legName(pair, 1));
+        }
+    }
+
+    private static ModelPart createLegacyModel() {
         MeshDefinition mesh = new MeshDefinition();
         PartDefinition parts = mesh.getRoot();
         parts.addOrReplaceChild("shell", CubeListBuilder.create()
@@ -92,17 +110,7 @@ final class CrystallixModel {
         addCrystal(ranged, "left", -3.8F, 9.45F, -1.15F, 0.77F, 0.58F, 0.15F);
         addCrystal(ranged, "right", 3.8F, 9.45F, -1.15F, 0.77F, 0.58F, -0.15F);
         addCrystal(ranged, "rear", 0, 8.85F, -5.65F, 1.0F, 0.56F, 0);
-        root = LayerDefinition.create(mesh, 64, 64).bakeRoot();
-        jaw = root.getChild("jaw");
-        glints = root.getChild("eyes");
-        meleeCrystal = root.getChild("melee_crystal");
-        meleeCrystal.xScale = 1.85F;
-        meleeCrystal.zScale = 3.15F;
-        rangedCrystals = root.getChild("ranged_crystals");
-        for (int pair = 0; pair < LEG_DEPTHS.length; pair++) {
-            legs[pair * 2] = root.getChild(legName(pair, -1));
-            legs[pair * 2 + 1] = root.getChild(legName(pair, 1));
-        }
+        return LayerDefinition.create(mesh, 64, 64).bakeRoot();
     }
 
     private static String legName(int pair, int side) {

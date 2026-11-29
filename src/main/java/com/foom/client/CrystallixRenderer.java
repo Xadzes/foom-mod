@@ -15,10 +15,11 @@ import net.minecraft.util.Mth;
 public final class CrystallixRenderer extends EntityRenderer<Crystallix> {
     private static final ResourceLocation TEXTURE =
             ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, "textures/entity/crystallix.png");
-    private final CrystallixModel model = new CrystallixModel();
+    private final CrystallixModel model;
 
     public CrystallixRenderer(EntityRendererProvider.Context context) {
         super(context);
+        model = new CrystallixModel(LandGeometry.studio(context.getResourceManager(), "crystallix"));
         shadowRadius = 0.48F;
     }
 

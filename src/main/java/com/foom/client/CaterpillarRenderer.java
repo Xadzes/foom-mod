@@ -31,21 +31,27 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
     private static final float MAX_HEAD_TURN = 65.0F;
     private static final float REAR_LOOK_START = 120.0F;
 
-    private final CaterpillarModel model = new CaterpillarModel();
+    private final CaterpillarModel model;
     private final LandGeometry land;
     private final Vec3 segmentPivot;
     private final CaterpillarModel landHead;
     private final CaterpillarModel landSegment;
-    private final BoneGuardianModel guardianModel = new BoneGuardianModel();
-    private final CaterpillarOrganModel organs = new CaterpillarOrganModel();
-    private final CaterpillarMarkingsModel markings = new CaterpillarMarkingsModel();
+    private final BoneGuardianModel guardianModel;
+    private final CaterpillarOrganModel organs;
+    private final CaterpillarMarkingsModel markings;
     private final ItemRenderer items;
     private final net.minecraft.world.item.ItemStack pebble = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE);
 
     public CaterpillarRenderer(EntityRendererProvider.Context context) {
         super(context);
-        land = LandGeometry.load(context.getResourceManager());
-        CaterpillarEquipmentRenderer.reload(context.getResourceManager());
+        var resources = context.getResourceManager();
+        land = LandGeometry.load(resources);
+        model = CaterpillarModel.studio(LandGeometry.studio(resources, "foom"), LandGeometry.studio(resources, "face"),
+                LandGeometry.studio(resources, "traits"));
+        guardianModel = new BoneGuardianModel(LandGeometry.studio(resources, "guardian"));
+        organs = new CaterpillarOrganModel(LandGeometry.studio(resources, "organs"));
+        markings = new CaterpillarMarkingsModel(LandGeometry.studio(resources, "markings"));
+        CaterpillarEquipmentRenderer.reload(resources);
         segmentPivot = land.segmentPivot();
         landHead = model.withLandParts(land.head());
         landSegment = model.withLandParts(land.segment());

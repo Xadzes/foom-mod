@@ -22,7 +22,7 @@ public final class GeometryParity {
         return false;
     }
 
-    private static int compare(ModelPart legacy, ModelPart imported, String name) {
+    static int compare(ModelPart legacy, ModelPart imported, String name) {
         var expected=ClientProbe.draw(legacy.getChild(name));
         var actual=ClientProbe.draw(imported.getChild(name));
         if (expected.size()!=actual.size()) throw new AssertionError(name+" vertex count");

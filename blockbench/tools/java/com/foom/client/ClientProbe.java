@@ -94,6 +94,19 @@ public final class ClientProbe {
         return result;
     }
 
+    private static void checkTranslation(List<float[]> actual, List<float[]> baseline, String part) {
+        if (actual.size() != baseline.size()) throw new AssertionError(part + " vertex count");
+        for (int i = 0; i < baseline.size(); i++) {
+            for (int axis = 0; axis < 8; axis++) {
+                float expected = baseline.get(i)[axis];
+                if (phase == 0 && i < 24 && axis == 0) expected += 0.25F / 16;
+                if (Math.abs(actual.get(i)[axis] - expected) > 1e-5) {
+                    throw new AssertionError(part + " phase " + phase + " vertex " + i + " channel " + axis);
+                }
+            }
+        }
+    }
+
     @SubscribeEvent
     public static void inspect(EntityRenderersEvent.AddLayers event) {
         if (phase != 0 && phase != 2) return;
@@ -101,18 +114,14 @@ public final class ClientProbe {
             var renderer = event.getRenderer(Foom.CATERPILLAR.get());
             var model = Capture.field(renderer, "landHead");
             ModelPart root = (ModelPart)Capture.field(model, "root");
-            var actual = draw(root.getChild("head_shell"));
             try (var reader = Files.newBufferedReader(Path.of(System.getProperty("foom.probe.baseline")))) {
-                var baseline = draw(LandGeometry.read(reader).head().getChild("head_shell"));
-                if (actual.size() != baseline.size()) throw new AssertionError("vertex count");
-                for (int i=0; i<baseline.size(); i++) {
-                    for (int axis=0; axis<8; axis++) {
-                        float expected = baseline.get(i)[axis];
-                        if (phase == 0 && i < 24 && axis == 0) expected += 0.25F/16;
-                        if (Math.abs(actual.get(i)[axis] - expected) > 1e-5)
-                            throw new AssertionError("phase "+phase+" vertex "+i+" channel "+axis);
-                    }
-                }
+                checkTranslation(draw(root.getChild("head_shell")),
+                        draw(LandGeometry.read(reader).head().getChild("head_shell")), "Head");
+            }
+            ModelPart equipment = (ModelPart) Capture.field(Capture.field(renderer, "model"), "root");
+            try (var reader = Files.newBufferedReader(Path.of(System.getProperty("foom.probe.studio")))) {
+                checkTranslation(draw(equipment.getChild("saddle_seat")),
+                        draw(LandGeometry.readStudio(reader).getChild("saddle_seat")), "Saddle");
             }
             if (phase == 2) {
                 var segment = (CaterpillarModel) Capture.field(renderer, "landSegment");
@@ -120,7 +129,7 @@ public final class ClientProbe {
                 checkLegAttachment(root, true);
                 checkLegAttachment((ModelPart) Capture.field(segment, "root"), false);
             }
-            System.out.println("FOOM model probe: "+(phase==0?"24 edited vertices verified":"original vertices restored"));
+            System.out.println("FOOM model probe: "+(phase==0?"48 edited head and saddle vertices verified":"original vertices restored"));
             phase++;
         } catch (Throwable error) {
             failure = error;
@@ -137,7 +146,7 @@ public final class ClientProbe {
             if (!client.getResourcePackRepository().removePack("file/foom-probe")) throw new AssertionError("missing test pack");
             client.reloadResourcePacks();
         } else if (phase == 3) {
-            Files.writeString(Path.of("probe-result.txt"), "24 edited vertices verified; original positions, normals and UVs restored\n"
+            Files.writeString(Path.of("probe-result.txt"), "48 edited head and saddle vertices verified; original positions, normals and UVs restored\n"
                     + "Shared head and segment rendered for all forms and eye shapes\n"
                     + "One head leg pair and two segment leg pairs overlap their respective bellies\n");
             phase = 4;

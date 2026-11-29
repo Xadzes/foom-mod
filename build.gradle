@@ -248,12 +248,17 @@ neoForge.runs {
         gameDirectory = layout.buildDirectory.dir('blockbench/probe-client')
         loadedMods.set([modelProbeMod])
         systemProperty 'foom.probe.baseline', file('src/main/resources/assets/foom/anatomy/land.json').absolutePath
+        systemProperty 'foom.probe.studio', file('src/main/resources/assets/foom/anatomy/studio/foom.json').absolutePath
     }
 }
 tasks.register('prepareFoomModelProbe', Exec) {
     commandLine 'node', 'blockbench/tools/models.mjs', 'probe'
 }
-tasks.named('runModelProbe') { dependsOn 'prepareFoomModelProbe' }
+tasks.register('prepareFoomStudioProbe', Exec) {
+    dependsOn 'prepareFoomModelProbe'
+    commandLine 'node', 'blockbench/tools/studio.mjs', 'probe'
+}
+tasks.named('runModelProbe') { dependsOn 'prepareFoomStudioProbe' }
 tasks.register('checkFoomGeometryParity', JavaExec) {
     dependsOn 'exportFoomModels'
     classpath = sourceSets.modelTools.runtimeClasspath
@@ -264,3 +269,53 @@ tasks.register('checkFoomModelTools', Exec) {
     dependsOn 'captureFoomGeometry'
     commandLine 'node', 'blockbench/tools/checks.mjs'
 }
+
+tasks.register('captureFoomStudio', JavaExec) {
+    dependsOn modelToolsClasses
+    classpath = sourceSets.modelTools.runtimeClasspath
+    mainClass = 'com.foom.client.StudioCapture'
+    args layout.buildDirectory.file('blockbench/studio-baseline.json').get().asFile
+}
+['seed', 'check', 'bake'].each { action ->
+    tasks.register(action + 'FoomStudio', Exec) {
+        dependsOn 'captureFoomStudio'
+        commandLine 'node', 'blockbench/tools/studio.mjs', action
+    }
+}
+tasks.register('captureFoomStudioPreviews', JavaExec) {
+    dependsOn modelToolsClasses
+    classpath = sourceSets.modelTools.runtimeClasspath
+    mainClass = 'com.foom.client.StudioPreviews'
+    args layout.buildDirectory.file('blockbench/studio-previews.json').get().asFile
+}
+['preview', 'check-previews'].each { action ->
+    tasks.register(action == 'preview' ? 'previewFoomStudio' : 'checkFoomStudioPreviews', Exec) {
+        dependsOn 'captureFoomStudioPreviews'
+        commandLine 'node', 'blockbench/tools/studio.mjs', action
+    }
+}
+tasks.named('checkFoomStudioPreviews') { mustRunAfter 'previewFoomStudio' }
+tasks.register('checkFoomStudioParity', JavaExec) {
+    dependsOn modelToolsClasses, 'checkFoomStudio'
+    classpath = sourceSets.modelTools.runtimeClasspath
+    mainClass = 'com.foom.client.StudioParity'
+    args file('src/main/resources/assets/foom/anatomy/studio').absolutePath
+}
+tasks.register('validateFoomStudioBake', Exec) {
+    dependsOn 'captureFoomStudio'
+    commandLine 'node', 'blockbench/tools/studio.mjs', 'check-bake'
+}
+tasks.register('captureFoomStudioItems', JavaExec) {
+    dependsOn modelToolsClasses
+    classpath = sourceSets.modelTools.runtimeClasspath
+    mainClass = 'com.foom.client.StudioItems'
+    args layout.buildDirectory.file('blockbench/studio-items.json').get().asFile
+    args new groovy.json.JsonSlurper().parse(file('blockbench/studio-catalog.json')).itemProjects.keySet().toList()
+}
+['items', 'check-items'].each { action ->
+    tasks.register(action == 'items' ? 'previewFoomStudioItems' : 'checkFoomStudioItems', Exec) {
+        dependsOn 'captureFoomStudioItems'
+        commandLine 'node', 'blockbench/tools/studio.mjs', action
+    }
+}
+tasks.named('checkFoomStudioItems') { mustRunAfter 'previewFoomStudioItems' }

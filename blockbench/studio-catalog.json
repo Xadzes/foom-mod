@@ -1,0 +1,42 @@
+{
+  "textures": {
+    "foom": "src/main/resources/assets/foom/textures/entity/caterpillar.png",
+    "guardian": "src/main/resources/assets/foom/textures/entity/bone_guardian.png",
+    "crystallix": "src/main/resources/assets/foom/textures/entity/crystallix.png"
+  },
+  "itemProjects": {
+    "tree_eater": "equipment/upgrades/tree_eater.bbmodel",
+    "water_walkers": "equipment/upgrades/water_walkers.bbmodel",
+    "feather_glider": "equipment/upgrades/feather_glider.bbmodel",
+    "lava_walkers": "equipment/upgrades/lava_walkers.bbmodel",
+    "icarus_wings": "equipment/upgrades/icarus_wings.bbmodel",
+    "foom_crystal": "equipment/weapons/foom_crystal.bbmodel",
+    "small_magic_crystal": "equipment/weapons/small_magic_crystal.bbmodel"
+  },
+  "components": [
+    {"id":"eyes", "file":"cosmetics/eyes/alternate.bbmodel", "tree":"face", "groups":"^(NARROW|OVAL|HOODED|ASYMMETRIC)$", "texture":"foom", "visible":["NARROW"]},
+    {"id":"bombardier", "file":"phenotypes/bombardier_nozzle.bbmodel", "tree":"face", "groups":"^(throat|nozzle|nozzle_rim|ember)$", "texture":"foom"},
+    {"id":"runner_legs", "file":"anatomy/legs/runner.bbmodel", "tree":"foom", "groups":"^runner_", "texture":"foom"},
+    {"id":"long_antennae", "file":"cosmetics/antennae/long.bbmodel", "tree":"traits", "groups":"^antenna_", "texture":"foom"},
+    {"id":"spikes", "file":"cosmetics/spikes/side.bbmodel", "tree":"traits", "groups":"^spike_", "texture":"foom"},
+    {"id":"visor", "file":"cosmetics/decorations/bone_visor.bbmodel", "tree":"traits", "groups":"^visor", "texture":"foom"},
+    {"id":"crests", "file":"cosmetics/decorations/crests.bbmodel", "tree":"traits", "groups":"_crest$", "texture":"foom", "visible":["head_crest"]},
+    {"id":"horns", "file":"cosmetics/decorations/crystal_horns.bbmodel", "tree":"traits", "groups":"^(horn|facet)_", "texture":"foom"},
+    {"id":"markings", "file":"cosmetics/decorations/markings.bbmodel", "tree":"markings", "texture":"foom", "visible":["RINGS"]},
+    {"id":"armor", "file":"phenotypes/armor.bbmodel", "tree":"organs", "groups":"^armor_", "texture":"foom"},
+    {"id":"gills", "file":"phenotypes/gills.bbmodel", "tree":"organs", "groups":"^gill_", "texture":"foom"},
+    {"id":"fins", "file":"phenotypes/fins.bbmodel", "tree":"organs", "groups":"^fin_", "texture":"foom"},
+    {"id":"wings", "file":"phenotypes/wings.bbmodel", "tree":"organs", "groups":"^wing_", "texture":"foom"},
+    {"id":"claws", "file":"mutations/front_claws.bbmodel", "tree":"organs", "groups":"^claw_", "texture":"foom"},
+    {"id":"scanner", "file":"mutations/scanner.bbmodel", "tree":"organs", "groups":"^(scanner|glow_scan)_", "texture":"foom"},
+    {"id":"electric", "file":"mutations/electric_spines.bbmodel", "tree":"organs", "groups":"^electric_", "texture":"foom"},
+    {"id":"spring_tail", "file":"mutations/spring_tail.bbmodel", "tree":"organs", "groups":"^spring_tail$", "texture":"foom"},
+    {"id":"symbiont", "file":"mutations/symbiont.bbmodel", "tree":"organs", "groups":"^symbiont$", "texture":"foom"},
+    {"id":"camouflage", "file":"mutations/camouflage.bbmodel", "tree":"organs", "groups":"^camouflage$", "texture":"foom"},
+    {"id":"saddle", "file":"equipment/saddles/foom_saddle.bbmodel", "tree":"foom", "groups":"^saddle_", "texture":"foom"},
+    {"id":"cargo", "file":"equipment/cargo/module.bbmodel", "tree":"foom", "groups":"^cargo_", "texture":"foom"},
+    {"id":"guardian", "file":"creatures/bone_guardian.bbmodel", "tree":"guardian", "texture":"guardian"},
+    {"id":"guardian_shard", "file":"equipment/weapons/guardian_shard.bbmodel", "tree":"guardian_shard", "texture":"guardian"},
+    {"id":"crystallix", "file":"creatures/crystallix.bbmodel", "tree":"crystallix", "texture":"crystallix"}
+  ]
+}

@@ -22,6 +22,11 @@ final class CaterpillarFaceModel {
     private final ModelPart nozzleParts;
     private final EnumMap<CaterpillarEyeShape, Eyes> eyes = new EnumMap<>(CaterpillarEyeShape.class);
 
+    CaterpillarFaceModel(ModelPart studio) {
+        root = studio;
+        nozzleParts = studio;
+    }
+
     CaterpillarFaceModel(ModelPart imported, CaterpillarFaceModel fallback) {
         root = imported;
         nozzleParts = fallback.root;
