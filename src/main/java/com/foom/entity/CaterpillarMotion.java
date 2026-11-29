@@ -1,19 +1,16 @@
-package com.foom.client;
+package com.foom.entity;
 
-import com.foom.entity.Caterpillar;
 import com.foom.entity.CaterpillarHabits.Action;
 import static com.foom.entity.CaterpillarAbilities.*;
-import com.foom.entity.CaterpillarAbility;
-import com.foom.entity.CaterpillarMood;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 
-record CaterpillarMotion(float swim, float stroke, float scan, float heal, int antennaGlow,
+public record CaterpillarMotion(float swim, float stroke, float scan, float heal, int antennaGlow,
                          float petting, float pettingWave, float wings, float pitch, float roll, float squat,
                          float rest, float antennaPose, float actionYaw, float claw, float bomb, float dig, float shock,
                          float footfall, float phase, float pebble, float run, float springCompress, float springRelease,
                          float springAir, float springLand, float pant) {
-    static CaterpillarMotion sample(Caterpillar mount, float partialTick) {
+    public static CaterpillarMotion sample(Caterpillar mount, float partialTick) {
         float age = mount.tickCount + partialTick;
         float swim = mount.genome().supports(CaterpillarAbility.FINS) ? Mth.clamp((float) mount.getFluidHeight(FluidTags.WATER), 0, 1) : 0;
         float effort = Mth.clamp(mount.walkAnimation.speed(partialTick) * 2, 0, 1);
@@ -90,11 +87,11 @@ record CaterpillarMotion(float swim, float stroke, float scan, float heal, int a
                 run, prep, release, springAir, land, pant);
     }
 
-    float gaitPhase(int segment) {
+    public float gaitPhase(int segment) {
         return phase - (segment + 1) * 1.6F;
     }
 
-    float antennaPitch(CaterpillarMood mood, float sway) {
+    public float antennaPitch(CaterpillarMood mood, float sway) {
         float pitch = switch (mood) {
             case CONTENT -> sway * 0.65F;
             case DROWSY -> 0.35F;

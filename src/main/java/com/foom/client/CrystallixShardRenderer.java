@@ -48,7 +48,8 @@ final class CrystallixShardRenderer extends ThrownItemRenderer<CrystallixShard> 
         poses.mulPose(Axis.YP.rotation((float) Math.atan2(direction.x, direction.z)));
         poses.mulPose(Axis.XP.rotation((float) -Math.atan2(direction.y, direction.horizontalDistance())));
         poses.mulPose(Axis.ZP.rotationDegrees((shard.tickCount + partialTick) * 19F));
-        var vertices = buffers.getBuffer(RenderType.entityCutout(BoneGuardianModel.TEXTURE));
+        var vertices = new StudioRender(buffers, RenderType.entityCutout(BoneGuardianModel.TEXTURE),
+                false, 1, StudioRender.Colors.WHITE);
         projectile.getChild("core").render(poses, vertices, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0xFF6DEA68);
         projectile.getChild("wake").render(poses, vertices, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0xFF2D904D);
         poses.popPose();

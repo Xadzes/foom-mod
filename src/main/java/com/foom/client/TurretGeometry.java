@@ -1,6 +1,7 @@
 package com.foom.client;
 
 import com.foom.Foom;
+import com.foom.model.TurretRig;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -27,14 +28,16 @@ final class TurretGeometry {
             ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, "textures/equipment/foom_turret.png");
 
     private final ModelPart root;
+    private final TurretRig rig;
 
-    private TurretGeometry(ModelPart root) {
-        this.root = root;
+    TurretGeometry(JsonObject root) {
+        this.root = part(root);
+        this.rig = new TurretRig(root);
     }
 
     static TurretGeometry load(ResourceManager resources) {
         try (Reader reader = resources.openAsReader(MODEL)) {
-            return new TurretGeometry(read(JsonParser.parseReader(reader).getAsJsonObject()));
+            return new TurretGeometry(JsonParser.parseReader(reader).getAsJsonObject().getAsJsonObject("root"));
         } catch (IOException e) {
             throw new IllegalStateException("Cannot load " + MODEL, e);
         }
@@ -48,8 +51,8 @@ final class TurretGeometry {
         return TEXTURE;
     }
 
-    private static ModelPart read(JsonObject model) {
-        return part(model.getAsJsonObject("root"));
+    TurretRig rig() {
+        return rig;
     }
 
     private static ModelPart part(JsonObject json) {

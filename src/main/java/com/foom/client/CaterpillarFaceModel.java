@@ -1,5 +1,6 @@
 package com.foom.client;
 
+import com.foom.entity.CaterpillarMotion;
 import com.foom.entity.CaterpillarEyeShape;
 import com.foom.entity.CaterpillarMood;
 import com.mojang.blaze3d.vertex.PoseStack;

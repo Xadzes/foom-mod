@@ -230,8 +230,12 @@ tasks.register('importTurretModel', Exec) {
 }
 
 tasks.register('validateTurretModel', Exec) {
-    commandLine 'node', 'blockbench/tools/turret.mjs'
-    doNotTrackState('Revalidates the Blockbench source and regenerates the game resource')
+    commandLine 'node', 'blockbench/tools/turret.mjs', '--check'
+}
+tasks.named('validateTurretModel') { mustRunAfter 'importTurretModel' }
+
+tasks.register('checkFoomModelImport', Exec) {
+    commandLine 'node', '--test', 'blockbench/tools/model-import.test.mjs'
 }
 
 tasks.named('processResources') {
@@ -258,7 +262,11 @@ tasks.register('prepareFoomStudioProbe', Exec) {
     dependsOn 'prepareFoomModelProbe'
     commandLine 'node', 'blockbench/tools/studio.mjs', 'probe'
 }
-tasks.named('runModelProbe') { dependsOn 'prepareFoomStudioProbe' }
+tasks.register('prepareFoomMaterialProbe', Exec) {
+    dependsOn 'prepareFoomStudioProbe'
+    commandLine 'node', 'blockbench/tools/material-probe.mjs'
+}
+tasks.named('runModelProbe') { dependsOn 'prepareFoomMaterialProbe' }
 tasks.register('checkFoomGeometryParity', JavaExec) {
     dependsOn 'exportFoomModels'
     classpath = sourceSets.modelTools.runtimeClasspath

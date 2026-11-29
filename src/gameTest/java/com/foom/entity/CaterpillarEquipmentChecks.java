@@ -10,6 +10,8 @@ import com.foom.equipment.EquipmentLayout.Segment;
 import com.foom.menu.CargoMenu;
 import com.foom.menu.EquipmentMenu;
 import com.foom.menu.TurretMenu;
+import com.foom.model.AttachmentPose;
+import com.foom.model.TurretRig;
 import com.mojang.authlib.GameProfile;
 import io.netty.buffer.Unpooled;
 import java.util.List;
@@ -34,6 +36,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
+import org.joml.Matrix4f;
 
 @GameTestHolder(Foom.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -216,6 +220,45 @@ public final class CaterpillarEquipmentChecks {
     }
 
     @GameTest(template = TEMPLATE)
+    public static void syncedTurretSlotLetsTheOwnerOpenAndRefuel(GameTestHelper helper) {
+        Caterpillar foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
+        var owner = helper.makeMockServerPlayerInLevel();
+        NetworkRegistry.configureMockConnection(owner.connection.getConnection());
+        owner.setPos(foom.position());
+        foom.tame(owner);
+        foom.setSaddle(new ItemStack(Items.SADDLE));
+        helper.assertTrue(owner.startRiding(foom), "Could not mount the test foom");
+
+        var address = new Address(1, Point.TOP);
+        helper.assertTrue(foom.equipment().install(owner, address, new ItemStack(Foom.CRYSTAL_TURRET.get()))
+                && foom.equipment().open(owner), "Could not install the turret or open equipment");
+        var server = (EquipmentMenu) owner.containerMenu;
+        var client = clientMenu(helper, owner, server.layout(), foom.getId());
+        client.initializeContents(0, server.slots.stream().map(slot -> slot.getItem().copy()).toList(), ItemStack.EMPTY);
+        helper.assertTrue(!client.selectedTurret(), "The button appeared on the wrong segment");
+
+        helper.assertTrue(server.clickMenuButton(owner, EquipmentMenu.FIRST_SEGMENT_BUTTON + 2),
+                "Could not select the turret's segment");
+        client.setData(0, server.selectedIndex());
+        helper.assertTrue(client.selectedTurret(), "Client did not expose the turret button after slot and selection sync");
+
+        helper.assertTrue(server.clickMenuButton(owner, EquipmentMenu.OPEN_TURRET_BUTTON)
+                        && owner.containerMenu instanceof TurretMenu opened && opened.address().equals(address),
+                "The equipment button did not open the selected turret");
+        var turret = (TurretMenu) owner.containerMenu;
+        turret.getSlot(0).set(new ItemStack(com.foom.economy.FoomEconomy.FOOM_CRYSTAL.get()));
+        helper.assertTrue(turret.clickMenuButton(owner, TurretMenu.REFUEL_BUTTON)
+                        && foom.equipment().turretEnergy(address) == 10,
+                "A newly installed turret could not be armed through the menu");
+        client.setItem(activeSlot(client, Point.TOP), 1, ItemStack.EMPTY);
+        helper.assertTrue(!client.selectedTurret(), "The button survived removal of the turret from the synced slot");
+        owner.closeContainer();
+        owner.stopRiding();
+        helper.getLevel().getServer().getPlayerList().remove(owner);
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
     public static void turretEnergyIsAuthorizedBoundedAndPersistsOnRemoval(GameTestHelper helper) {
         Caterpillar foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
         Player owner = mount(helper, foom);
@@ -297,6 +340,9 @@ public final class CaterpillarEquipmentChecks {
     public static void mountedTurretConsumesOneCycleAndDamagesTheFirstTarget(GameTestHelper helper) {
         Caterpillar foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
         foom.setNoAi(true);
+        foom.setNoGravity(true);
+        foom.setGenome(CaterpillarGenome.LEGACY);
+        foom.yBodyRot = foom.yBodyRotO = 0;
         Player owner = mount(helper, foom);
         Address address = new Address(0, Point.TOP);
         foom.equipment().install(owner, address, new ItemStack(Foom.CRYSTAL_TURRET.get()));
@@ -306,20 +352,22 @@ public final class CaterpillarEquipmentChecks {
         }
 
         helper.runAfterDelay(3, () -> {
-            Vec3 muzzle = TurretGeometryData.muzzle(foom, 0, "center", 90, 0);
-            Vec3 forward = TurretGeometryData.convergenceForward(foom, 0, 90, 0);
-            Vec3 targetCenter = muzzle.add(forward.scale(5));
+            var shot = TurretGeometryData.mounted(foom, 0, CaterpillarMotion.sample(foom, 1)).shot(0, 12);
+            Vec3 targetCenter = shot.center().add(shot.forward().scale(3));
             var enemy = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
             helper.assertTrue(enemy != null, "Could not create the turret target");
             enemy.setPos(targetCenter.x, targetCenter.y - enemy.getBbHeight() / 2.0, targetCenter.z);
             helper.getLevel().addFreshEntity(enemy);
             enemy.setNoAi(true);
-            helper.getLevel().setBlockAndUpdate(BlockPos.containing(targetCenter).above(3), Blocks.STONE.defaultBlockState());
+            enemy.setNoGravity(true);
+            enemy.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
             float initialHealth = enemy.getHealth();
             helper.runAfterDelay(60, () -> {
                 CompoundTag turret = foom.getEquipmentVisuals().getCompound("0/top#turret");
                 CompoundTag beam = turret.getCompound("beam");
                 CompoundTag end = beam.getCompound("end");
+                Vec3 muzzle = TurretGeometryData.mounted(foom, 0, CaterpillarMotion.sample(foom, 1))
+                        .shot(turret.getFloat("yaw"), turret.getFloat("pitch")).center();
                 helper.assertTrue(enemy.getHealth() <= initialHealth - 4
                                 && foom.equipment().turretEnergy(address) == 27,
                         "Turret did not complete shot: target=" + initialHealth + " -> " + enemy.getHealth()
@@ -329,17 +377,95 @@ public final class CaterpillarEquipmentChecks {
                                 + ", cooldown=" + turret.getInt("cooldown")
                                 + ", targetAlive=" + enemy.isAlive()
                                 + ", hostile=" + CaterpillarTargets.hostile(foom, enemy)
-                                + ", nearby=" + CaterpillarTargets.nearby(foom,
-                                        TurretGeometryData.muzzle(foom, 0, "center", turret.getFloat("yaw"),
-                                                turret.getFloat("pitch")), 24).contains(enemy)
-                                + ", clear=" + CaterpillarTargets.clear(foom,
-                                        TurretGeometryData.muzzle(foom, 0, "center", turret.getFloat("yaw"),
-                                                turret.getFloat("pitch")), enemy)
+                                + ", nearby=" + CaterpillarTargets.nearby(foom, muzzle, 24).contains(enemy)
+                                + ", clear=" + CaterpillarTargets.clear(foom, muzzle, enemy)
                                 + ", targetPos=" + enemy.position()
                                 + ", beamEnd=" + end.getDouble("x") + "," + end.getDouble("y") + "," + end.getDouble("z"));
                 helper.succeed();
             });
         });
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void turretBeamStopsBeforeAndAfterMuzzle(GameTestHelper helper) {
+        var level = helper.getLevel();
+        Caterpillar foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
+        var controller = new CaterpillarWeaponController(foom, address -> ItemStack.EMPTY);
+        var rig = new TurretRig(AttachmentPose.packaged("anatomy/turret.json").getAsJsonObject("root"));
+        BlockPos pane = helper.absolutePos(new BlockPos(4, 3, 5));
+        Vec3 socket = Vec3.atLowerCornerOf(pane).add(0.5, 0.05, 0.15);
+        var frame = new Matrix4f().rotationY((float) Math.PI).scale(0.9F);
+        var local = rig.shotPose(frame, 0, 0);
+        var shot = new TurretRig.ShotPose(local.muzzles().stream().map(socket::add).toList(), local.forward());
+        Vec3 convergence = shot.center().add(shot.forward().scale(0.8));
+        Vec3 target = convergence.add(0, 0, 2.2);
+        var enemy = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+        helper.assertTrue(enemy != null, "Could not create the beam target");
+        enemy.setPos(target.x, target.y - enemy.getBbHeight() / 2, target.z);
+        enemy.setNoAi(true);
+        enemy.setNoGravity(true);
+        level.addFreshEntity(enemy);
+
+        var clear = controller.traceBeam(level, socket, shot);
+        helper.assertTrue(clear.assemblyClear() && clear.hitEntity() == enemy,
+                "Clear beam must reach the test target: assembly=" + clear.assemblyClear() + ", end=" + clear.end()
+                        + ", hit=" + clear.hitEntity() + ", target=" + target);
+        helper.assertTrue(BlockPos.containing(shot.muzzles().get(2)).equals(pane), "Thin barrier test must put the center muzzle past the pane plane");
+        level.setBlockAndUpdate(pane, Blocks.GLASS_PANE.defaultBlockState());
+        helper.assertTrue(CaterpillarTargets.clear(foom, shot.center(), enemy), "Target must be visible from the displaced muzzles");
+        var obstructed = controller.traceBeam(level, socket, shot);
+        helper.assertTrue(!obstructed.assemblyClear() && obstructed.hitEntity() == null
+                && obstructed.end().z < shot.muzzles().get(2).z, "Beam crossed a pane between the mount and muzzle");
+
+        level.setBlockAndUpdate(pane, Blocks.AIR.defaultBlockState());
+        BlockPos afterMuzzle = BlockPos.containing(convergence.add(0, 0, 1));
+        level.setBlockAndUpdate(afterMuzzle, Blocks.STONE.defaultBlockState());
+        var stopped = controller.traceBeam(level, socket, shot);
+        helper.assertTrue(stopped.assemblyClear() && stopped.hitEntity() == null
+                && Math.abs(stopped.end().z - afterMuzzle.getZ()) < 0.001, "Main ray passed through solid stone");
+
+        level.setBlockAndUpdate(afterMuzzle, Blocks.AIR.defaultBlockState());
+        BlockPos beforeConvergence = BlockPos.containing(shot.muzzles().get(2).lerp(convergence, 0.75));
+        level.setBlockAndUpdate(beforeConvergence, Blocks.STONE.defaultBlockState());
+        var blockedAssembly = controller.traceBeam(level, socket, shot);
+        helper.assertTrue(!blockedAssembly.assemblyClear() && blockedAssembly.hitEntity() == null,
+                "Muzzle-to-convergence segment crossed solid stone");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void turretUsesTheMountedSegmentScaleAndAimDegrees(GameTestHelper helper) {
+        var foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
+        foom.yBodyRot = foom.yBodyRotO = 0;
+        for (int age : new int[]{0, -1200}) {
+            foom.setAge(age);
+            var motion = CaterpillarMotion.sample(foom, 1);
+            for (int segment : new int[]{0, 1}) {
+                var geometry = TurretGeometryData.mounted(foom, segment, motion);
+                var shot = geometry.shot(37, 24);
+                var direction = geometry.targetDirection(shot.center(), shot.center().add(shot.forward().scale(8)));
+                double yaw = Math.toDegrees(Math.atan2(-direction.x, -direction.z));
+                double pitch = Math.toDegrees(Math.atan2(direction.y, direction.horizontalDistance()));
+                helper.assertTrue(Math.abs(yaw - 37) < 0.001 && Math.abs(pitch - 24) < 0.001,
+                        "The shot direction did not round-trip through the mount frame in degrees");
+                helper.assertTrue(geometry.origin().equals(foom.getSegmentPosition(segment, 1.0F)),
+                        "Turret did not use its own segment position");
+                Vec3 neutral = geometry.shot(0, 0).muzzles().get(2);
+                var marker = TurretRig.point(geometry.frame(), new Vec3(0, 14.0 / 16, -12.0 / 16)).add(geometry.origin());
+                helper.assertTrue(neutral.distanceTo(marker) < 0.0001, "Expected exactly one conversion from model pixels");
+            }
+        }
+        var motion = CaterpillarMotion.sample(foom, 1);
+        var previous = TurretGeometryData.mounted(foom, 1, motion);
+        var initialDirection = previous.shot(0, 0).forward();
+        foom.setPos(foom.getX() + 2.5, foom.getY(), foom.getZ() + 1.5);
+        foom.yBodyRot = foom.yBodyRotO = 90;
+        foom.resetTrailHistory();
+        var moved = TurretGeometryData.mounted(foom, 1, motion);
+        helper.assertTrue(moved.origin().distanceTo(previous.origin()) > 1
+                        && Math.abs(moved.shot(0, 0).forward().dot(initialDirection)) < 0.01,
+                "Turret frame did not follow the translated and turned carrier");
+        helper.succeed();
     }
 
     private static EquipmentMenu clientMenu(GameTestHelper helper, Player owner, EquipmentLayout layout, int mountId) {

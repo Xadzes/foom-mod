@@ -1,5 +1,7 @@
 package com.foom.client;
 
+import com.foom.entity.CaterpillarMotion;
+import com.foom.entity.CaterpillarSegmentPose;
 import com.foom.Foom;
 import com.foom.entity.BoneGuardianFoom;
 import com.foom.entity.Caterpillar;
@@ -37,6 +39,7 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
     private final CaterpillarModel landHead;
     private final CaterpillarModel landSegment;
     private final BoneGuardianModel guardianModel;
+    private final BoneGuardianModel guardianSlate;
     private final CaterpillarOrganModel organs;
     private final CaterpillarMarkingsModel markings;
     private final ItemRenderer items;
@@ -48,7 +51,11 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
         land = LandGeometry.load(resources);
         model = CaterpillarModel.studio(LandGeometry.studio(resources, "foom"), LandGeometry.studio(resources, "face"),
                 LandGeometry.studio(resources, "traits"));
-        guardianModel = new BoneGuardianModel(LandGeometry.studio(resources, "guardian"));
+        guardianModel = new BoneGuardianModel(LandGeometry.studio(resources, "guardian", "ash"));
+        boolean guardianVariants = resources.getResource(StudioVisuals.definition("guardian", "ash")).isPresent()
+                || resources.getResource(StudioVisuals.definition("guardian", "slate")).isPresent();
+        guardianSlate = guardianVariants ? new BoneGuardianModel(LandGeometry.studio(resources, "guardian", "slate"))
+                : guardianModel;
         organs = new CaterpillarOrganModel(LandGeometry.studio(resources, "organs"));
         markings = new CaterpillarMarkingsModel(LandGeometry.studio(resources, "markings"));
         CaterpillarEquipmentRenderer.reload(resources);
@@ -73,8 +80,14 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
             var texture = getTextureLocation(caterpillar);
             RenderType renderType = material(caterpillar, texture, camouflage);
             RenderType detailType = material(caterpillar, TEXTURE, camouflage);
-            Supplier<VertexConsumer> skin = () -> withCamouflage(buffers.getBuffer(renderType), camouflage);
-            Supplier<VertexConsumer> details = () -> withCamouflage(buffers.getBuffer(detailType), camouflage);
+            var colors = StudioRender.Colors.of(caterpillar);
+            boolean outlined = caterpillar.isInvisible();
+            float opacity = 1 - camouflage * 0.55F;
+            var skinVertex = new StudioRender(buffers, renderType, outlined, opacity, colors);
+            var detailVertex = new StudioRender(buffers, detailType, outlined, opacity, colors);
+            var equipmentVertex = opacity == 1 ? detailVertex : new StudioRender(buffers, detailType, outlined, 1, colors);
+            Supplier<VertexConsumer> skin = () -> skinVertex;
+            Supplier<VertexConsumer> details = () -> detailVertex;
             int overlay = LivingEntityRenderer.getOverlayCoords(caterpillar, 0.0F);
             Vec3 head = caterpillar.getPosition(partialTick);
             Vec3 firstSegment = caterpillar.getSegmentPosition(0, partialTick);
@@ -109,6 +122,8 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                     : BoneGuardianModel.Motion.capture(guardian, partialTick, walking, phase * 1.55F);
             RenderType guardianType = guardian == null ? null : caterpillar.isInvisible()
                     ? RenderType.outline(BoneGuardianModel.TEXTURE) : RenderType.entityCutout(BoneGuardianModel.TEXTURE);
+            var guardianVertex = guardian == null ? null : new StudioRender(buffers, guardianType, outlined, 1, colors);
+            var guardianVisual = guardian != null && guardian.getCoat() == BoneGuardianFoom.Coat.SLATE ? guardianSlate : guardianModel;
 
             poses.pushPose();
             poses.mulPose(Axis.YP.rotationDegrees(headRotation + motion.actionYaw() * Mth.RAD_TO_DEG));
@@ -131,9 +146,9 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
             }
             poses.scale(headScale * caterpillar.genome().body().width, headScale, headScale);
             if (guardian != null) {
-                guardianModel.head(poses, buffers.getBuffer(guardianType), light, overlay, guardian.getCoat(), guardianMotion);
+                guardianVisual.head(poses, guardianVertex, light, overlay, guardian.getCoat(), guardianMotion);
                 CaterpillarEquipmentRenderer.renderSegment(model, land, caterpillar, EquipmentLayout.HEAD, poses,
-                        buffers, detailType, light, overlay, partialTick);
+                        buffers, equipmentVertex, light, overlay, partialTick);
             } else {
                 float turning = Mth.clamp(Mth.wrapDegrees(caterpillar.yHeadRot - caterpillar.yHeadRotO) * 0.006F,
                         -0.09F, 0.09F);
@@ -159,48 +174,18 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
             }
             poses.popPose();
 
-            Vec3 ahead = head;
-            Vec3 position = firstSegment;
             int count = caterpillar.getSegmentCount();
             int symbiontSegment = symbiontSegment(caterpillar);
             for (int segment = 0; segment < count; segment++) {
-                Vec3 behind = segment + 1 < count ? caterpillar.getSegmentPosition(segment + 1, partialTick) : position;
-                Vec3 facing = guardian == null ? segmentFacing(ahead, position, behind) : ahead.subtract(position);
-                float segmentRotation = trailRotation(facing, bodyRotation);
-                float scale = Caterpillar.MODEL_SCALE * caterpillar.segmentSize(segment);
-                float width = scale * caterpillar.genome().body().width;
-                float length = scale * caterpillar.genome().body().length;
-
+                var frame = CaterpillarSegmentPose.sample(caterpillar, segment, partialTick, segmentPivot, motion);
+                var position = frame.origin().subtract(head);
                 poses.pushPose();
-                poses.translate(position.x - head.x, position.y - head.y, position.z - head.z);
-                poses.mulPose(Axis.YP.rotationDegrees(segmentRotation));
-                if (guardian == null) {
-                    float segmentSway = sway * Mth.sin(motion.gaitPhase(segment));
-                    poses.translate(segmentSway * (1 - motion.swim() * 0.65F) + motion.stroke() * 0.075F, 0, 0);
-                    float age = caterpillar.tickCount + partialTick;
-                    float breath = Mth.sin(age * 0.16F - segment * 0.45F) * 0.018F
-                            + motion.pant() * 0.045F * Mth.sin(age * 0.51F - segment * 0.45F);
-                    float rise = (sprinter ? 0.07F : 0) + motion.run() * 0.052F;
-                    float ripple = motion.springLand() * 0.055F
-                            * Mth.sin(caterpillar.abilityAge(com.foom.entity.CaterpillarAbilities.LAND_PULSE, partialTick) * 0.8F - segment);
-                    float springStride = (motion.springCompress() - motion.springRelease() * 0.35F) * Math.min(3, segment + 1) * 0.035F;
-                    poses.translate(0, rise + ripple - motion.squat() * 0.6 + breath,
-                            springStride);
-                    double pivotX = segmentPivot.x * width, pivotY = segmentPivot.y * scale, pivotZ = segmentPivot.z * length;
-                    poses.translate(pivotX, pivotY, pivotZ);
-                    poses.mulPose(Axis.XP.rotation(trailPitch(facing) + motion.pitch() * 0.48F / (1 + segment * 0.55F)));
-                    float petRoll = segment == 0 ? 0.024F * motion.pettingWave() : 0;
-                    poses.mulPose(Axis.ZP.rotation(motion.stroke() * 0.09F + motion.roll() / (2 + segment) + petRoll));
-                    poses.translate(-pivotX, -pivotY, -pivotZ);
-                }
-                if (guardian != null && segment == 0 && motion.petting() > 0) {
-                    poses.mulPose(Axis.ZP.rotation(0.024F * motion.pettingWave()));
-                }
-                poses.scale(width, scale, length);
+                poses.translate(position.x, position.y, position.z);
+                poses.mulPose(frame.localToOrigin());
                 boolean left = hasEquipment(caterpillar, segment, Point.LEFT);
                 boolean right = hasEquipment(caterpillar, segment, Point.RIGHT);
                 if (guardian != null) {
-                    guardianModel.segment(poses, buffers.getBuffer(guardianType), light, overlay,
+                    guardianVisual.segment(poses, guardianVertex, light, overlay,
                             left, right, guardian.getCoat(), guardianMotion);
                 } else {
                     boolean top = caterpillar.getCargoModuleType(segment) != null || hasEquipment(caterpillar, segment, Point.TOP);
@@ -209,15 +194,14 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                             segment, count, symbiontSegment, top, left, right, motion);
                     if (!caterpillar.isInvisible()
                             && caterpillar.genome().pattern() != com.foom.entity.CaterpillarMarkings.Pattern.NONE) {
-                        markings.render(poses, withCamouflage(buffers.getBuffer(RenderType.entityTranslucentEmissive(TEXTURE)), camouflage),
+                        markings.render(poses, new StudioRender(buffers, RenderType.entityTranslucentEmissive(TEXTURE),
+                                        outlined, opacity, colors),
                                 caterpillar, motion, segment, partialTick, top, left, right);
                     }
                 }
                 CaterpillarEquipmentRenderer.renderSegment(model, land, caterpillar, segment, poses, buffers,
-                        detailType, light, overlay, partialTick);
+                        equipmentVertex, light, overlay, partialTick);
                 poses.popPose();
-                ahead = position;
-                position = behind;
             }
             if (motion.pebble() >= 0 && !caterpillar.isInvisible()) {
                 var stone = Vec3.atBottomCenterOf(caterpillar.pebble()).subtract(head)
@@ -234,25 +218,9 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
         super.render(caterpillar, yaw, partialTick, poses, buffers, light);
     }
 
-    private static VertexConsumer withCamouflage(VertexConsumer delegate, float camouflage) {
-        return camouflage <= 0 ? delegate : new CamouflageVertexConsumer(delegate, 1 - camouflage * 0.55F);
-    }
-
     private static RenderType material(Caterpillar foom, ResourceLocation texture, float camouflage) {
         if (foom.isInvisible()) return RenderType.outline(texture);
         return camouflage > 0 ? RenderType.entityTranslucent(texture) : RenderType.entityCutout(texture);
-    }
-
-    private record CamouflageVertexConsumer(VertexConsumer delegate, float opacity) implements VertexConsumer {
-        @Override public VertexConsumer addVertex(float x, float y, float z) { delegate.addVertex(x, y, z); return this; }
-        @Override public VertexConsumer setColor(int r, int g, int b, int a) {
-            delegate.setColor(r, g, b, Math.round(a * opacity));
-            return this;
-        }
-        @Override public VertexConsumer setUv(float u, float v) { delegate.setUv(u, v); return this; }
-        @Override public VertexConsumer setUv1(int u, int v) { delegate.setUv1(u, v); return this; }
-        @Override public VertexConsumer setUv2(int u, int v) { delegate.setUv2(u, v); return this; }
-        @Override public VertexConsumer setNormal(float x, float y, float z) { delegate.setNormal(x, y, z); return this; }
     }
 
     private static boolean hasEquipment(Caterpillar caterpillar, int segment, Point point) {
@@ -276,14 +244,4 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                 ? fallback : (float) (Mth.atan2(facing.x, facing.z) * Mth.RAD_TO_DEG);
     }
 
-    private static Vec3 segmentFacing(Vec3 ahead, Vec3 position, Vec3 behind) {
-        Vec3 front = ahead.subtract(position);
-        Vec3 back = position.subtract(behind);
-        Vec3 tangent = front.normalize().add(back.normalize());
-        return tangent.horizontalDistanceSqr() < 0.01 ? front : tangent;
-    }
-
-    private static float trailPitch(Vec3 facing) {
-        return Mth.clamp((float) -Mth.atan2(facing.y, facing.horizontalDistance()), -0.28F, 0.28F);
-    }
 }

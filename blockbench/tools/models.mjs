@@ -4,6 +4,8 @@ import {forestPreview} from './preview.mjs';
 import path from 'node:path';
 import {createHash, randomUUID} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
+import {readModelTextures, visitProject} from './model-import.mjs';
+import {corners, radians, subtract as sub} from './model-math.mjs';
 
 const manifest = JSON.parse(fs.readFileSync('blockbench/manifest.json'));
 const {source, texture, derived, anchors} = manifest;
@@ -18,14 +20,8 @@ function atlasLocation() {
     const hash=createHash('sha256').update(bytes).digest('hex');
     return 'textures/entity/land/'+hash+'.png';
 }
-const corners = {
-    down:['001','000','100','101'], up:['010','011','111','110'],
-    west:['010','000','001','011'], north:['110','100','000','010'],
-    east:['111','101','100','110'], south:['011','001','101','111']
-};
 const hidden = new Set(['head_fur','segment_fur','lid','hood','chitin','eclipse_large','eclipse_small','rear_spots']);
 const add = (a,b) => a.map((v,i)=>v+b[i]);
-const sub = (a,b) => a.map((v,i)=>v-b[i]);
 function check(condition, context, reason) {
     if (!condition) throw Error(context + ': ' + reason);
 }
@@ -112,9 +108,11 @@ function validateTexture(project, file) {
     atlas(['check'],embedded);
 }
 function convert(p, file=source) {
+    visitProject(p, file);
     check(/^5\./.test(p.meta?.format_version) && p.meta.model_format==='free',source,'expected Blockbench 5 Generic Model');
     check(!p.animation_controllers?.length && !p.animations?.length,source,'keyframes are unsupported');
     validateTexture(p,file);
+    readModelTextures(p, file);
     const objects=new Map(), visited=new Set();
     for (const obj of [...p.groups,...p.elements]) {
         check(obj.uuid && !objects.has(obj.uuid),obj.name,'missing or duplicate UUID');
@@ -131,7 +129,7 @@ function convert(p, file=source) {
         check(!g.type || g.type==='group',where,'expected group');
         const origin=vector(g.origin,3,where), rotation=vector(g.rotation??zero,3,where);
         check(g.export!==false,where,'export disabled');
-        const result={pivot:sub(origin,parent),angles:rotation.map(n=>n*Math.PI/180), children:Object.create(null),cubes:[]};
+        const result={pivot:sub(origin,parent),angles:radians(rotation), children:Object.create(null),cubes:[]};
         check(!g.mirror_uv && !g.reset && (!g.scale || g.scale.every(n=>n===1)),where,'unsupported group mirror, reset or scale');
         for (const child of node.children) {
             if (typeof child!=='string') {
@@ -158,7 +156,7 @@ function convert(p, file=source) {
             if(angles.some(Boolean)) {
                 const pivot=sub(vector(c.origin,3,loc),origin);
                 const key='$cube_'+result.cubes.length+'_'+Object.keys(result.children).length;
-                result.children[key]={pivot,angles:angles.map(n=>n*Math.PI/180),children:{},cubes:[{...cube,from:sub(from,pivot),to:sub(to,pivot)}]};
+                result.children[key]={pivot,angles:radians(angles),children:{},cubes:[{...cube,from:sub(from,pivot),to:sub(to,pivot)}]};
             } else result.cubes.push(cube);
         }
         return result;

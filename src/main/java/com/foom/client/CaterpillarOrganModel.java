@@ -1,5 +1,6 @@
 package com.foom.client;
 
+import com.foom.entity.CaterpillarMotion;
 import static com.foom.entity.CaterpillarAbility.*;
 
 import com.foom.entity.CaterpillarGenome;

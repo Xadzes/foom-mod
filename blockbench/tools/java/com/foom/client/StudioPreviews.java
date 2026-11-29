@@ -1,5 +1,6 @@
 package com.foom.client;
 
+import com.foom.entity.CaterpillarMotion;
 import com.foom.entity.BoneGuardianFoom;
 import com.foom.entity.Caterpillar;
 import com.foom.entity.CaterpillarAbility;

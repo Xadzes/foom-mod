@@ -3,23 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
+import {loadPng} from './model-import.mjs';
+import {parseStudioProject, bakeStudioPart} from './studio-component.mjs';
+import {boxCorners, corners, normals, subtract, unit, uvCorners, zero} from './model-math.mjs';
 
 const catalog = read('blockbench/studio-catalog.json');
 const jsonPath = 'build/blockbench/studio-baseline.json';
-const zero = [0, 0, 0];
-const unit = [1, 1, 1];
 const epsilon = 0.00002;
-const corners = {
-    down:['001','000','100','101'], up:['010','011','111','110'],
-    west:['010','000','001','011'], north:['110','100','000','010'],
-    east:['111','101','100','110'], south:['011','001','101','111']
-};
-const normals = {
-    down: [0,-1,0], up: [0,1,0], west: [-1,0,0],
-    north: [0,0,-1], east: [1,0,0], south: [0,0,1]
-};
 const add = (a,b) => a.map((n,i)=>n+b[i]);
-const subtract = (a,b) => a.map((n,i)=>n-b[i]);
 const multiply = (a,b) => a.map((n,i)=>n*b[i]);
 const almost = (a,b) => a.length === b.length && a.every((n,i)=>Math.abs(n-b[i]) <= epsilon);
 
@@ -47,15 +38,7 @@ function select(component, capture) {
 }
 function atlas(component) {
     const file = catalog.textures[component.texture];
-    const data = fs.readFileSync(file);
-    return {file, width:data.readUInt32BE(16), height:data.readUInt32BE(20)};
-}
-function boxCorners(from, to, face) {
-    return corners[face].map(corner => [...corner].map((bit,i) => bit==='0'?from[i]:to[i]));
-}
-function uvCorners([u,v,s,t], rotation=0) {
-    const ordered = [[u,v],[u,t],[s,t],[s,v]];
-    return ordered.map((_,i)=>ordered[(i+rotation/90)%4]);
+    return {file, ...loadPng(file)};
 }
 function encodeUV(points, context) {
     for (const spin of [0,90,180,270]) {
@@ -113,63 +96,8 @@ function seedProject(component, tree, tex) {
             relative_path:path.relative(path.dirname(modelPath(component)),tex.file).replaceAll('\\','/'),
             mode:'link',internal:false,uv_width:tex.width,uv_height:tex.height}]};
 }
-function parseProject(project, tex, context) {
-    requireThat(project.meta?.model_format==='free' && project.outliner?.length===1, context+': expected a single Generic Model root');
-    const entries=new Map();
-    for (const object of [...project.groups,...project.elements]) {
-        requireThat(!entries.has(object.uuid), context+': duplicate UUID '+object.uuid);
-        entries.set(object.uuid,object);
-    }
-    function take(id,key) {
-        const value=entries.get(id);
-        requireThat(entries.delete(id), key+': unknown or repeated UUID '+id);
-        return value;
-    }
-    function group(node, parent, prefix) {
-        const item=take(node.uuid,prefix);
-        const key=prefix+'/'+item.name;
-        const children=Object.create(null), cubes=[];
-        requireThat((!item.type || item.type==='group') && item.export!==false
-            && item.origin?.length===3 && item.origin.every(Number.isFinite)
-            && (item.rotation??zero).length===3 && (item.rotation??zero).every(Number.isFinite)
-            && (!item.scale || almost(item.scale,unit)) && !item.mirror_uv && !item.reset,
-        key+': invalid or unsupported group transform');
-        for(const child of node.children) {
-            if(typeof child !== 'string') {
-                const name=entries.get(child.uuid)?.name;
-                requireThat(name && !Object.hasOwn(children,name),key+': missing or duplicated child name');
-                children[name]=group(child,item.origin,key);
-                continue;
-            }
-            const cube=take(child,key);
-            requireThat(cube.type==='cube' && !cube.box_uv && !cube.inflate && !cube.rotation?.some(Boolean)
-                && cube.export!==false && !cube.mirror_uv && !cube.rescale
-                && (cube.render_order??'default')==='default' && (!cube.stretch || almost(cube.stretch,unit)),
-                key+'/'+cube.name+': expected an unrotated per-face cuboid');
-            requireThat(cube.from?.length===3 && cube.to?.length===3
-                && cube.from.every((v,i)=>Number.isFinite(v) && Number.isFinite(cube.to[i]) && v<cube.to[i]),
-            key+'/'+cube.name+': invalid cuboid coordinates');
-            const faces=Object.fromEntries(Object.entries(cube.faces).filter(([,face])=>face.texture!==null)
-                .map(([direction,face])=>{
-                    requireThat(face.texture===0 && corners[direction] && face.uv?.length===4 && face.uv.every(Number.isFinite),
-                        key+': invalid face');
-                    return [direction,face];
-                }));
-            cubes.push({from:subtract(cube.from,item.origin),to:subtract(cube.to,item.origin),faces});
-        }
-        return {pivot:subtract(item.origin,parent),angles:(item.rotation??zero).map(n=>n*Math.PI/180),cubes,children};
-    }
-    const root=group(project.outliner[0],zero,context);
-    requireThat(entries.size===0,context+': orphaned objects');
-    const texture=project.textures[0];
-    requireThat(project.resolution.width===tex.width && project.resolution.height===tex.height
-        && project.textures.length===1 && texture.uv_width===tex.width && texture.uv_height===tex.height
-        && texture.relative_path && path.resolve(path.dirname(context),texture.relative_path)===path.resolve(tex.file),
-    context+': changed texture binding or atlas resolution');
-    return root;
-}
 function compare(captured, project, tex, context) {
-    requireThat(almost(captured.pivot,project.pivot) && almost(captured.angles,project.angles),
+    requireThat(almost(captured.pivot,project.pivot) && almost(captured.angles,project.angles) && almost(project.scale,unit),
         context+': pivot or local rotation differs');
     requireThat(captured.cubes.length===project.cubes.length,context+': cuboid count differs');
     requireThat(Object.keys(captured.children).sort().join()===Object.keys(project.children).sort().join(),
@@ -180,14 +108,15 @@ function compare(captured, project, tex, context) {
         requireThat(Object.keys(input.faces).sort().join()===Object.keys(output.faces).sort().join(),
             context+': face set differs');
         for (const [direction,face] of Object.entries(output.faces)) {
-            const coords=boxCorners(output.from,output.to,direction);
-            const uvs=uvCorners(face.uv,face.rotation??0).map(uv=>[uv[0]/tex.width,uv[1]/tex.height]);
+            const quad=output.quads?.[direction];
+            const coords=quad ? quad.vertices.map(v=>v.position) : boxCorners(output.from,output.to,direction);
+            const uvs=quad ? quad.vertices.map(v=>v.uv) : uvCorners(face.uv).map(uv=>[uv[0]/tex.width,uv[1]/tex.height]);
             const reference=input.faces[direction];
             const exact=reference.vertices.map((vertex,index)=>({
                 position:multiply(vertex.position,captured.scale),uv:vertex.uv,index
             }));
             const indices=coords.map((position,index)=>exact.findIndex(v=>almost(v.position,position) && almost(v.uv,uvs[index])));
-            requireThat(almost(reference.normal,normals[direction])
+            requireThat(almost(reference.normal,quad?.normal??normals[direction])
                 && indices.every((value,index)=>value>=0 && value===(indices[0]+index)%4),
             context+'/cube '+(index+1)+'/'+direction+': position, UV, normal or winding differs');
             quads++;
@@ -202,15 +131,15 @@ function bake(checkOnly=false) {
     const trees=new Map();
     for(const component of catalog.components) {
         const file=modelPath(component), tex=atlas(component);
-        const source=parseProject(read(file),tex,file);
+        const source=parseStudioProject(read(file),file,tex);
         requireBindings(select(component,capture),source,file);
-        requireThat(!source.cubes.length && almost(source.pivot,zero) && almost(source.angles,zero),
+        requireThat(!source.cubes.length && almost(source.pivot,zero) && almost(source.angles,zero) && almost(source.scale,unit),
             file+': the component root must remain at rest and contain only groups');
         const existing=trees.get(component.tree)??{width:tex.width,height:tex.height,children:Object.create(null)};
         for(const [name,group] of Object.entries(source.children)) {
             requireThat(!Object.hasOwn(existing.children,name), file+': duplicate part '+name);
             requireThat(!component.groups || new RegExp(component.groups).test(name), file+': unbound part '+name);
-            existing.children[name]=bakePart(group,tex,file+'/'+name);
+            existing.children[name]=bakeStudioPart(group);
         }
         trees.set(component.tree,existing);
     }
@@ -227,23 +156,6 @@ function requireBindings(reference, edited, key) {
         requireThat(Object.hasOwn(edited.children,name),key+': missing existing animation or material group '+name);
         requireBindings(group,edited.children[name],key+'/'+name);
     }
-}
-
-function bakePart(part,tex,key) {
-    const cubes=part.cubes.map(cube=>{
-        const faces={};
-        for(const direction of Object.keys(corners)) {
-            const face=cube.faces[direction];
-            requireThat(face && !face.rotation
-                && face.uv.every((value,i)=>value>=0 && value<=(i%2 ? tex.height : tex.width)),
-            key+'/'+direction+': current game bake requires complete unrotated UVs within the atlas');
-            faces[direction]=face.uv;
-        }
-        return {from:cube.from,to:cube.to,faces};
-    });
-    const children=Object.fromEntries(Object.entries(part.children)
-        .map(([name,child])=>[name,bakePart(child,tex,key+'/'+name)]));
-    return {pivot:part.pivot,angles:part.angles,cubes,children};
 }
 
 function previewTextures(scenes) {
@@ -362,13 +274,16 @@ function prepareProbe() {
     const cube=project.elements.find(entry=>entry.name==='saddle_seat_1');
     requireThat(cube,'Missing saddle probe cube');
     const model=read('src/main/resources/assets/foom/anatomy/studio/foom.json');
-    const original=parseProject(project,tex,file).children.saddle_seat;
-    requireThat(JSON.stringify(model.children.saddle_seat)===JSON.stringify(bakePart(original,tex,file)),
+    const original=parseStudioProject(project,file,tex).children.saddle_seat;
+    requireThat(JSON.stringify(model.children.saddle_seat)===JSON.stringify(bakeStudioPart(original)),
         file+': run bakeFoomStudio first');
     cube.from[0]+=0.25;
     cube.to[0]+=0.25;
-    const edited=parseProject(project,tex,file).children.saddle_seat;
-    model.children.saddle_seat=bakePart(edited,tex,file);
+    cube.origin=[1.25,0,0];
+    cube.rotation=[0,90,0];
+    cube.faces.down.rotation=90;
+    const edited=parseStudioProject(project,file,tex).children.saddle_seat;
+    model.children.saddle_seat=bakeStudioPart(edited);
     write('build/blockbench/probe-client/resourcepacks/foom-probe/assets/foom/anatomy/studio/foom.json',model);
 }
 
@@ -385,7 +300,7 @@ if (action === 'seed' || action === 'check') {
             coverage.add(key);
         }
         if(action==='seed' && !fs.existsSync(file)) write(file,seedProject(component,tree,tex));
-        const quads=compare(tree,parseProject(read(file),tex,file),tex,component.id);
+        const quads=compare(tree,parseStudioProject(read(file),file,tex),tex,component.id);
         total+=quads;
         console.log(component.id+': '+quads+' oriented quads');
     }

@@ -1,5 +1,6 @@
 package com.foom.client;
 
+import com.foom.entity.CaterpillarMotion;
 import com.foom.entity.CaterpillarAbility;
 import com.foom.entity.CaterpillarEyeShape;
 import com.foom.entity.CaterpillarGenome;
@@ -260,8 +261,8 @@ final class CaterpillarModel {
                 poseFoot(rear, side, step, motion.rest(), tuck);
                 poseFoot(front, side, -step, motion.rest(), tuck);
                 feet.render(poses, vertices, light, overlay, color);
-                rear.resetPose();
-                front.resetPose();
+                resetFoot(rear);
+                resetFoot(front);
             }
         }
     }
@@ -270,6 +271,12 @@ final class CaterpillarModel {
         foot.x -= side * (rest * 1.5F + tuck);
         foot.y += Math.max(0, step) * 0.55F + (rest + tuck) * 1.65F;
         foot.xRot -= step * 0.36F;
+    }
+
+    private static void resetFoot(ModelPart foot) {
+        var rest = foot.getInitialPose();
+        foot.setPos(rest.x, rest.y, rest.z);
+        foot.setRotation(rest.xRot, rest.yRot, rest.zRot);
     }
 
     private void runnerLeg(PoseStack poses, VertexConsumer vertices, int light, int overlay, int color, int side,

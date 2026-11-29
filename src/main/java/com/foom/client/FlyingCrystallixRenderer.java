@@ -44,7 +44,8 @@ public final class FlyingCrystallixRenderer extends EntityRenderer<FlyingCrystal
             poses.mulPose(Axis.YP.rotationDegrees(-bodyYaw));
             poses.mulPose(Axis.XP.rotationDegrees(bank));
             poses.scale(1.25F, 1.25F, 1.25F);
-            model.render(poses, buffers.getBuffer(renderType), light, overlay, CrystallixVariant.RANGED,
+            model.render(poses, new StudioRender(buffers, renderType, crystallix.isInvisible(), 1, StudioRender.Colors.WHITE),
+                    light, overlay, CrystallixVariant.RANGED,
                     crystallix.getAttackAnimation(partialTick), stride, 0.25F);
             poses.popPose();
         }

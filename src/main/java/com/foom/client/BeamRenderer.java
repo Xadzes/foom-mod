@@ -2,11 +2,11 @@ package com.foom.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -14,14 +14,9 @@ import org.joml.Vector3f;
 final class BeamRenderer {
     private BeamRenderer() {}
 
-    static void render(PoseStack poses, MultiBufferSource buffers, CompoundTag turret) {
-        if (!turret.contains("beam", Tag.TAG_COMPOUND)) {
-            return;
-        }
+    static void render(PoseStack poses, MultiBufferSource buffers, CompoundTag turret, List<Vec3> muzzles) {
         CompoundTag beam = turret.getCompound("beam");
-        Vec3 left = local(poses, readVec(beam, "left"));
-        Vec3 right = local(poses, readVec(beam, "right"));
-        Vec3 center = local(poses, readVec(beam, "center"));
+        if (!beam.getBoolean("assemblyClear")) return;
         Vec3 convergence = local(poses, readVec(beam, "convergence"));
         Vec3 end = local(poses, readVec(beam, "end"));
         boolean firing = beam.getBoolean("firing");
@@ -30,12 +25,10 @@ final class BeamRenderer {
         VertexConsumer vertices = buffers.getBuffer(RenderType.lightning());
         PoseStack.Pose pose = poses.last();
 
-        drawTube(vertices, pose, left, convergence, 0.045, alpha << 24 | 0x00C05AFF);
-        drawTube(vertices, pose, right, convergence, 0.045, alpha << 24 | 0x00C05AFF);
-        drawTube(vertices, pose, center, convergence, 0.045, alpha << 24 | 0x00C05AFF);
-        drawTube(vertices, pose, left, convergence, 0.018, 0xFFF5D9FF);
-        drawTube(vertices, pose, right, convergence, 0.018, 0xFFF5D9FF);
-        drawTube(vertices, pose, center, convergence, 0.018, 0xFFF5D9FF);
+        for (Vec3 muzzle : muzzles) {
+            drawTube(vertices, pose, muzzle, convergence, 0.045, alpha << 24 | 0x00C05AFF);
+            drawTube(vertices, pose, muzzle, convergence, 0.018, 0xFFF5D9FF);
+        }
         if (firing) {
             drawTube(vertices, pose, convergence, end, 0.16, 0x507825D4);
             drawTube(vertices, pose, convergence, end, 0.10, 0xC0C05AFF);

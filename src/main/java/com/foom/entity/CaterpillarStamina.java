@@ -65,6 +65,7 @@ final class CaterpillarStamina {
         if (rider != sprintRider) clearRequest();
         boolean running = walking && rider instanceof Player player && canSprint(player);
         advance(level, running, walking, mount.habit() == CaterpillarHabits.Action.SLEEP);
+        tickVisuals();
     }
 
     void tickVisuals() {

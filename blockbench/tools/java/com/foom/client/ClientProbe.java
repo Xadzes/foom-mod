@@ -1,7 +1,13 @@
 // This source set is loaded only by runModelProbe. The normal client and release JAR omit it.
 package com.foom.client;
 
+import com.foom.entity.CaterpillarMotion;
+import com.foom.entity.CaterpillarSegmentPose;
+import com.foom.model.AttachmentPose;
+import com.foom.model.TurretRig;
+import com.google.gson.JsonArray;
 import com.foom.Foom;
+import com.foom.entity.BoneGuardianFoom;
 import com.foom.entity.CaterpillarEyeShape;
 import com.foom.entity.CaterpillarGenome;
 import com.foom.entity.CaterpillarGenome.Body;
@@ -17,11 +23,17 @@ import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -107,11 +119,165 @@ public final class ClientProbe {
         }
     }
 
+    private static void checkSaddle(List<float[]> actual, List<float[]> baseline) {
+        if (actual.size() != baseline.size()) throw new AssertionError("Saddle vertex count");
+        for (int i = 0; i < baseline.size(); i++) {
+            float[] expected = baseline.get(i);
+            if (phase == 0 && i < 24) {
+                int uvIndex = i < 4 ? (i + 1) % 4 : i;
+                float[] uv = baseline.get(uvIndex);
+                expected = new float[]{1.25F / 16 + expected[2], expected[1], 1F / 16 - expected[0],
+                        uv[3], uv[4], expected[7], expected[6], -expected[5]};
+            }
+            for (int axis = 0; axis < expected.length; axis++) {
+                if (Math.abs(actual.get(i)[axis] - expected[axis]) > 1e-5) {
+                    throw new AssertionError("Saddle phase " + phase + " vertex " + i + " channel " + axis);
+                }
+            }
+        }
+    }
+
+    private static void checkTurretRig(ModelPart segment) {
+        checkTurretRig(segment, TurretGeometry.load(Minecraft.getInstance().getResourceManager()));
+        var root = AttachmentPose.packaged("anatomy/turret.json").getAsJsonObject("root");
+        var head = root.getAsJsonObject("children").getAsJsonObject("rotating_base")
+                .getAsJsonObject("children").getAsJsonObject("head");
+        var barrel = head.getAsJsonObject("children").getAsJsonObject("barrel_left");
+        var angles = new JsonArray();
+        angles.add(0.32F);
+        angles.add(-0.24F);
+        angles.add(0.15F);
+        barrel.add("angles", angles);
+        checkTurretRig(segment, new TurretGeometry(root));
+    }
+
+    private static void checkTurretRig(ModelPart segment, TurretGeometry turret) {
+        var root = turret.root();
+        var base = root.getChild("rotating_base");
+        String[] barrels = {"left", "right", "center"};
+        float[][] samples = {{0, 0, 0, 0, 1}, {123, 31, -0.28F, 0.12F, 2},
+                {-42, -21, 0.15F, (float) Math.PI / 2, 0.55F},
+                {54, 40, 0, (float) Math.PI, 1.4F}};
+        for (float[] sample : samples) {
+            float yaw = sample[0], pitch = sample[1], scale = sample[4];
+            var body = new CaterpillarSegmentPose(Vec3.ZERO, 0.7F, new Vec3(0.14, 0.27, -0.32),
+                    new Vec3(0, 0.8 * scale, 0), sample[2], sample[3], 1.2F * scale, scale, 0.8F * scale);
+            var mount = turret.rig().mountFrame(LandGeometry.attachment(segment, "dorsal_anchor"));
+            var shot = turret.rig().shotPose(body.localToOrigin().mul(mount), yaw, pitch);
+            var head = TurretModel.aim(root, yaw, pitch);
+            var poses = new PoseStack();
+            poses.mulPose(body.localToOrigin());
+            poses.mulPose(mount);
+            root.translateAndRotate(poses);
+            base.translateAndRotate(poses);
+            head.translateAndRotate(poses);
+            var forward = TurretRig.direction(poses.last().pose(), new Vec3(0, 0, -1)).normalize();
+            if (forward.distanceTo(shot.forward()) > 1e-5) throw new AssertionError("Convergence differs from rendered head");
+            for (int i = 0; i < barrels.length; i++) {
+                poses.pushPose();
+                String name = barrels[i];
+                var barrel = head.getChild("barrel_" + name);
+                barrel.translateAndRotate(poses);
+                barrel.getChild("muzzle_" + name).translateAndRotate(poses);
+                var emitter = TurretRig.point(poses.last().pose(), Vec3.ZERO);
+                if (emitter.distanceTo(shot.muzzles().get(i)) > 1e-5) {
+                    throw new AssertionError("Rendered muzzle " + name + " differs from the shared rig");
+                }
+                poses.popPose();
+            }
+        }
+    }
+
+    private record MaterialVertex(Vec3 position, Vec3 normal, int color, int light, float u, float v) {}
+
+    private static void checkGuardianMaterials(Object renderer) throws ReflectiveOperationException {
+        var base = (BoneGuardianModel) Capture.field(renderer, "guardianModel");
+        var slate = (BoneGuardianModel) Capture.field(renderer, "guardianSlate");
+        if (phase == 2) {
+            if (base != slate) throw new AssertionError("Guardian variant was retained after resource reload");
+            return;
+        }
+        if (base == slate) throw new AssertionError("Slate guardian did not select a visual variant");
+        var baseRoot = (ModelPart) Capture.field(base, "root");
+        var slateRoot = (ModelPart) Capture.field(slate, "root");
+        var baseSkull = bounds(baseRoot.getChild("skull"));
+        var slateSkull = bounds(slateRoot.getChild("skull"));
+        if (!baseSkull.equals(slateSkull) || bounds(baseRoot.getChild("shell_0")).equals(bounds(slateRoot.getChild("shell_0")))) {
+            throw new AssertionError("Expected a shared skull and an independent plate");
+        }
+        var channels = new HashMap<RenderType, List<MaterialVertex>>();
+        MultiBufferSource buffers = type -> {
+            var vertices = channels.computeIfAbsent(type, ignored -> new ArrayList<>());
+            return (VertexConsumer) Proxy.newProxyInstance(VertexConsumer.class.getClassLoader(), new Class<?>[]{VertexConsumer.class},
+                    (proxy, method, args) -> {
+                        if (!method.getName().equals("addVertex") || args.length != 11) throw new AssertionError(method);
+                        vertices.add(new MaterialVertex(new Vec3((float)args[0], (float)args[1], (float)args[2]),
+                                new Vec3((float)args[8], (float)args[9], (float)args[10]),
+                                (int)args[3], (int)args[7], (float)args[4], (float)args[5]));
+                        return null;
+                    });
+        };
+        int genetic = 0xFF72A6DE, elemental = 0xFF29CCD4;
+        var fallback = RenderType.entityCutout(BoneGuardianModel.TEXTURE);
+        var routing = new StudioRender(buffers, fallback, false, 1, new StudioRender.Colors(-1,-1,genetic,elemental));
+        var motion = new BoneGuardianModel.Motion(12, 0.4F, 0.7F, false, false, 0, 0, 0);
+        int light = LightTexture.pack(3, 5);
+        slate.head(new PoseStack(), routing, light, 0, BoneGuardianFoom.Coat.SLATE, motion);
+        slate.segment(new PoseStack(), routing, light, 0, false, false, BoneGuardianFoom.Coat.SLATE, motion);
+        var bone = RenderType.entitySolid(probeTexture("bone"));
+        var shell = RenderType.entitySolid(probeTexture("shell"));
+        var shellFace = RenderType.entityCutoutNoCull(probeTexture("shell"));
+        var trimFace = RenderType.entityCutoutNoCull(probeTexture("trim"));
+        var clear = RenderType.entityTranslucent(probeTexture("trim"));
+        var mask = RenderType.entityTranslucentEmissive(probeTexture("glow"));
+        var tintMask = RenderType.entityTranslucent(probeTexture("glow"));
+        for (var type : List.of(fallback, bone, shell, shellFace, trimFace, clear, mask, tintMask)) {
+            if (!channels.containsKey(type) || channels.get(type).isEmpty()) throw new AssertionError("Missing render channel " + type);
+        }
+        var glow = channels.get(mask);
+        if (glow.stream().anyMatch(v -> v.light != LightTexture.FULL_BRIGHT)
+                || glow.stream().noneMatch(v -> v.color == genetic) || glow.stream().noneMatch(v -> v.color == elemental)) {
+            throw new AssertionError("Emissive eye or stinger did not receive its light and palette channel");
+        }
+        if (channels.get(tintMask).stream().anyMatch(v -> v.light == LightTexture.FULL_BRIGHT || v.color != 0xFF7DF2D2)) {
+            throw new AssertionError("Non-emissive mask did not preserve light or its declared tint");
+        }
+        checkMaterialFaces(channels.get(shellFace));
+        checkMaterialFaces(channels.get(trimFace));
+        channels.clear();
+        base.segment(new PoseStack(), routing, light, 0, false, false, BoneGuardianFoom.Coat.ASH, motion);
+        if (!channels.keySet().equals(java.util.Set.of(fallback))) {
+            throw new AssertionError("Slate materials affected the base guardian");
+        }
+        System.out.println("FOOM material probe: slate textures, layers, scales and winding verified");
+    }
+
+    private static ResourceLocation probeTexture(String name) {
+        return ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, "textures/e3_probe/" + name + ".png");
+    }
+
+    private static void checkMaterialFaces(List<MaterialVertex> vertices) {
+        if (vertices.size() % 4 != 0) throw new AssertionError("Incomplete face");
+        for (int i = 0; i < vertices.size(); i += 4) {
+            var first = vertices.get(i);
+            var tangent = vertices.get(i + 1).position.subtract(first.position);
+            var second = vertices.get(i + 2).position.subtract(first.position);
+            var normal = tangent.cross(second).normalize();
+            if (first.normal.distanceTo(normal) > 1e-4) {
+                throw new AssertionError("Reflected scaled plate normal " + first.normal + " differs from " + normal);
+            }
+            for (var v : vertices.subList(i, i + 4)) {
+                if (v.u < 0 || v.v < 0 || v.u > 1 || v.v > 1) throw new AssertionError("Expected normalized per-texture UV");
+            }
+        }
+    }
+
     @SubscribeEvent
     public static void inspect(EntityRenderersEvent.AddLayers event) {
         if (phase != 0 && phase != 2) return;
         try {
             var renderer = event.getRenderer(Foom.CATERPILLAR.get());
+            checkGuardianMaterials(renderer);
             var model = Capture.field(renderer, "landHead");
             ModelPart root = (ModelPart)Capture.field(model, "root");
             try (var reader = Files.newBufferedReader(Path.of(System.getProperty("foom.probe.baseline")))) {
@@ -120,14 +286,15 @@ public final class ClientProbe {
             }
             ModelPart equipment = (ModelPart) Capture.field(Capture.field(renderer, "model"), "root");
             try (var reader = Files.newBufferedReader(Path.of(System.getProperty("foom.probe.studio")))) {
-                checkTranslation(draw(equipment.getChild("saddle_seat")),
-                        draw(LandGeometry.readStudio(reader).getChild("saddle_seat")), "Saddle");
+                checkSaddle(draw(equipment.getChild("saddle_seat")),
+                        draw(LandGeometry.readStudio(reader).getChild("saddle_seat")));
             }
             if (phase == 2) {
                 var segment = (CaterpillarModel) Capture.field(renderer, "landSegment");
                 checkSharedModels((CaterpillarModel) model, segment);
                 checkLegAttachment(root, true);
                 checkLegAttachment((ModelPart) Capture.field(segment, "root"), false);
+                checkTurretRig(((LandGeometry) Capture.field(renderer, "land")).segment());
             }
             System.out.println("FOOM model probe: "+(phase==0?"48 edited head and saddle vertices verified":"original vertices restored"));
             phase++;
@@ -146,9 +313,11 @@ public final class ClientProbe {
             if (!client.getResourcePackRepository().removePack("file/foom-probe")) throw new AssertionError("missing test pack");
             client.reloadResourcePacks();
         } else if (phase == 3) {
-            Files.writeString(Path.of("probe-result.txt"), "48 edited head and saddle vertices verified; original positions, normals and UVs restored\n"
+            Files.writeString(Path.of("probe-result.txt"), "48 edited head and saddle vertices verified (translation, pivot, cube rotation and face UV rotation); original positions, normals and UVs restored\n"
                     + "Shared head and segment rendered for all forms and eye shapes\n"
-                    + "One head leg pair and two segment leg pairs overlap their respective bellies\n");
+                    + "One head leg pair and two segment leg pairs overlap their respective bellies\n"
+                    + "All three turret muzzles and forward vector match the rendered hierarchy in four poses, including an edited nested barrel\n"
+                    + "Isolated Slate guardian: shared anatomy, independent plate, textures, alpha passes, tint and emissive layers; normals and winding verified\n");
             phase = 4;
             client.stop();
         }

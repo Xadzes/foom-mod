@@ -4,6 +4,7 @@ import com.foom.Foom;
 import com.foom.economy.FoomEconomy;
 import com.foom.equipment.EquipmentLayout;
 import com.foom.equipment.EquipmentLayout.Address;
+import com.foom.model.TurretRig.ShotPose;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -120,15 +121,17 @@ final class CaterpillarWeaponController {
     }
 
     private void tickArmed(ServerLevel level, Turret turret, Address address) {
+        TurretGeometryData geometry = TurretGeometryData.mounted(mount, address.segment(), CaterpillarMotion.sample(mount, 1));
+        ShotPose shot = geometry.shot(turret.yaw, turret.pitch);
         turret.scanTicks++;
         LivingEntity previousTarget = turret.target;
-        if (turret.target != null && !validTarget(turret, address, turret.target)) {
+        if (turret.target != null && !validTarget(shot.center(), turret.target)) {
             turret.target = null;
         }
         if (turret.scanTicks >= SEARCH_INTERVAL) {
             turret.scanTicks = 0;
             if (turret.target == null) {
-                turret.target = findTarget(turret, address);
+                turret.target = findTarget(shot.center());
             }
             if (turret.target == null && turret.status == Status.FIRING) {
                 stopFire(level, turret);
@@ -152,15 +155,16 @@ final class CaterpillarWeaponController {
                 }
                 return;
             }
-            aimAt(turret, address, turret.target);
-            turret.beam = traceBeam(level, turret, address);
+            aimAt(turret, geometry, shot.center(), turret.target);
+            shot = geometry.shot(turret.yaw, turret.pitch);
+            turret.beam = traceBeam(level, geometry.socket(), shot);
             turret.fireTicks++;
             if (turret.fireTicks % 5 == 0) {
                 level.sendParticles(ParticleTypes.WITCH, turret.beam.end.x, turret.beam.end.y, turret.beam.end.z,
                         2, 0.025, 0.025, 0.025, 0.005);
             }
             if (turret.fireTicks % DAMAGE_INTERVAL == 0 && turret.beam.assemblyClear
-                    && turret.beam.hitEntity != null && validTarget(turret, address, turret.beam.hitEntity)) {
+                    && turret.beam.hitEntity != null && validTarget(shot.center(), turret.beam.hitEntity)) {
                 turret.beam.hitEntity.hurt(mount.damageSources().mobAttack(mount), 4.0F);
             }
             if (turret.fireTicks >= FIRE_TICKS) {
@@ -178,8 +182,9 @@ final class CaterpillarWeaponController {
             return;
         }
 
-        aimAt(turret, address, turret.target);
-        if (aligned(turret, address, turret.target)) {
+        aimAt(turret, geometry, shot.center(), turret.target);
+        shot = geometry.shot(turret.yaw, turret.pitch);
+        if (aligned(turret, geometry, shot.center(), turret.target)) {
             if (turret.status != Status.CHARGING) {
                 turret.status = Status.CHARGING;
                 turret.chargeTicks = 0;
@@ -187,13 +192,12 @@ final class CaterpillarWeaponController {
             } else {
                 turret.chargeTicks++;
             }
-            turret.beam = traceBeam(level, turret, address);
+            turret.beam = traceBeam(level, geometry.socket(), shot);
             if (turret.chargeTicks >= CHARGE_TICKS) {
                 turret.energy -= SHOT_COST;
                 turret.status = Status.FIRING;
                 turret.fireTicks = 0;
                 turret.chargeTicks = 0;
-                turret.beam = traceBeam(level, turret, address);
                 level.playSound(null, mount, SoundEvents.BEACON_POWER_SELECT, mount.getSoundSource(), 0.9F, 0.7F);
             }
         } else {
@@ -202,10 +206,9 @@ final class CaterpillarWeaponController {
         }
     }
 
-    private LivingEntity findTarget(Turret turret, Address address) {
-        Vec3 center = muzzleCenter(address, turret);
+    private LivingEntity findTarget(Vec3 center) {
         for (LivingEntity candidate : CaterpillarTargets.nearby(mount, center, TARGET_RANGE)) {
-            if (candidate instanceof Player || !validTarget(turret, address, candidate)) {
+            if (candidate instanceof Player || !validTarget(center, candidate)) {
                 continue;
             }
             return candidate;
@@ -213,19 +216,16 @@ final class CaterpillarWeaponController {
         return null;
     }
 
-    private boolean validTarget(Turret turret, Address address, LivingEntity target) {
+    private boolean validTarget(Vec3 center, LivingEntity target) {
         if (target instanceof Player || !CaterpillarTargets.hostile(mount, target)) {
             return false;
         }
-        Vec3 center = muzzleCenter(address, turret);
         return center.distanceToSqr(target.getBoundingBox().getCenter()) <= TARGET_RANGE * TARGET_RANGE
                 && CaterpillarTargets.clear(mount, center, target);
     }
 
-    private void aimAt(Turret turret, Address address, LivingEntity target) {
-        Vec3 origin = muzzleCenter(address, turret);
-        Vec3 direction = TurretGeometryData.targetDirectionInModel(mount, address.segment(), origin,
-                target.getBoundingBox().getCenter());
+    private void aimAt(Turret turret, TurretGeometryData geometry, Vec3 origin, LivingEntity target) {
+        Vec3 direction = geometry.targetDirection(origin, target.getBoundingBox().getCenter());
         float desiredYaw = Mth.wrapDegrees((float) (Mth.atan2(-direction.x, -direction.z) * Mth.RAD_TO_DEG));
         float desiredPitch = Mth.clamp((float) (Mth.atan2(direction.y, direction.horizontalDistance()) * Mth.RAD_TO_DEG),
                 MIN_PITCH, MAX_PITCH);
@@ -233,36 +233,29 @@ final class CaterpillarWeaponController {
         turret.pitch = Mth.approach(turret.pitch, desiredPitch, MAX_PITCH_STEP);
     }
 
-    private boolean aligned(Turret turret, Address address, LivingEntity target) {
-        Vec3 origin = muzzleCenter(address, turret);
-        Vec3 direction = TurretGeometryData.targetDirectionInModel(mount, address.segment(), origin,
-                target.getBoundingBox().getCenter());
+    private boolean aligned(Turret turret, TurretGeometryData geometry, Vec3 origin, LivingEntity target) {
+        Vec3 direction = geometry.targetDirection(origin, target.getBoundingBox().getCenter());
         float yaw = Mth.wrapDegrees((float) (Mth.atan2(-direction.x, -direction.z) * Mth.RAD_TO_DEG));
         float pitch = (float) (Mth.atan2(direction.y, direction.horizontalDistance()) * Mth.RAD_TO_DEG);
         return Math.abs(Mth.wrapDegrees(yaw - turret.yaw)) <= AIM_TOLERANCE
                 && Math.abs(pitch - turret.pitch) <= AIM_TOLERANCE;
     }
 
-    private Beam traceBeam(ServerLevel level, Turret turret, Address address) {
-        Vec3 left = TurretGeometryData.muzzle(mount, address.segment(), "left", turret.yaw, turret.pitch);
-        Vec3 right = TurretGeometryData.muzzle(mount, address.segment(), "right", turret.yaw, turret.pitch);
-        Vec3 center = TurretGeometryData.muzzle(mount, address.segment(), "center", turret.yaw, turret.pitch);
-        List<Vec3> muzzles = List.of(left, right, center);
-        Vec3 average = left.add(right).add(center).scale(1.0 / 3.0);
-        Vec3 forward = TurretGeometryData.convergenceForward(mount, address.segment(), turret.yaw, turret.pitch);
-        Vec3 convergence = average.add(forward.scale(0.8));
+    Beam traceBeam(ServerLevel level, Vec3 socket, ShotPose shot) {
+        List<Vec3> muzzles = shot.muzzles();
+        Vec3 convergence = shot.center().add(shot.forward().scale(0.8));
 
         for (Vec3 muzzle : muzzles) {
-            BlockHitResult assemblyHit = level.clip(new ClipContext(muzzle, convergence,
-                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mount));
+            // A barrel model can intersect a block, so the ray also has to clear the path to its muzzle.
+            BlockHitResult assemblyHit = clip(level, socket, muzzle);
+            if (assemblyHit.getType() == HitResult.Type.MISS) assemblyHit = clip(level, muzzle, convergence);
             if (assemblyHit.getType() != HitResult.Type.MISS) {
                 return new Beam(muzzles, convergence, assemblyHit.getLocation(), false, null);
             }
         }
 
-        Vec3 fullEnd = convergence.add(forward.scale(BEAM_RANGE));
-        BlockHitResult blockHit = level.clip(new ClipContext(convergence, fullEnd,
-                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mount));
+        Vec3 fullEnd = convergence.add(shot.forward().scale(BEAM_RANGE));
+        BlockHitResult blockHit = clip(level, convergence, fullEnd);
         Vec3 end = blockHit.getType() == HitResult.Type.MISS ? fullEnd : blockHit.getLocation();
         LivingEntity first = null;
         double nearest = convergence.distanceToSqr(end);
@@ -282,11 +275,8 @@ final class CaterpillarWeaponController {
         return new Beam(muzzles, convergence, end, true, first);
     }
 
-    private Vec3 muzzleCenter(Address address, Turret turret) {
-        Vec3 left = TurretGeometryData.muzzle(mount, address.segment(), "left", turret.yaw, turret.pitch);
-        Vec3 right = TurretGeometryData.muzzle(mount, address.segment(), "right", turret.yaw, turret.pitch);
-        Vec3 center = TurretGeometryData.muzzle(mount, address.segment(), "center", turret.yaw, turret.pitch);
-        return left.add(right).add(center).scale(1.0 / 3.0);
+    private BlockHitResult clip(ServerLevel level, Vec3 from, Vec3 to) {
+        return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mount));
     }
 
     private void stopCharge(ServerLevel level, Turret turret) {
@@ -464,6 +454,6 @@ final class CaterpillarWeaponController {
         }
     }
 
-    private record Beam(List<Vec3> muzzles, Vec3 convergence, Vec3 end, boolean assemblyClear,
+    record Beam(List<Vec3> muzzles, Vec3 convergence, Vec3 end, boolean assemblyClear,
                         LivingEntity hitEntity) {}
 }

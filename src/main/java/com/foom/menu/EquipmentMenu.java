@@ -152,17 +152,21 @@ public final class EquipmentMenu extends AbstractContainerMenu {
     }
 
     public ItemStack selectedCargo() {
+        ItemStack stack = selectedTopItem();
+        return stack.getItem() instanceof CargoModuleItem ? stack : ItemStack.EMPTY;
+    }
+
+    public boolean selectedTurret() {
+        return selectedTopItem().is(Foom.CRYSTAL_TURRET.get());
+    }
+
+    private ItemStack selectedTopItem() {
         for (EquipmentSlot slot : equipmentSlots) {
-            if (slot.isActive() && slot.address.point() == Point.TOP && slot.getItem().getItem() instanceof CargoModuleItem) {
+            if (slot.isActive() && slot.address.point() == Point.TOP) {
                 return slot.getItem();
             }
         }
         return ItemStack.EMPTY;
-    }
-
-    public boolean selectedTurret() {
-        return mount != null && !layout.segments().isEmpty()
-                && mount.equipment().hasTurret(new Address(layout.segments().get(selectedIndex()).id(), Point.TOP));
     }
 
     @Override

@@ -42,7 +42,8 @@ public final class CrystallixRenderer extends EntityRenderer<Crystallix> {
             poses.pushPose();
             poses.mulPose(Axis.YP.rotationDegrees(-bodyYaw));
             poses.scale(1.25F, 1.25F, 1.25F);
-            model.render(poses, buffers.getBuffer(renderType), light, overlay, crystallix.getVariant(),
+            model.render(poses, new StudioRender(buffers, renderType, crystallix.isInvisible(), 1, StudioRender.Colors.WHITE),
+                    light, overlay, crystallix.getVariant(),
                     crystallix.getAttackAnimation(partialTick), stride, movement);
             poses.popPose();
         }
