@@ -1,6 +1,6 @@
 package com.foom.client;
 
-import static com.foom.entity.CaterpillarGenome.Organ.*;
+import static com.foom.entity.CaterpillarAbility.*;
 
 import com.foom.entity.CaterpillarGenome;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -100,12 +100,12 @@ final class CaterpillarOrganModel {
 
     void segment(PoseStack pose, VertexConsumer buffer, int light, int overlay, CaterpillarGenome genome,
                  int index, int count, int symbiontSegment, boolean top, boolean left, boolean right, CaterpillarMotion motion) {
-        if (genome.has(ARMOR)) {
+        if (genome.supports(ARMOR)) {
             if (!left) draw("armor_left", pose, buffer, light, overlay, 0xFF9E849F);
             if (!right) draw("armor_right", pose, buffer, light, overlay, 0xFFAE97AF);
         }
-        if (genome.has(CAMOUFLAGE)) draw("camouflage", pose, buffer, light, overlay, 0xFF52653D);
-        if (genome.has(FINS)) {
+        if (genome.supports(CAMOUFLAGE)) draw("camouflage", pose, buffer, light, overlay, 0xFF52653D);
+        if (genome.supports(FINS)) {
             var leftFin = root.getChild("fin_left");
             var rightFin = root.getChild("fin_right");
             leftFin.yRot = -0.46F - motion.stroke() * 0.47F;
@@ -114,12 +114,12 @@ final class CaterpillarOrganModel {
             rightFin.zRot = -0.12F - motion.stroke() * 0.31F;
             pair("fin", pose, buffer, light, overlay, 0xFF6BBBAB);
         }
-        if (genome.has(FRONT_CLAWS) && index == 0) {
+        if (genome.supports(FRONT_CLAWS) && index == 0) {
             root.getChild("claw_left").xRot = motion.claw();
             root.getChild("claw_right").xRot = motion.claw();
             pair("claw", pose, buffer, light, overlay, 0xFFAD7A5E);
         }
-        if (genome.has(SPRING_LEGS) && index == count - 1) {
+        if (genome.supports(SPRING_LEGS) && index == count - 1) {
             var tail = root.getChild("spring_tail");
             var flex = tail.getChild("flex");
             tail.xRot = -0.22F - 0.44F * motion.springCompress() + 0.25F * motion.springRelease()
@@ -130,7 +130,7 @@ final class CaterpillarOrganModel {
             flex.getChild("tip").xRot = -0.43F + 0.52F * motion.springCompress() + 0.36F * motion.springRelease();
             tail.render(pose, buffer, light, overlay, 0xFF86646D);
         }
-        if (genome.has(WINGS) && index < 2) {
+        if (genome.supports(WINGS) && index < 2) {
             for (String wing : new String[]{"wing", "wing_spar"}) {
                 root.getChild(wing + "_left").zRot = motion.wings();
                 root.getChild(wing + "_right").zRot = -motion.wings();
@@ -138,7 +138,7 @@ final class CaterpillarOrganModel {
             pair("wing", pose, buffer, light, overlay, index == 0 ? 0xFFA383DE : 0xFFBF95E3);
             pair("wing_spar", pose, buffer, light, overlay, 0xFF674E9F);
         }
-        if (genome.has(ELECTRIC_SPINES) && index % 2 == 0) {
+        if (genome.supports(ELECTRIC_SPINES) && index % 2 == 0) {
             int electricLight = LightTexture.pack(Math.max(LightTexture.block(light), (int) (motion.shock() * 15)),
                     LightTexture.sky(light));
             if (!left) draw("electric_left", pose, buffer, electricLight, overlay, 0xFFA3B2FF);

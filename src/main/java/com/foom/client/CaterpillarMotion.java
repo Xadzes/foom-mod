@@ -3,7 +3,7 @@ package com.foom.client;
 import com.foom.entity.Caterpillar;
 import com.foom.entity.CaterpillarHabits.Action;
 import static com.foom.entity.CaterpillarAbilities.*;
-import com.foom.entity.CaterpillarGenome.Organ;
+import com.foom.entity.CaterpillarAbility;
 import com.foom.entity.CaterpillarMood;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
@@ -15,11 +15,11 @@ record CaterpillarMotion(float swim, float stroke, float scan, float heal, int a
                          float springAir, float springLand, float pant) {
     static CaterpillarMotion sample(Caterpillar mount, float partialTick) {
         float age = mount.tickCount + partialTick;
-        float swim = mount.genome().has(Organ.FINS) ? Mth.clamp((float) mount.getFluidHeight(FluidTags.WATER), 0, 1) : 0;
+        float swim = mount.genome().supports(CaterpillarAbility.FINS) ? Mth.clamp((float) mount.getFluidHeight(FluidTags.WATER), 0, 1) : 0;
         float effort = Mth.clamp(mount.walkAnimation.speed(partialTick) * 2, 0, 1);
         float stroke = swim * Mth.sin(age * 0.33F) * (0.38F + effort * 0.62F);
         int glow = 0;
-        if (mount.genome().has(Organ.GLOW_TIPS)) {
+        if (mount.genome().supports(CaterpillarAbility.GLOW_TIPS)) {
             glow = Mth.color(0.72F + 0.10F * Mth.sin(age * 0.10F), 0.99F, 0.90F) | 0xFF000000;
         }
         float petAge = mount.pettingAge(partialTick);
@@ -27,7 +27,7 @@ record CaterpillarMotion(float swim, float stroke, float scan, float heal, int a
         float pettingWave = petting * Mth.sin(petAge * 0.26F);
         boolean airborne = !mount.onGround() && !mount.isInLiquid();
         double rise = mount.getY() - mount.yo;
-        float flying = mount.genome().has(Organ.WINGS) && airborne ? 1 : 0;
+        float flying = mount.genome().supports(CaterpillarAbility.WINGS) && airborne ? 1 : 0;
         float flap = (0.37F + 0.27F * Mth.clamp((float) (rise * 5), -1, 1)) * Mth.sin(age * 0.38F);
         float wings = -0.46F + flying * (0.6F + flap);
         float phase = mount.walkAnimation.position(partialTick) * 0.85F;

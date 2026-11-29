@@ -1,7 +1,7 @@
 package com.foom.client;
 
 import com.foom.entity.Caterpillar;
-import com.foom.entity.CaterpillarGenome.Organ;
+import com.foom.entity.CaterpillarAbility;
 import com.foom.entity.CaterpillarStats;
 import com.foom.menu.EquipmentMenu;
 import java.util.ArrayList;
@@ -40,18 +40,18 @@ final class FoomAnatomyScreen extends Screen {
         left = (width - panelWidth) / 2;
         top = (height - panelHeight) / 2;
         var genome = mount.genome();
-        boolean canDig = genome.has(Organ.DIGGING_JAWS);
+        boolean canDig = genome.supports(CaterpillarAbility.DIGGING_JAWS);
         pageLines = Math.max(1, (panelHeight - (canDig ? 83 : 60)) / 11);
         lines.clear();
         heading("phenotype");
         line(Component.translatable("foom.anatomy.profile",
-                key("form", genome.form()), key("body", genome.body()), mount.getSegmentCount(),
+                Component.translatable(genome.form().key()), key("body", genome.body()), mount.getSegmentCount(),
                 number(genome.scale())));
-        line(Component.translatable("foom.anatomy.form." + genome.form().name().toLowerCase(Locale.ROOT) + ".desc"));
+        line(Component.translatable(genome.form().key() + ".desc"));
         var menu = parent.getMenu();
         line(Component.translatable("foom.anatomy.stats", number(menu.maxHealth()), number(menu.landSpeed()),
                 number(menu.swimSpeed()), number(menu.attackDamage())));
-        if (genome.has(Organ.WINGS)) {
+        if (genome.supports(CaterpillarAbility.WINGS)) {
             line(Component.translatable("foom.anatomy.flight_speed", number(CaterpillarStats.naturalFlightSpeed())));
         } else if (mount.equipment().hasUpgrade(com.foom.item.FoomUpgradeItem.Upgrade.ICARUS_WINGS)) {
             line(Component.translatable("foom.anatomy.flight_speed", number(CaterpillarStats.equippedFlightSpeed())));
@@ -62,11 +62,11 @@ final class FoomAnatomyScreen extends Screen {
         else {
             line(Component.translatable(organ.key()).withColor(CrystalPalette.TURQUOISE));
             line(Component.translatable(organ.key() + ".desc"));
-            if (organ.interval > 0) line(Component.translatable("foom.anatomy.interval", organ.interval));
+            if (organ.interval() > 0) line(Component.translatable("foom.anatomy.interval", organ.interval()));
         }
         heading("appearance");
         String rarity = genome.rarity() <= 5 ? "rare" : genome.rarity() <= 15 ? "uncommon" : "common";
-        line(Component.translatable("foom.anatomy.cosmetics", key("eye", mount.getEyeShape()),
+        line(Component.translatable("foom.anatomy.cosmetics", Component.translatable("foom.anatomy.eye." + mount.getEyeShape().id()),
                 Component.translatable("foom.anatomy.color." + mount.getVariant().id()),
                 Component.translatable("foom.anatomy.rarity." + rarity)));
         line(Component.translatable("foom.anatomy.eye_pigment", key("pigment", genome.eyeColor())));
@@ -86,7 +86,7 @@ final class FoomAnatomyScreen extends Screen {
                 .bounds(left + panelWidth - 62, navigationY, 24, 20).build());
         addRenderableWidget(Button.builder(Component.literal("▼"), button -> scroll(pageLines))
                 .bounds(left + panelWidth - 34, navigationY, 24, 20).build());
-        scan = genome.has(Organ.SCANNER)
+        scan = genome.supports(CaterpillarAbility.SCANNER)
                 ? addRenderableWidget(Button.builder(Component.empty(), button -> parent.sendButton(EquipmentMenu.SCANNER_BUTTON))
                         .bounds(left + 85, navigationY, panelWidth - 153, 20).build())
                 : null;

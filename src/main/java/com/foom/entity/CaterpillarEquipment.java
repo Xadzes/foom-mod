@@ -6,9 +6,9 @@ import com.foom.equipment.EquipmentLayout.Address;
 import com.foom.equipment.EquipmentLayout.Mount;
 import com.foom.equipment.EquipmentLayout.Point;
 import com.foom.equipment.EquipmentLayout.Segment;
+import com.foom.equipment.FoomEquipmentDefinitions;
 import com.foom.equipment.FoomEquipmentItem;
 import com.foom.item.CargoModuleItem;
-import com.foom.item.FoomUpgradeItem;
 import com.foom.item.FoomUpgradeItem.Upgrade;
 import com.foom.menu.EquipmentMenu;
 import com.foom.menu.TurretMenu;
@@ -196,10 +196,11 @@ public final class CaterpillarEquipment {
     private boolean hasUpgrade(int segment, Point point, Upgrade upgrade) {
         Address address = new Address(segment, point);
         if (mount.level().isClientSide()) {
-            return upgrade.itemId().equals(visualItem(address));
+            ResourceLocation id = visualItem(address);
+            return id != null && BuiltInRegistries.ITEM.getOptional(id)
+                    .filter(item -> FoomEquipmentDefinitions.hasUpgrade(item, upgrade)).isPresent();
         }
-        return extra.getOrDefault(address, ItemStack.EMPTY).getItem() instanceof FoomUpgradeItem item
-                && item.upgrade() == upgrade;
+        return FoomEquipmentDefinitions.hasUpgrade(extra.getOrDefault(address, ItemStack.EMPTY).getItem(), upgrade);
     }
 
     void collectOrDrop(ItemStack stack) {
@@ -236,25 +237,34 @@ public final class CaterpillarEquipment {
 
     public boolean canInstall(Address address, ItemStack stack) {
         if (mount.isBaby()) return false;
-        var cargo = CaterpillarCargo.validType(stack);
-        if (mount.genome().has(CaterpillarGenome.Organ.WINGS) && cargo != null && cargo != com.foom.item.CargoModuleItem.Type.WOOD) {
-            return false;
-        }
         Segment segment = layout().segment(address.segment());
         Mount target = segment == null ? null : segment.mount(address.point());
         if (target == null || !target.editable() || stack.isEmpty()
-                || !(stack.getItem() instanceof FoomEquipmentItem item)
-                || !target.accepts().contains(item.equipmentCategory()) || !item.canEquip(stack)
+                || !(stack.getItem() instanceof FoomEquipmentItem item)) {
+            return false;
+        }
+        var definition = FoomEquipmentDefinitions.forItem(stack.getItem());
+        var category = definition == null ? item.equipmentCategory() : definition.category();
+        if (!target.accepts().contains(category) || !item.canEquip(stack)
+                || definition != null && !definition.slots().contains(address.point())
+                || mount.genome().supports(CaterpillarAbility.WINGS) && !flightCompatible(stack, definition)
                 || occupied(segment, target.point())) {
             return false;
         }
-        for (Point point : item.extraMounts(stack)) {
+        for (Point point : FoomEquipmentDefinitions.reservedMounts(stack, item, definition)) {
             Mount required = segment.mount(point);
             if (required == null || !required.editable() || occupied(segment, point)) {
                 return false;
             }
         }
         return true;
+    }
+
+    private static boolean flightCompatible(ItemStack stack, FoomEquipmentDefinitions.Definition definition) {
+        if (definition != null) return definition.flightCompatible();
+        // Cargo items registered by other mods still follow the original weight rule.
+        var cargo = CaterpillarCargo.validType(stack);
+        return cargo == null || cargo == CargoModuleItem.Type.WOOD;
     }
 
     public boolean refuelTurret(Player player, Address address, ItemStack crystal) {
@@ -314,7 +324,9 @@ public final class CaterpillarEquipment {
         for (Mount candidate : segment.mounts()) {
             ItemStack stack = display(new Address(segment.id(), candidate.point()));
             if (!stack.isEmpty() && (candidate.point() == point
-                    || stack.getItem() instanceof FoomEquipmentItem item && item.extraMounts(stack).contains(point))) {
+                    || stack.getItem() instanceof FoomEquipmentItem item
+                    && FoomEquipmentDefinitions.reservedMounts(stack, item,
+                            FoomEquipmentDefinitions.forItem(stack.getItem())).contains(point))) {
                 return true;
             }
         }

@@ -1,9 +1,11 @@
 package com.foom.client;
 
+import com.foom.entity.CaterpillarAbility;
 import com.foom.entity.CaterpillarEyeShape;
 import com.foom.entity.CaterpillarGenome;
 import com.foom.entity.CaterpillarMood;
 import com.foom.entity.CaterpillarVariant;
+import com.foom.entity.CaterpillarVariant.Palette;
 import com.foom.entity.CaterpillarVisualTrait;
 import com.foom.item.CargoModuleItem.Type;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -20,33 +22,6 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.util.Mth;
 
 final class CaterpillarModel {
-    private static final Palette FOREST = new Palette(
-            0xFF8DAB51, 0xFF779248, 0xFF63833D, 0xFFEBD5A4, 0xFFBACA54,
-            0xFFAFC967, 0xFFC49C49, 0xFF775B36, 0xFF936837);
-    private static final Palette FOREST_LAND_HEAD = new Palette(
-            0xFF895AB0, FOREST.middle, FOREST.tail, 0xFFE7BAA8, 0xFF46F4FF,
-            0xFFAB85D0, 0xFF34F5FF, FOREST.feet, FOREST.antennae);
-    private static final Palette TWILIGHT = new Palette(
-            0xFF987ABF, 0xFF8763AC, 0xFF745499, 0xFFECC2A3, 0xFFEF8942,
-            0xFFBA97DC, 0xFFD88B46, 0xFF493451, 0xFF76568F);
-    private static final Palette AZURE = new Palette(
-            0xFF59B7C1, 0xFF489FAF, 0xFF3A8F9D, 0xFFD2E1A3, 0xFFC1DC57,
-            0xFF83CFD0, 0xFF91AC5B, 0xFF285963, 0xFF3B8191);
-    private static final Palette SAND = new Palette(
-            0xFFD2B48A, 0xFFC3A374, 0xFFAC895B, 0xFFF1DBAC, 0xFFE1A341,
-            0xFFE7CB9C, 0xFFD59245, 0xFF624731, 0xFF9E774A);
-    private static final Palette ECLIPSE = new Palette(
-            0xFF29292D, 0xFF232327, 0xFF1C1C20, 0xFF363437, 0xFF414147,
-            0xFF38383D, 0xFFAA1B2C, 0xFF1E1D20, 0xFF37373D);
-    private static final Palette AMETHYST = new Palette(
-            0xFF7355AD, 0xFF654695, 0xFF4E347D, 0xFFE2BDCC, 0xFFC3A1EF,
-            0xFFA789D6, 0xFFC6A5FF, 0xFF412953, 0xFF9673BC);
-    private static final Palette OBSIDIAN = new Palette(
-            0xFF342A37, 0xFF2D2331, 0xFF211B26, 0xFF77616F, 0xFF9E384D,
-            0xFF513546, 0xFFDA4F65, 0xFF34222C, 0xFF744254);
-    private static final Palette TURQUOISE = new Palette(
-            0xFF278D8B, 0xFF227A77, 0xFF1D6263, 0xFFD4E2C3, 0xFF80F0C9,
-            0xFF60C6A6, 0xFF9AF6E0, 0xFF235855, 0xFF4DA58F);
     private static final int FUR_U = 64;
     private static final int LEATHER = 0xFF8D5830;
     private static final int STRAP = 0xFF5D3B26;
@@ -214,29 +189,29 @@ final class CaterpillarModel {
     void renderHead(PoseStack poses, Supplier<VertexConsumer> skin, Supplier<VertexConsumer> details, int light, int overlay,
                     CaterpillarVariant variant, int traits, CaterpillarEyeShape eyeShape, CaterpillarGenome genome,
                     CaterpillarMood mood, float antennaSway, float antennaPitch, boolean charged, CaterpillarMotion motion) {
-        Palette palette = variant == CaterpillarVariant.FOREST ? FOREST_LAND_HEAD : palette(variant);
-        renderBody(poses, skin.get(), light, overlay, palette, "head_shell", palette.head, "head_fur", "head_spots", traits);
-        boolean sprinter = genome.form() == CaterpillarGenome.Form.SPRINTER;
-        feet(poses, (sprinter ? details : skin).get(), light, overlay, palette.feet, motion, -1, sprinter);
-        boolean eclipse = variant == CaterpillarVariant.ECLIPSE;
-        boolean bombardier = genome.has(CaterpillarGenome.Organ.BOMBARDIER);
-        int defaultIris = eclipse ? 0xFFE56A78 : bombardier ? 0xFFEB584C : palette.iris;
+        Palette palette = variant.headPalette();
+        renderBody(poses, skin.get(), light, overlay, palette, "head_shell", palette.head(), "head_fur", "head_spots", traits, variant.eclipse());
+        boolean sprinter = genome.form().sprinter();
+        feet(poses, (sprinter ? details : skin).get(), light, overlay, palette.feet(), motion, -1, sprinter);
+        boolean eclipse = variant.eclipse();
+        boolean bombardier = genome.supports(CaterpillarAbility.BOMBARDIER);
+        int defaultIris = eclipse ? 0xFFE56A78 : bombardier ? 0xFFEB584C : palette.iris();
         int iris = genome.eyeColor().rgb == 0 ? defaultIris : 0xFF000000 | genome.eyeColor().rgb;
-        face.render(poses, skin, details, light, overlay, eyeShape, palette.head, palette.belly, iris, eclipse,
-                bombardier, genome.has(CaterpillarGenome.Organ.DIGGING_JAWS),
+        face.render(poses, skin, details, light, overlay, eyeShape, palette.head(), palette.belly(), iris, eclipse,
+                bombardier, genome.supports(CaterpillarAbility.DIGGING_JAWS),
                 motion.rest() > 0.5F ? CaterpillarMood.DROWSY : mood, motion);
         int glowColor = motion.antennaGlow();
         if (!CaterpillarVisualTrait.LONG_ANTENNAE.isSet(traits)) {
             VertexConsumer vertices = skin.get();
             poses.pushPose();
             poseAntennae(poses, antennaPitch, motion);
-            draw("antennae", poses, vertices, light, overlay, palette.antennae);
+            draw("antennae", poses, vertices, light, overlay, palette.antennae());
             draw("antenna_tips", poses, vertices, glowColor != 0 ? LightTexture.FULL_BRIGHT : light, overlay,
-                    glowColor != 0 ? glowColor : palette.spots);
+                    glowColor != 0 ? glowColor : palette.spots());
             poses.popPose();
         }
-        features.head(poses, details.get(), light, overlay, traits, eclipse ? 0xFF9FA9BD : palette.antennae,
-                eclipse ? 0xFFE4ADC0 : palette.iris, eclipse ? 0xFF9B93A6 : palette.fur,
+        features.head(poses, details.get(), light, overlay, traits, eclipse ? 0xFF9FA9BD : palette.antennae(),
+                eclipse ? 0xFFE4ADC0 : palette.iris(), eclipse ? 0xFF9B93A6 : palette.fur(),
                 antennaSway, antennaPitch, glowColor, charged);
     }
 
@@ -251,12 +226,12 @@ final class CaterpillarModel {
     void renderSegment(PoseStack poses, Supplier<VertexConsumer> skin, Supplier<VertexConsumer> details, int light, int overlay, int segment,
                        CaterpillarVariant variant, int traits, boolean topOccupied, boolean leftOccupied, boolean rightOccupied,
                        CaterpillarMotion motion, boolean sprinter) {
-        Palette palette = palette(variant);
+        Palette palette = variant.palette();
         renderBody(poses, skin.get(), light, overlay, palette, "segment_shell",
-                segment == 0 ? palette.middle : palette.tail, "segment_fur",
-                segment % 2 == 0 ? "front_spots" : "rear_spots", traits);
-        feet(poses, (sprinter ? details : skin).get(), light, overlay, palette.feet, motion, segment, sprinter);
-        features.segment(poses, details.get(), light, overlay, traits, palette == ECLIPSE ? 0xFF9B93A6 : palette.fur,
+                segment == 0 ? palette.middle() : palette.tail(), "segment_fur",
+                segment % 2 == 0 ? "front_spots" : "rear_spots", traits, variant.eclipse());
+        feet(poses, (sprinter ? details : skin).get(), light, overlay, palette.feet(), motion, segment, sprinter);
+        features.segment(poses, details.get(), light, overlay, traits, variant.eclipse() ? 0xFF9B93A6 : palette.fur(),
                 topOccupied, leftOccupied, rightOccupied);
     }
 
@@ -323,35 +298,20 @@ final class CaterpillarModel {
     }
 
     private void renderBody(PoseStack poses, VertexConsumer vertices, int light, int overlay,
-                            Palette palette, String shell, int shellColor, String fur, String spots, int traits) {
+                            Palette palette, String shell, int shellColor, String fur, String spots, int traits, boolean eclipse) {
         draw(shell, poses, vertices, light, overlay, shellColor);
-        draw("belly", poses, vertices, light, overlay, palette.belly);
+        draw("belly", poses, vertices, light, overlay, palette.belly());
         if (CaterpillarVisualTrait.FLUFFY_CREST.isSet(traits)) {
-            draw(fur, poses, vertices, light, overlay, palette.fur);
+            draw(fur, poses, vertices, light, overlay, palette.fur());
         }
-        if (palette != ECLIPSE) {
-            draw(spots, poses, vertices, light, overlay, palette.spots);
+        if (!eclipse) {
+            draw(spots, poses, vertices, light, overlay, palette.spots());
         }
     }
 
     private void draw(String part, PoseStack poses, VertexConsumer vertices, int light, int overlay, int color) {
         root.getChild(part).render(poses, vertices, light, overlay, color);
     }
-
-    private static Palette palette(CaterpillarVariant variant) {
-        return switch (variant) {
-            case FOREST -> FOREST;
-            case TWILIGHT -> TWILIGHT;
-            case AZURE -> AZURE;
-            case SAND -> SAND;
-            case ECLIPSE -> ECLIPSE;
-            case AMETHYST -> AMETHYST;
-            case OBSIDIAN -> OBSIDIAN;
-            case TURQUOISE -> TURQUOISE;
-        };
-    }
-
-    private record Palette(int head, int middle, int tail, int belly, int spots, int fur, int iris, int feet, int antennae) {}
 
     private record CargoColors(int box, int frame, int fittings) {}
 }

@@ -65,7 +65,7 @@ public final class ClientProbe {
                 if (vertices.isEmpty()) throw new AssertionError("Missing head for " + form + "/" + eye);
             }
             var vertices = draw(sink -> segment.renderSegment(new PoseStack(), () -> sink, () -> sink, 0, 0, 0,
-                    variant, 0, false, false, false, motion, form == Form.SPRINTER));
+                    variant, 0, false, false, false, motion, form.sprinter()));
             if (vertices.isEmpty()) throw new AssertionError("Missing segment for " + form);
         }
     }

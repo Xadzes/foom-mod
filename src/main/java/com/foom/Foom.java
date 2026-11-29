@@ -137,6 +137,7 @@ public final class Foom {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, FoomClientConfig.SPEC);
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, FoomGeneticsConfig.SPEC);
         ENTITY_TYPES.register(modBus);
+        com.foom.equipment.FoomEquipmentDefinitions.registerItems(ITEMS);
         ITEMS.register(modBus);
         MENUS.register(modBus);
         CREATIVE_TABS.register(modBus);

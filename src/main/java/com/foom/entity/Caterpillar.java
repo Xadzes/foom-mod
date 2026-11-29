@@ -316,7 +316,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     }
 
     public boolean hasBombardierOrgan() {
-        return genome().has(CaterpillarGenome.Organ.BOMBARDIER);
+        return genome().supports(CaterpillarAbility.BOMBARDIER);
     }
 
     void setEyeShape(CaterpillarEyeShape eyes) {
@@ -685,7 +685,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
         return super.isNoGravity() || !usesAquaticRiding() && CaterpillarTraversalUpgrades.mountedFlight(this);
     }
 
-    private boolean hasGills() { return genome().has(CaterpillarGenome.Organ.GILLS); }
+    private boolean hasGills() { return genome().supports(CaterpillarAbility.GILLS); }
 
     boolean usesAquaticRiding() {
         return hasGills() && isInWater() && getControllingPassenger() instanceof Player rider
@@ -753,7 +753,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
 
     public boolean toggleDigging(Player player) {
         if (level().isClientSide() || !isOwner(player) || !equipment().accessibleWhileRiding(player)
-                || !genome().has(CaterpillarGenome.Organ.DIGGING_JAWS)) return false;
+                || !genome().supports(CaterpillarAbility.DIGGING_JAWS)) return false;
         setDiggingEnabled(!diggingEnabled());
         return true;
     }
@@ -801,7 +801,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
             return false;
         }
         float fallMultiplier = equipment().hasUpgrade(Upgrade.FEATHER_GLIDER) ? 0.35F
-                : genome().has(CaterpillarGenome.Organ.SPRING_LEGS) ? 0.50F : 1;
+                : genome().supports(CaterpillarAbility.SPRING_LEGS) ? 0.50F : 1;
         return super.causeFallDamage(distance, multiplier * fallMultiplier, source);
     }
 

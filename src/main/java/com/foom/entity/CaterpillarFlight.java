@@ -12,7 +12,7 @@ final class CaterpillarFlight {
     private CaterpillarFlight() {}
 
     static boolean eligible(Caterpillar mount) {
-        if (!mount.genome().has(CaterpillarGenome.Organ.WINGS) || mount.isInLiquid()) return false;
+        if (!mount.genome().supports(CaterpillarAbility.WINGS) || mount.isInLiquid()) return false;
         for (int part = 0; part < mount.getSegmentCount(); part++) {
             Type cargo = mount.getCargoModuleType(part);
             if (cargo != null && cargo != Type.WOOD) return false;

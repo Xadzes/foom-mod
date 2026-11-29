@@ -29,9 +29,9 @@ final class CaterpillarDigging {
 
     void tick(Caterpillar mount, ServerLevel level, Player rider) {
         long now = level.getGameTime();
-        if (!mount.diggingEnabled() || !mount.genome().has(CaterpillarGenome.Organ.DIGGING_JAWS)
+        if (!mount.diggingEnabled() || !mount.genome().supports(CaterpillarAbility.DIGGING_JAWS)
                 || rider.zza <= 0 || !mount.onGround() || mount.isInLiquid() || now < nextAttempt) return;
-        nextAttempt = now + 10;
+        nextAttempt = now + CaterpillarAbility.DIGGING_JAWS.interval();
         if (!rider.getAbilities().mayBuild || !level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)
                 || !EventHooks.canEntityGrief(level, mount)) return;
         Vec3 from = mount.position().add(0, 0.55 * mount.getScale(), 0);

@@ -1,0 +1,11 @@
+[
+  {"id": "foom:cargo_module", "category": "CARGO", "slots": ["top"]},
+  {"id": "foom:iron_cargo_module", "category": "CARGO", "slots": ["top"], "flight_compatible": false},
+  {"id": "foom:diamond_cargo_module", "category": "CARGO", "slots": ["top"], "flight_compatible": false},
+  {"id": "foom:crystal_turret", "category": "WEAPON", "slots": ["top"]},
+  {"id": "foom:tree_eater", "category": "UPGRADE", "slots": ["left", "right"]},
+  {"id": "foom:water_walkers", "category": "UPGRADE", "slots": ["left", "right"]},
+  {"id": "foom:feather_glider", "category": "UPGRADE", "slots": ["left", "right"]},
+  {"id": "foom:lava_walkers", "category": "UPGRADE", "slots": ["left", "right"]},
+  {"id": "foom:icarus_wings", "category": "UPGRADE", "slots": ["left", "right"]}
+]

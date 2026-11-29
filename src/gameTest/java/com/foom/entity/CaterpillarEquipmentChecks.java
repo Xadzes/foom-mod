@@ -184,6 +184,38 @@ public final class CaterpillarEquipmentChecks {
     }
 
     @GameTest(template = TEMPLATE)
+    public static void equipmentProfilesKeepFlightRulesAndSavedItemIds(GameTestHelper helper) {
+        var mount = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
+        mount.setGenome(mount.genome().withForm(CaterpillarGenome.Form.FLYING));
+        mount.setSegmentCounts(3, 3);
+        var owner = player(helper);
+        mount.tame(owner);
+        var top = new Address(0, Point.TOP);
+        var left = new Address(0, Point.LEFT);
+        helper.assertTrue(!mount.equipment().canInstall(top, new ItemStack(Foom.IRON_CARGO_MODULE.get()))
+                        && !mount.equipment().canInstall(top, new ItemStack(Foom.DIAMOND_CARGO_MODULE.get()))
+                        && mount.equipment().install(owner, top, new ItemStack(Foom.CARGO_MODULE.get()))
+                        && !mount.equipment().canInstall(top, new ItemStack(com.foom.economy.FoomEconomy.FEATHER_GLIDER.get()))
+                        && mount.equipment().install(owner, left, new ItemStack(com.foom.economy.FoomEconomy.FEATHER_GLIDER.get())),
+                "Equipment profiles changed flight or slot compatibility");
+        var saved = mount.saveWithoutId(new CompoundTag());
+        var cargo = saved.getList("CargoModules", net.minecraft.nbt.Tag.TAG_COMPOUND).getCompound(0);
+        var upgrade = saved.getList("MountedEquipment", net.minecraft.nbt.Tag.TAG_COMPOUND).getCompound(0);
+        helper.assertTrue(cargo.getCompound("Item").getString("id").equals("foom:cargo_module")
+                        && upgrade.getCompound("Item").getString("id").equals("foom:feather_glider")
+                        && upgrade.getString("Mount").equals("left"),
+                "Installation changed the published equipment save format");
+        var restored = Foom.CATERPILLAR.get().create(helper.getLevel());
+        helper.assertTrue(restored != null, "Could not create a foom to load equipment");
+        restored.load(saved);
+        helper.assertTrue(restored.equipment().hasUpgrade(com.foom.item.FoomUpgradeItem.Upgrade.FEATHER_GLIDER)
+                        && restored.equipment().display(top).is(Foom.CARGO_MODULE.get())
+                        && restored.equipment().display(left).is(com.foom.economy.FoomEconomy.FEATHER_GLIDER.get()),
+                "Stored module ID or upgrade effect was lost on load");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
     public static void turretEnergyIsAuthorizedBoundedAndPersistsOnRemoval(GameTestHelper helper) {
         Caterpillar foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
         Player owner = mount(helper, foom);

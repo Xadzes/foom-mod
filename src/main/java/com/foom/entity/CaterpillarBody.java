@@ -81,7 +81,7 @@ final class CaterpillarBody {
     }
 
     double trailingExtent() {
-        double tail = mount.genome().has(CaterpillarGenome.Organ.SPRING_LEGS) ? 0.8 * mount.bodyScale() : 0;
+        double tail = mount.genome().supports(CaterpillarAbility.SPRING_LEGS) ? 0.8 * mount.bodyScale() : 0;
         return mount.segmentSpacing(mount.getSegmentCount() - 1) + tail;
     }
 

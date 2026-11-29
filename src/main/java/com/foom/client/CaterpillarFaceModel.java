@@ -27,7 +27,7 @@ final class CaterpillarFaceModel {
         nozzleParts = fallback.root;
         var pair = root.getChild("ROUND");
         for (var shape : CaterpillarEyeShape.values()) {
-            var geometry = shape == CaterpillarEyeShape.ROUND ? pair : fallback.root.getChild(shape.name());
+            var geometry = shape.baked() ? pair : fallback.root.getChild(shape.name());
             eyes.put(shape, new Eyes(new Eye(pair.getChild("left"), geometry.getChild("left")),
                     new Eye(pair.getChild("right"), geometry.getChild("right"))));
         }
@@ -78,24 +78,13 @@ final class CaterpillarFaceModel {
     }
 
     private static void addEye(PartDefinition pair, String name, int side, CaterpillarEyeShape shape) {
-        float width = switch (shape) {
-            case ROUND -> 3.35F;
-            case NARROW, HOODED -> 4.25F;
-            case OVAL -> 3.74F;
-            case ASYMMETRIC -> side < 0 ? 3.9F : 2.82F;
-        };
-        float height = switch (shape) {
-            case ROUND -> 3.35F;
-            case NARROW -> 1.73F;
-            case OVAL -> 4.65F;
-            case HOODED -> 3.17F;
-            case ASYMMETRIC -> side < 0 ? 2.53F : 3.74F;
-        };
+        float width = shape.width(side);
+        float height = shape.height(side);
         var corner = add(pair, name, box(), PartPose.offsetAndRotation(side * 6.45F, 10.04F, 5.38F,
                 0, side * 0.76F, 0));
         add(corner, "temple", ring(6.90F, 5.56F, width + 1.48F, height + 0.81F,
                 -0.56F, 0.87F), PartPose.ZERO);
-        float roll = shape == CaterpillarEyeShape.NARROW ? side * 0.13F : 0;
+        float roll = shape.roll(side);
         var socket = add(corner, "socket", box(), PartPose.offsetAndRotation(0, 0, 0, 0, 0, roll));
         add(socket, "inner_wall", ring(width + 1.92F, height + 1.21F, width + 0.48F, height + 0.48F,
                 -1.73F, 0.86F), PartPose.ZERO);
@@ -182,7 +171,7 @@ final class CaterpillarFaceModel {
         }
         int eyeLight = eclipse || bombardier ? LightTexture.pack(12, LightTexture.sky(light)) : light;
         var pair = eyes.get(shape);
-        VertexConsumer eyeBuffer = (shape == CaterpillarEyeShape.ROUND ? skin : details).get();
+        VertexConsumer eyeBuffer = (shape.baked() ? skin : details).get();
         pair.left.render(poses, eyeBuffer, light, overlay, eyeLight, shape, shell, iris, eclipse, bombardier, mood);
         pair.right.render(poses, eyeBuffer, light, overlay, eyeLight, shape, shell, iris, eclipse, bombardier, mood);
     }
@@ -204,7 +193,7 @@ final class CaterpillarFaceModel {
             socket.translateAndRotate(poses);
             socket.getChild("inner_wall").render(poses, buffer, light, overlay, shade(shell, 0.48F));
             socket.getChild("bevel").render(poses, buffer, light, overlay, shade(shell, 0.72F));
-            if ((shape == CaterpillarEyeShape.HOODED || bombardier) && mood != CaterpillarMood.FRIGHTENED) {
+            if ((shape.hooded() || bombardier) && mood != CaterpillarMood.FRIGHTENED) {
                 socket.getChild("hood").render(poses, buffer, light, overlay, bombardier ? 0xFF492635 : shell);
             }
             if (bombardier) {
@@ -219,7 +208,7 @@ final class CaterpillarFaceModel {
                 lens.getChild("eclipse_small").render(poses, buffer, eyeLight, overlay, ECLIPSE_MARK);
             } else {
                 lens.getChild("pupil").render(poses, buffer, eyeLight, overlay, 0xFF201823);
-                if (shape != CaterpillarEyeShape.HOODED) {
+                if (!shape.hooded()) {
                     lens.getChild("glint").render(poses, buffer, eyeLight, overlay, 0xFFFFE5CF);
                 }
             }

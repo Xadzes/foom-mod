@@ -1,8 +1,8 @@
 package com.foom.entity;
 
-import static com.foom.entity.CaterpillarGenome.Organ.GLOW_TIPS;
-import static com.foom.entity.CaterpillarGenome.Organ.SCANNER;
-import static com.foom.entity.CaterpillarGenome.Organ.SYMBIONT;
+import static com.foom.entity.CaterpillarAbility.GLOW_TIPS;
+import static com.foom.entity.CaterpillarAbility.SCANNER;
+import static com.foom.entity.CaterpillarAbility.SYMBIONT;
 
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -32,11 +32,11 @@ public final class CaterpillarAbilities {
     public static final byte SPRING_AIRBORNE = 2;
     public static final int SPRING_PREP_TICKS = 8;
     static final double SPRING_LIFT = 0.80;
-    private static final int SPRING_COOLDOWN = 160;
-    private static final int SCAN_COOLDOWN = 3600;
+    private static final int SPRING_COOLDOWN = CaterpillarAbility.SPRING_LEGS.interval();
+    private static final int SCAN_COOLDOWN = SCANNER.interval();
     private static final int SCAN_DURATION = 200;
     private static final int SCAN_RADIUS = 48;
-    private static final int HEAL_INTERVAL = 200;
+    private static final int HEAL_INTERVAL = SYMBIONT.interval();
     private static final int HEAL_RADIUS = 6;
     private final Caterpillar mount;
     private long nextScan;
@@ -61,7 +61,7 @@ public final class CaterpillarAbilities {
 
     boolean activateScanner(Player player) {
         if (!(mount.level() instanceof ServerLevel level) || !mount.isAlive() || !mount.isOwner(player)
-                || !mount.equipment().accessibleWhileRiding(player) || !mount.genome().has(SCANNER)
+                || !mount.equipment().accessibleWhileRiding(player) || !mount.genome().supports(SCANNER)
                 || level.getGameTime() < nextScan) return false;
 
         nextScan = level.getGameTime() + SCAN_COOLDOWN;
@@ -81,7 +81,7 @@ public final class CaterpillarAbilities {
         if (!mount.isNoAi() || mount.isVehicle()) tickCombat(level, now);
         tickCamouflage();
         tickSpring(level, now);
-        if (!mount.genome().has(SYMBIONT) || now < nextHeal) return;
+        if (!mount.genome().supports(SYMBIONT) || now < nextHeal) return;
         nextHeal = now + HEAL_INTERVAL;
         boolean healed = false;
         for (Caterpillar ally : level.getEntitiesOfClass(Caterpillar.class, mount.getBoundingBox().inflate(HEAL_RADIUS),
@@ -101,7 +101,7 @@ public final class CaterpillarAbilities {
         Vec3 head = mount.getBoundingBox().getCenter();
         if (clawStrike != 0 && now >= clawStrike) {
             clawStrike = 0;
-            nextClaw = now + 200;
+            nextClaw = now + CaterpillarAbility.FRONT_CLAWS.interval();
             for (var target : CaterpillarTargets.nearby(mount, head, 3)) {
                 if (inFront(head, target)) target.hurt(mount.damageSources().mobAttack(mount), 10);
             }
@@ -115,13 +115,13 @@ public final class CaterpillarAbilities {
                     && CaterpillarTargets.clear(mount, head, target)) {
                 Vec3 direction = target.getBoundingBox().getCenter().subtract(head).normalize();
                 if (CrystallixShard.fireBomb(level, mount, target, head.add(direction.scale(0.75)))) {
-                    nextBomb = now + 120;
+                    nextBomb = now + CaterpillarAbility.BOMBARDIER.interval();
                     mount.playSound(SoundEvents.GHAST_SHOOT, 0.55F, 1.25F);
                 }
             }
         }
         if ((now + mount.getId()) % 5 != 0) return;
-        if (mount.genome().has(CaterpillarGenome.Organ.FRONT_CLAWS) && now >= nextClaw && clawStrike == 0
+        if (mount.genome().supports(CaterpillarAbility.FRONT_CLAWS) && now >= nextClaw && clawStrike == 0
                 && CaterpillarTargets.nearby(mount, head, 3).stream().anyMatch(target -> inFront(head, target))) {
             clawStrike = now + 6;
             action(level, CLAW_WINDUP);
@@ -150,7 +150,7 @@ public final class CaterpillarAbilities {
 
     void onHurt(ServerLevel level, DamageSource source) {
         reveal();
-        if (!mount.isAlive() || !mount.genome().has(CaterpillarGenome.Organ.ELECTRIC_SPINES)
+        if (!mount.isAlive() || !mount.genome().supports(CaterpillarAbility.ELECTRIC_SPINES)
                 || !(source.getEntity() instanceof LivingEntity attacker) || !CaterpillarTargets.hostile(mount, attacker)
                 || level.getGameTime() < nextShock) return;
         var center = mount.getBoundingBox().getCenter();
@@ -159,7 +159,7 @@ public final class CaterpillarAbilities {
         var targets = nearby.stream().filter(target -> CaterpillarTargets.clear(mount, center, target))
                 .limit(mount.isInWater() ? 3 : 1).toList();
         if (targets.isEmpty()) return;
-        nextShock = level.getGameTime() + 300;
+        nextShock = level.getGameTime() + CaterpillarAbility.ELECTRIC_SPINES.interval();
         action(level, ELECTRIC_PULSE);
         for (var target : targets) {
             // An unattributed magic source cannot trigger another retaliatory discharge.
@@ -179,7 +179,7 @@ public final class CaterpillarAbilities {
     }
 
     private void tickCamouflage() {
-        if (!mount.genome().has(CaterpillarGenome.Organ.CAMOUFLAGE)) return;
+        if (!mount.genome().supports(CaterpillarAbility.CAMOUFLAGE)) return;
         double motion = mount.position().distanceToSqr(mount.xo, mount.yo, mount.zo);
         if (motion > 0.000025 || mount.hurtTime > 0 || clawStrike != 0 || bombTarget != null) reveal();
         else if (idleTicks < 100 && ++idleTicks == 100) mount.setCamouflaged(true);
@@ -191,7 +191,7 @@ public final class CaterpillarAbilities {
     }
 
     boolean canJump() {
-        return mount.isAlive() && mount.genome().has(CaterpillarGenome.Organ.SPRING_LEGS) && mount.hasSpringSupport()
+        return mount.isAlive() && mount.genome().supports(CaterpillarAbility.SPRING_LEGS) && mount.hasSpringSupport()
                 && mount.getControllingPassenger() instanceof Player && !mount.isInLiquid()
                 && mount.habit() != CaterpillarHabits.Action.SLEEP && mount.springPhase() == 0
                 && mount.staminaState().canPayJump()
@@ -265,9 +265,9 @@ public final class CaterpillarAbilities {
     void tickVisuals() {
         previousCamo = camo;
         camo = Mth.approach(camo, mount.isCamouflaged() ? 1 : 0, 0.10F);
-        if (!mount.genome().has(GLOW_TIPS) || (mount.tickCount + mount.getId()) % 18 != 0) return;
+        if (!mount.genome().supports(GLOW_TIPS) || (mount.tickCount + mount.getId()) % 18 != 0) return;
         var tip = mount.position().add(Vec3.directionFromRotation(0, mount.getYHeadRot()).scale(0.35 * mount.bodyScale()));
-        double height = mount.hasVisualTrait(CaterpillarVisualTrait.LONG_ANTENNAE) || mount.genome().has(SCANNER) ? 2.7 : 2.0;
+        double height = mount.hasVisualTrait(CaterpillarVisualTrait.LONG_ANTENNAE) || mount.genome().supports(SCANNER) ? 2.7 : 2.0;
         mount.level().addParticle(ParticleTypes.END_ROD, tip.x, tip.y + height * mount.bodyScale(), tip.z, 0, 0.023, 0);
     }
 
@@ -300,9 +300,9 @@ public final class CaterpillarAbilities {
         int healing = remaining(nextHeal, HEAL_INTERVAL);
         if (scanner > 0) tag.putInt("ScannerCooldown", scanner);
         if (healing > 0) tag.putInt("SymbiontCooldown", healing);
-        tag.putInt("ClawCooldown", remaining(nextClaw, 200));
-        tag.putInt("BombCooldown", remaining(nextBomb, 120));
-        tag.putInt("ShockCooldown", remaining(nextShock, 300));
+        tag.putInt("ClawCooldown", remaining(nextClaw, CaterpillarAbility.FRONT_CLAWS.interval()));
+        tag.putInt("BombCooldown", remaining(nextBomb, CaterpillarAbility.BOMBARDIER.interval()));
+        tag.putInt("ShockCooldown", remaining(nextShock, CaterpillarAbility.ELECTRIC_SPINES.interval()));
         tag.putInt("JumpCooldown", remaining(nextJump, SPRING_COOLDOWN));
     }
 
@@ -310,9 +310,9 @@ public final class CaterpillarAbilities {
         long now = mount.level().getGameTime();
         nextScan = now + Mth.clamp(tag.getInt("ScannerCooldown"), 0, SCAN_COOLDOWN);
         nextHeal = now + Mth.clamp(tag.getInt("SymbiontCooldown"), 0, HEAL_INTERVAL);
-        nextClaw = now + Mth.clamp(tag.getInt("ClawCooldown"), 0, 200);
-        nextBomb = now + Mth.clamp(tag.getInt("BombCooldown"), 0, 120);
-        nextShock = now + Mth.clamp(tag.getInt("ShockCooldown"), 0, 300);
+        nextClaw = now + Mth.clamp(tag.getInt("ClawCooldown"), 0, CaterpillarAbility.FRONT_CLAWS.interval());
+        nextBomb = now + Mth.clamp(tag.getInt("BombCooldown"), 0, CaterpillarAbility.BOMBARDIER.interval());
+        nextShock = now + Mth.clamp(tag.getInt("ShockCooldown"), 0, CaterpillarAbility.ELECTRIC_SPINES.interval());
         nextJump = now + Mth.clamp(tag.getInt("JumpCooldown"), 0, SPRING_COOLDOWN);
         stopSpring();
     }

@@ -147,7 +147,7 @@ public final class CaterpillarHabits extends Goal {
         } else if (roll < (personality == Temperament.PLAYFUL || personality == Temperament.AFFECTIONATE ? 89 : 70)
                 && greet()) {
             return;
-        } else if (roll >= 90 && mount.genome().has(CaterpillarGenome.Organ.FRONT_CLAWS)) {
+        } else if (roll >= 90 && mount.genome().supports(CaterpillarAbility.FRONT_CLAWS)) {
             begin(Action.SCRATCH_HEAD);
         } else if (roll >= 80 && besideSurface()) {
             begin(Action.SCRATCH_SIDE);

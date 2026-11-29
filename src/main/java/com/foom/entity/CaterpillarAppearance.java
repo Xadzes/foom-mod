@@ -68,12 +68,8 @@ final class CaterpillarAppearance {
         if (tag.contains(TRAITS)) {
             mask = 0;
             for (Tag value : tag.getList(TRAITS, Tag.TAG_STRING)) {
-                for (var trait : TRAIT_TYPES) {
-                    if (trait.id().equals(value.getAsString())) {
-                        mask |= trait.bit();
-                        break;
-                    }
-                }
+                var trait = CaterpillarVisualTrait.byId(value.getAsString());
+                if (trait != null) mask |= trait.bit();
             }
         }
         caterpillar.setAppearance(CaterpillarVariant.byId(tag.getString("Variant")), mask);

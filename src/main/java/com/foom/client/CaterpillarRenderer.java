@@ -3,8 +3,7 @@ package com.foom.client;
 import com.foom.Foom;
 import com.foom.entity.BoneGuardianFoom;
 import com.foom.entity.Caterpillar;
-import com.foom.entity.CaterpillarGenome.Form;
-import com.foom.entity.CaterpillarGenome.Organ;
+import com.foom.entity.CaterpillarAbility;
 import com.foom.entity.CaterpillarVariant;
 import com.foom.equipment.EquipmentLayout;
 import com.foom.equipment.EquipmentLayout.Address;
@@ -88,7 +87,7 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
             float sway = MAX_SWAY * walking;
             float phase = caterpillar.walkAnimation.position(partialTick) * SWAY_PHASE_SPEED;
             var motion = CaterpillarMotion.sample(caterpillar, partialTick);
-            boolean sprinter = caterpillar.genome().form() == Form.SPRINTER;
+            boolean sprinter = caterpillar.genome().form().sprinter();
             float handLean = 0;
             if (motion.petting() > 0 && caterpillar.getOwner() instanceof net.minecraft.world.entity.player.Player owner) {
                 float ownerYaw = Mth.rotLerp(partialTick, owner.yRotO, owner.getYRot());
@@ -137,8 +136,8 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                 float antennaPitch = motion.antennaPitch(caterpillar.mood(), antennaSway);
                 landHead.renderHead(poses, skin, details, light, overlay, variant, traits, caterpillar.getEyeShape(),
                         caterpillar.genome(), caterpillar.mood(), antennaSway, antennaPitch, caterpillar.areHornsCharged(), motion);
-                if (caterpillar.genome().has(Organ.GILLS)) organs.gills(poses, details.get(), light, overlay);
-                if (caterpillar.genome().has(Organ.SCANNER)) {
+                if (caterpillar.genome().supports(CaterpillarAbility.GILLS)) organs.gills(poses, details.get(), light, overlay);
+                if (caterpillar.genome().supports(CaterpillarAbility.SCANNER)) {
                     poses.pushPose();
                     landHead.poseAntennae(poses, antennaPitch, motion);
                     organs.scanner(poses, details.get(), light, overlay, motion);
@@ -255,7 +254,7 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
     }
 
     private static int symbiontSegment(Caterpillar foom) {
-        if (!foom.genome().has(com.foom.entity.CaterpillarGenome.Organ.SYMBIONT)) return -1;
+        if (!foom.genome().supports(CaterpillarAbility.SYMBIONT)) return -1;
         for (int segment = foom.getSegmentCount() - 1; segment >= 0; segment--) {
             if (foom.getCargoModuleType(segment) == null && !hasEquipment(foom, segment, Point.TOP)) return segment;
         }

@@ -8,6 +8,7 @@ import com.foom.entity.CaterpillarGenome.Body;
 import com.foom.entity.CaterpillarGenome.Form;
 import com.foom.entity.CaterpillarGenome.Organ;
 import java.util.EnumSet;
+import java.util.HashSet;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -25,8 +26,8 @@ public final class CaterpillarEvolutionChecks {
     @GameTest(template = "caterpillar_check")
     public static void generatedAnatomyRespectsCompatibility(GameTestHelper helper) {
         var bodies = EnumSet.noneOf(Body.class);
-        var forms = EnumSet.noneOf(Form.class);
-        var organs = EnumSet.noneOf(Organ.class);
+        var forms = new HashSet<Form>();
+        var organs = new HashSet<Organ>();
         var random = RandomSource.create(732046L);
         for (int sample = 0; sample < 1000; sample++) {
             var profile = CaterpillarGenome.random(random);
@@ -36,18 +37,20 @@ public final class CaterpillarEvolutionChecks {
             helper.assertTrue(profile.equals(CaterpillarGenome.load(profile.save())),
                     "Genome did not survive a save and load");
             helper.assertTrue(profile.scale() >= 0.85F && profile.scale() <= 1.15F, "Scale out of range");
-            helper.assertTrue(profile.has(Organ.FINS) == (profile.form() == Form.AQUATIC)
-                    && profile.has(Organ.GILLS) == profile.has(Organ.FINS)
-                    && profile.has(Organ.WINGS) == (profile.form() == Form.FLYING), "Travel organs conflict");
-            helper.assertTrue(!(profile.has(Organ.BOMBARDIER) && profile.has(Organ.DIGGING_JAWS)),
-                    "Two organs occupy the mouth");
-            helper.assertTrue(!(profile.has(Organ.GILLS) && profile.has(Organ.SPRING_LEGS)),
-                    "An aquatic foom has spring legs");
-            helper.assertTrue(profile.form() != Form.SPRINTER || profile.body() == Body.NARROW && !profile.has(Organ.ARMOR),
-                    "Invalid sprinter anatomy");
+            if (CaterpillarGeneticsChecks.STOCK_FORMS.contains(profile.form())) {
+                helper.assertTrue(profile.has(Organ.FINS) == (profile.form() == Form.AQUATIC)
+                        && profile.has(Organ.GILLS) == profile.has(Organ.FINS)
+                        && profile.has(Organ.WINGS) == (profile.form() == Form.FLYING), "Travel organs conflict");
+                helper.assertTrue(!(profile.has(Organ.BOMBARDIER) && profile.has(Organ.DIGGING_JAWS)),
+                        "Two organs occupy the mouth");
+                helper.assertTrue(!(profile.has(Organ.GILLS) && profile.has(Organ.SPRING_LEGS)),
+                        "An aquatic foom has spring legs");
+                helper.assertTrue(profile.form() != Form.SPRINTER || profile.body() == Body.NARROW && !profile.has(Organ.ARMOR),
+                        "Invalid sprinter anatomy");
+            }
         }
-        helper.assertTrue(bodies.size() == Body.values().length && forms.size() == Form.values().length
-                && organs.size() == Organ.values().length, "Some anatomy never appeared");
+        helper.assertTrue(bodies.size() == Body.values().length && forms.containsAll(CaterpillarGeneticsChecks.STOCK_FORMS)
+                && organs.containsAll(CaterpillarGeneticsChecks.STOCK_ORGANS), "Some built-in anatomy never appeared");
         helper.succeed();
     }
 

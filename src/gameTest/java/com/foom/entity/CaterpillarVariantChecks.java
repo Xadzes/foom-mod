@@ -198,6 +198,29 @@ public final class CaterpillarVariantChecks {
     }
 
     @GameTest(template = "caterpillar_check")
+    public static void registeredEyesAndTraitsKeepTheirSavedIds(GameTestHelper helper) {
+        var mount = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
+        var saved = mount.saveWithoutId(new CompoundTag());
+        for (var shape : CaterpillarEyeShape.values()) {
+            saved.putString("EyeShape", shape.id());
+            mount.load(saved);
+            helper.assertTrue(mount.getEyeShape() == shape
+                    && mount.saveWithoutId(new CompoundTag()).getString("EyeShape").equals(shape.id()),
+                    "Eye shape did not round trip: " + shape);
+        }
+        saved.putString("EyeShape", "removed_eye");
+        mount.load(saved);
+        helper.assertTrue(mount.getEyeShape() == CaterpillarEyeShape.ROUND, "Unknown eye did not use the legacy shape");
+        int bit = 1;
+        for (var trait : CaterpillarVisualTrait.values()) {
+            helper.assertTrue(CaterpillarVisualTrait.byId(trait.id()) == trait && trait.bit() == bit,
+                    "Visual trait changed its published bit or ID: " + trait);
+            bit <<= 1;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "caterpillar_check")
     public static void tamingAndCargoTransfersKeepAppearance(GameTestHelper helper) {
         Caterpillar foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
         int traits = CaterpillarVisualTrait.LONG_ANTENNAE.bit() | CaterpillarVisualTrait.CRYSTAL_HORNS.bit();

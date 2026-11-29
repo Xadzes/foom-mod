@@ -9,9 +9,16 @@ import com.foom.entity.CaterpillarMarkings.Color;
 import com.foom.entity.CaterpillarMarkings.Pattern;
 import com.foom.equipment.EquipmentLayout.Address;
 import com.foom.equipment.EquipmentLayout.Point;
+import com.google.gson.JsonParser;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
@@ -24,6 +31,91 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class CaterpillarGeneticsChecks {
     private static final String TEMPLATE = "caterpillar_check";
+    static final List<Form> STOCK_FORMS = List.of(Form.LAND, Form.SPRINTER, Form.AQUATIC, Form.FLYING, Form.ARMORED, Form.BOMBARDIER);
+    static final List<Organ> STOCK_ORGANS = List.of(Organ.ARMOR, Organ.GILLS, Organ.FINS, Organ.FRONT_CLAWS,
+            Organ.SCANNER, Organ.GLOW_TIPS, Organ.BOMBARDIER, Organ.ELECTRIC_SPINES, Organ.DIGGING_JAWS,
+            Organ.CAMOUFLAGE, Organ.SPRING_LEGS, Organ.SYMBIONT, Organ.WINGS);
+
+    @GameTest(template = TEMPLATE)
+    public static void ancestryCatalogKeepsPublishedIdsWeightsAndLegacyNbt(GameTestHelper helper) {
+        helper.assertTrue(Arrays.stream(Form.values()).filter(STOCK_FORMS::contains).map(Form::name).toList().equals(
+                        List.of("LAND", "SPRINTER", "AQUATIC", "FLYING", "ARMORED", "BOMBARDIER")),
+                "Published form IDs or roll order changed");
+        helper.assertTrue(Arrays.equals(STOCK_FORMS.stream().mapToInt(form -> form.weight).toArray(),
+                        new int[]{0, 34, 26, 5, 28, 7})
+                && Arrays.stream(Organ.values()).filter(STOCK_ORGANS::contains).toList().equals(STOCK_ORGANS)
+                && Arrays.equals(STOCK_ORGANS.stream().mapToInt(organ -> organ.spawnChance).toArray(),
+                        new int[]{0, 0, 0, 8, 8, 10, 0, 6, 7, 9, 8, 5, 0}),
+                "Published weights or mutation roll order changed");
+        var innate = Map.of(Form.AQUATIC, Set.of(Organ.GILLS, Organ.FINS), Form.FLYING, Set.of(Organ.WINGS),
+                Form.ARMORED, Set.of(Organ.ARMOR), Form.BOMBARDIER, Set.of(Organ.BOMBARDIER));
+        for (var form : STOCK_FORMS) {
+            helper.assertTrue(form.intrinsicOrgans().equals(innate.getOrDefault(form, Set.of())),
+                    "Built-in form changed its intrinsic organs: " + form);
+        }
+        for (int bit = 0; bit < STOCK_ORGANS.size(); bit++) {
+            helper.assertTrue(STOCK_ORGANS.get(bit).bit() == 1 << bit, "A published organ bit changed");
+        }
+        for (var form : Form.values()) {
+            for (var organ : Organ.values()) {
+                var genome = new CaterpillarGenome(Body.LARGE, form, organ, 1.05F, Pattern.RINGS, Color.BLUE, Color.PINK);
+                helper.assertTrue(Form.byId(form.name()) == form && Organ.byId(organ.name()) == organ
+                                && genome.equals(CaterpillarGenome.load(genome.save())),
+                        "Registered form or mutation did not round trip: " + form + "/" + organ);
+            }
+        }
+
+        var legacy = new CompoundTag();
+        legacy.putString("Form", "LAND");
+        var organs = new ListTag();
+        for (String id : List.of("SYMBIONT", "INVALID_ORGAN", "DIGGING_JAWS", "SCANNER", "BOMBARDIER")) {
+            organs.add(StringTag.valueOf(id));
+        }
+        legacy.put("Organs", organs);
+        var restored = CaterpillarGenome.load(legacy).save();
+        helper.assertTrue(restored.getString("Form").equals("BOMBARDIER")
+                        && restored.getString("Mutation").equals("SCANNER") && !restored.contains("Organs"),
+                "Old Organs list changed precedence or write format");
+        var unknown = new CompoundTag();
+        unknown.putString("Form", "REMOVED_FORM");
+        unknown.putString("Mutation", "REMOVED_MUTATION");
+        helper.assertTrue(CaterpillarGenome.load(unknown).equals(CaterpillarGenome.LEGACY),
+                "Unknown registry IDs did not fall back to the legacy genome");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void newDefinitionsReuseAbilitiesAndTheirCompatibility(GameTestHelper helper) {
+        var variants = CaterpillarDefinitions.organs(JsonParser.parseString("""
+                [
+                  {"id":"MIST_SCANNER","ability":"SCANNER","weight":8},
+                  {"id":"SOIL_JAW","ability":"DIGGING_JAWS","weight":7}
+                ]
+                """).getAsJsonArray());
+        var form = CaterpillarDefinitions.forms(JsonParser.parseString("""
+                [{"id":"RIDGE_RUNNER","body":"NARROW","segments":2,"sprinter":true,
+                  "organs":["FINS"],"excludes":["DIGGING_JAWS"]}]
+                """).getAsJsonArray(), Organ::byId).get("RIDGE_RUNNER");
+        var mutation = variants.get("MIST_SCANNER");
+        var genome = new CaterpillarGenome(Body.STANDARD, form, mutation, 1, Pattern.NONE, Color.NATURAL, Color.NATURAL);
+        helper.assertTrue(genome.body() == Body.NARROW && form.fixedSegments == 2 && form.sprinter()
+                        && genome.supports(CaterpillarAbility.FINS) && genome.supports(CaterpillarAbility.SCANNER)
+                        && mutation.interval() == 3600 && mutation.bit() == 0
+                        && !CaterpillarGenome.compatible(form, variants.get("SOIL_JAW")),
+                "A new definition did not reuse its ability, cooldown or compatibility");
+        helper.assertTrue(genome.save().getString("Form").equals("RIDGE_RUNNER")
+                        && genome.save().getString("Mutation").equals("MIST_SCANNER"),
+                "A new definition was not saved by its own ID");
+        try {
+            CaterpillarDefinitions.forms(JsonParser.parseString("""
+                    [{"id":"BAD_FORM","organs":["MISSING_ORGAN"]}]
+                    """).getAsJsonArray(), Organ::byId);
+            helper.fail("Accepted a form with an unknown organ");
+        } catch (IllegalArgumentException expected) {
+            helper.assertTrue(expected.getMessage().contains("BAD_FORM"), "Invalid definition lacked context");
+        }
+        helper.succeed();
+    }
 
     @GameTest(template = TEMPLATE)
     public static void naturalPhenotypesAndMutationSlotsMatchDistribution(GameTestHelper helper) {
@@ -147,13 +239,9 @@ public final class CaterpillarGeneticsChecks {
     private static void checkSlots(GameTestHelper helper, CaterpillarGenome genome) {
         var mutation = genome.mutation();
         helper.assertTrue(mutation == null || CaterpillarGenome.compatible(genome.form(), mutation), "Invalid additional mutation");
-        helper.assertTrue(genome.has(Organ.ARMOR) == (genome.form() == Form.ARMORED)
-                && genome.has(Organ.BOMBARDIER) == (genome.form() == Form.BOMBARDIER)
-                && genome.has(Organ.WINGS) == (genome.form() == Form.FLYING)
-                && genome.has(Organ.GILLS) == (genome.form() == Form.AQUATIC)
-                && genome.has(Organ.FINS) == (genome.form() == Form.AQUATIC), "The foom carries organs from multiple phenotypes");
-        int additional = 0;
-        for (Organ organ : Organ.values()) if (organ.spawnChance > 0 && genome.has(organ)) additional++;
-        helper.assertTrue(additional == (mutation == null ? 0 : 1), "More than one additional mutation was assigned");
+        for (Organ organ : Organ.values()) {
+            helper.assertTrue(genome.has(organ) == (organ == mutation || genome.form().intrinsicOrgans().contains(organ)),
+                    "The foom has an organ outside its form and mutation slot");
+        }
     }
 }
