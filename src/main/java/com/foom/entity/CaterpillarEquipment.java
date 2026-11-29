@@ -1,6 +1,6 @@
 package com.foom.entity;
 
-import com.foom.contract.ContractManager;
+import com.foom.Foom;
 import com.foom.equipment.EquipmentLayout;
 import com.foom.equipment.EquipmentLayout.Address;
 import com.foom.equipment.EquipmentLayout.Mount;
@@ -20,7 +20,10 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -29,12 +32,19 @@ public final class CaterpillarEquipment {
     private final Caterpillar mount;
     private final CaterpillarCargo[] cargo;
     private final Map<Address, ItemStack> extra = new HashMap<>();
+    private final CaterpillarWeaponController weapons;
     private EquipmentLayout layout;
     private int layoutSize;
 
     CaterpillarEquipment(Caterpillar mount) {
         this.mount = mount;
         cargo = new CaterpillarCargo[mount.supportsCargo() ? mount.bodyCapacity() : 0];
+        weapons = new CaterpillarWeaponController(mount, this::display);
+    }
+
+    void tick(ServerLevel level) {
+        weapons.tick(level);
+        syncExtraVisuals();
     }
 
     public EquipmentLayout layout() {
@@ -93,7 +103,81 @@ public final class CaterpillarEquipment {
     }
 
     void setCargo(int segment, CaterpillarCargo module) {
+        if (!mount.supportsCargo()) {
+            return;
+        }
         cargo[segment] = module;
+        mount.setCargoModuleType(segment, module == null ? null : module.type());
+    }
+
+    boolean canAccessContractSlot(Player player, int segment) {
+        CaterpillarCargo installed = cargo(segment);
+        return installed != null && canAccessCargo(segment, installed, player);
+    }
+
+    ItemStack contractCargo(int segment) {
+        CaterpillarCargo installed = cargo(segment);
+        return installed == null ? ItemStack.EMPTY : installed.contractCargo();
+    }
+
+    boolean setContractCargo(int segment, ItemStack stack) {
+        CaterpillarCargo installed = cargo(segment);
+        if (installed == null || !stack.isEmpty()
+                && (segment >= mount.getSegmentCount() || !stack.is(Foom.SEALED_CARGO.get()))) {
+            return false;
+        }
+        installed.setContractCargo(stack);
+        return true;
+    }
+
+    boolean canAccessCargo(int segment, CaterpillarCargo installed, Player player) {
+        return segment >= 0 && segment < mount.getSegmentCount() && cargo(segment) == installed
+                && mount.isAlive() && mount.isOwner(player) && player.level() == mount.level()
+                && (mount.isVehicle() ? accessibleWhileRiding(player) : cargoDistanceSquared(segment, player) < 64.0);
+    }
+
+    InteractionResult interactWithCargo(int segment, Player player, InteractionHand hand) {
+        if (!mount.supportsCargo() || segment < 0 || segment >= mount.getSegmentCount() || !mount.isAlive()
+                || mount.isVehicle() || !mount.isOwner(player) || player.level() != mount.level()
+                || cargoDistanceSquared(segment, player) >= 64.0) {
+            return InteractionResult.PASS;
+        }
+        ItemStack held = player.getItemInHand(hand);
+        if (mount.getCargoModuleType(segment) == null) {
+            if (CaterpillarCargo.validType(held) == null) {
+                return InteractionResult.PASS;
+            }
+            if (!mount.level().isClientSide()) {
+                if (!install(player, new Address(segment, Point.TOP), held)) {
+                    return InteractionResult.PASS;
+                }
+                // Installing transfers the module, including its contents, even in creative mode.
+                player.setItemInHand(hand, held.copyWithCount(held.getCount() - 1));
+            }
+            return InteractionResult.sidedSuccess(mount.level().isClientSide());
+        }
+        if (!held.isEmpty()) {
+            return InteractionResult.PASS;
+        }
+        if (!mount.level().isClientSide()) {
+            CaterpillarCargo installed = cargo(segment);
+            if (installed == null || !canAccessCargo(segment, installed, player)) {
+                return InteractionResult.PASS;
+            }
+            if (player.isSecondaryUseActive()) {
+                ItemStack packed = remove(player, new Address(segment, Point.TOP));
+                if (!packed.isEmpty() && !CaterpillarEquipmentReturn.giveOrDrop(player, packed)) {
+                    setCargo(segment, installed);
+                }
+            } else {
+                player.openMenu(installed);
+            }
+        }
+        return InteractionResult.sidedSuccess(mount.level().isClientSide());
+    }
+
+    private double cargoDistanceSquared(int segment, Player player) {
+        return mount.segmentBounds(segment).distanceToSqr(player.getEyePosition());
     }
 
     public boolean hasUpgrade(Upgrade upgrade) {
@@ -175,12 +259,12 @@ public final class CaterpillarEquipment {
 
     public boolean refuelTurret(Player player, Address address, ItemStack crystal) {
         return canOperateTurret(player, address)
-                && mount.weaponController().addCrystal(address, crystal);
+                && weapons.addCrystal(address, crystal);
     }
 
     public boolean toggleTurret(Player player, Address address) {
         return canOperateTurret(player, address)
-                && mount.weaponController().toggleEnabled(address);
+                && weapons.toggleEnabled(address);
     }
 
     public boolean canOperateTurret(Player player, Address address) {
@@ -188,23 +272,23 @@ public final class CaterpillarEquipment {
     }
 
     public int turretEnergy(Address address) {
-        return mount.weaponController().energy(address);
+        return weapons.energy(address);
     }
 
     public int turretCooldown(Address address) {
-        return mount.weaponController().cooldown(address);
+        return weapons.cooldown(address);
     }
 
     public boolean turretEnabled(Address address) {
-        return mount.weaponController().enabled(address);
+        return weapons.enabled(address);
     }
 
     public int turretChargeTicks(Address address) {
-        return mount.weaponController().chargeTicks(address);
+        return weapons.chargeTicks(address);
     }
 
     public int turretStatusId(Address address) {
-        return mount.weaponController().statusId(address);
+        return weapons.statusId(address);
     }
 
     int sprintLoadPercent() {
@@ -219,7 +303,7 @@ public final class CaterpillarEquipment {
                 ItemStack stack = module.getItem(slot);
                 if (!stack.isEmpty()) occupied += (double) stack.getCount() / stack.getMaxStackSize();
             }
-            occupied += com.foom.contract.SealedCargo.volume(module.contractCargo());
+            occupied += module.sealedCargoVolume();
         }
         if (capacity == 0 || occupied == 0) return 100;
         if (occupied * 3 <= capacity) return 115;
@@ -243,7 +327,7 @@ public final class CaterpillarEquipment {
             return false;
         }
         if (stack.getItem() instanceof CargoModuleItem item) {
-            mount.setCargo(address.segment(), new CaterpillarCargo(mount, address.segment(), stack, item.type()));
+            setCargo(address.segment(), new CaterpillarCargo(mount, address.segment(), stack, item.type()));
         } else {
             extra.put(address, stack.copyWithCount(1));
             syncExtraVisuals();
@@ -258,18 +342,18 @@ public final class CaterpillarEquipment {
                 || slot == null || !slot.editable()) {
             return ItemStack.EMPTY;
         }
-        if (address.point() == Point.TOP && address.segment() >= 0 && cargo(address.segment()) != null) {
-            if (ContractManager.validateSlot(mount, address.segment())) {
-                ContractManager.tell(player, "module_loaded");
+        CaterpillarCargo installedCargo = address.point() == Point.TOP ? cargo(address.segment()) : null;
+        if (installedCargo != null) {
+            if (!installedCargo.canDetach(player)) {
                 return ItemStack.EMPTY;
             }
-            ItemStack packed = cargo(address.segment()).pack();
-            mount.setCargo(address.segment(), null);
+            ItemStack packed = installedCargo.pack();
+            setCargo(address.segment(), null);
             return packed;
         }
         ItemStack installed = extra.get(address);
         if (installed != null) {
-            mount.weaponController().forgetStack(address, installed);
+            weapons.forgetStack(address, installed);
         }
         ItemStack removed = extra.remove(address);
         if (removed != null) {
@@ -284,11 +368,11 @@ public final class CaterpillarEquipment {
             CaterpillarCargo installed = cargo(segment);
             if (installed != null) {
                 mount.spawnAtLocation(installed.pack());
-                mount.setCargo(segment, null);
+                setCargo(segment, null);
             }
         }
         extra.forEach((address, stack) -> {
-            mount.weaponController().forgetStack(address, stack);
+            weapons.forgetStack(address, stack);
             mount.spawnAtLocation(stack);
         });
         extra.clear();
@@ -298,7 +382,7 @@ public final class CaterpillarEquipment {
     void saveExtra(CompoundTag tag) {
         ListTag entries = new ListTag();
         extra.forEach((address, stack) -> {
-            mount.weaponController().saveStack(address, stack);
+            weapons.saveStack(address, stack);
             CompoundTag entry = new CompoundTag();
             entry.putInt("Segment", address.segment());
             entry.putString("Mount", address.point().id());
@@ -311,7 +395,7 @@ public final class CaterpillarEquipment {
     }
 
     void loadExtra(CompoundTag tag) {
-        mount.weaponController().clear();
+        weapons.clear();
         extra.clear();
         for (Tag value : tag.getList("MountedEquipment", Tag.TAG_COMPOUND)) {
             CompoundTag entry = (CompoundTag) value;
@@ -328,13 +412,13 @@ public final class CaterpillarEquipment {
         syncExtraVisuals();
     }
 
-    void syncExtraVisuals() {
+    private void syncExtraVisuals() {
         CompoundTag visuals = new CompoundTag();
         extra.forEach((address, stack) -> {
             String key = visualKey(address);
             visuals.putString(key, BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
             if (stack.is(com.foom.Foom.CRYSTAL_TURRET.get())) {
-                CompoundTag data = mount.weaponController().visualData(address);
+                CompoundTag data = weapons.visualData(address);
                 if (data != null) {
                     visuals.put(key + "#turret", data);
                 }

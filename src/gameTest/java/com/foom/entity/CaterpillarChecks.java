@@ -3,6 +3,7 @@ package com.foom.entity;
 import com.foom.Foom;
 import com.foom.equipment.EquipmentLayout.Address;
 import com.foom.equipment.EquipmentLayout.Point;
+import java.util.function.DoubleSupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -35,6 +36,34 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class CaterpillarChecks {
     private static final InteractionHand HAND = InteractionHand.MAIN_HAND;
+
+    @GameTest(template = "caterpillar_check")
+    public static void pettingRespectsPartOwnershipAndSaddleInteraction(GameTestHelper helper) {
+        buildFloor(helper);
+        Caterpillar mob = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 5);
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        Player stranger = helper.makeMockPlayer(GameType.SURVIVAL);
+        mob.tame(owner);
+        mob.setNoAi(true);
+        mob.setSaddle(new ItemStack(Items.SADDLE));
+        owner.setShiftKeyDown(true);
+        stranger.setShiftKeyDown(true);
+
+        Vec3 deck = Vec3.directionFromRotation(0, mob.getYHeadRot()).scale(-0.5).add(0, mob.getBbHeight() * 0.9, 0);
+        helper.assertTrue(!mob.interactAt(owner, deck, HAND).consumesAction() && mob.pettingAge(0) == Caterpillar.PETTING_TICKS,
+                "The saddle interaction was intercepted by petting");
+        Entity segment = mob.getParts()[0];
+        helper.assertTrue(!segment.interactAt(stranger, Vec3.ZERO, HAND).consumesAction(),
+                "A stranger could pet the foom");
+        helper.assertTrue(segment.interactAt(owner, Vec3.ZERO, HAND).consumesAction() && mob.pettingAge(0) == 0,
+                "The owner could not pet the foom through an active segment");
+
+        mob.hurt(mob.damageSources().generic(), 1.0F);
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(mob.pettingAge(0) == Caterpillar.PETTING_TICKS, "Taking damage did not end petting");
+            helper.succeed();
+        });
+    }
 
     @GameTest(template = "caterpillar_check", timeoutTicks = 220)
     public static void ownerCanEquipRideAndRecoverSaddle(GameTestHelper helper) {
@@ -495,17 +524,21 @@ public final class CaterpillarChecks {
 
     @GameTest(template = "caterpillar_check")
     public static void trailFollowsTurnAndResetsOnTeleport(GameTestHelper helper) {
-        CaterpillarTrail trail = new CaterpillarTrail(Foom.CATERPILLAR.get().create(helper.getLevel()));
-        trail.update(Vec3.ZERO, 0, trail::length);
+        Caterpillar mount = Foom.CATERPILLAR.get().create(helper.getLevel());
+        helper.assertTrue(mount != null, "Could not create a foom for the trail fixture");
+        int segmentCount = mount.getSegmentCount();
+        CaterpillarTrail trail = new CaterpillarTrail(mount.bodyCapacity(), mount::segmentSpacing);
+        DoubleSupplier initialClearance = () -> trail.length(segmentCount);
+        trail.update(Vec3.ZERO, 0, segmentCount, initialClearance);
         for (int step = 1; step <= 24; step++) {
-            trail.update(new Vec3(0, 0, step * 0.15), 0, trail::length);
+            trail.update(new Vec3(0, 0, step * 0.15), 0, segmentCount, initialClearance);
         }
         for (int step = 1; step <= 4; step++) {
-            trail.update(new Vec3(step * 0.15, 0, 3.6), -90, trail::length);
+            trail.update(new Vec3(step * 0.15, 0, 3.6), -90, segmentCount, initialClearance);
         }
         Vec3 tail = trail.getPosition(1, 1);
         helper.assertTrue(Math.abs(tail.x) < 0.001 && Math.abs(tail.z - 0.96) < 0.001, "Tail shortcut the turn");
-        trail.update(new Vec3(20, 0, 20), 0, trail::length);
+        trail.update(new Vec3(20, 0, 20), 0, segmentCount, initialClearance);
         helper.assertTrue(trail.getPosition(1, 0.5f).distanceToSqr(new Vec3(20, 0, 16.76)) < 0.001, "Tail did not reset");
         helper.succeed();
     }

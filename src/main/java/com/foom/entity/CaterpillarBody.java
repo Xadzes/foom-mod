@@ -1,0 +1,99 @@
+package com.foom.entity;
+
+import java.util.List;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** Owns multipart identity, trail sampling and body geometry queries. */
+final class CaterpillarBody {
+    private static final float[] SEGMENT_SCALES = {0.96F, 0.84F, 0.80F, 0.77F, 0.74F, 0.72F};
+    private static final double[] SEGMENT_DISTANCES = {1.62, 3.24, 4.72, 6.15, 7.53, 8.88};
+
+    private final Caterpillar mount;
+    private final CaterpillarTrail trail;
+    private final CaterpillarPart[] parts;
+
+    CaterpillarBody(Caterpillar mount) {
+        this.mount = mount;
+        int capacity = mount.bodyCapacity();
+        trail = new CaterpillarTrail(capacity, mount::segmentSpacing);
+        parts = new CaterpillarPart[capacity];
+        for (int segment = 0; segment < parts.length; segment++) {
+            parts[segment] = new CaterpillarPart(mount, segment);
+        }
+    }
+
+    static float segmentScale(int segment) {
+        return SEGMENT_SCALES[segment];
+    }
+
+    static double segmentDistance(int segment) {
+        return SEGMENT_DISTANCES[segment];
+    }
+
+    CaterpillarPart[] parts() {
+        return parts;
+    }
+
+    void setPartIds(int parentId) {
+        for (int segment = 0; segment < parts.length; segment++) {
+            parts[segment].setId(parentId + segment + 1);
+        }
+    }
+
+    void refreshDimensions() {
+        for (var part : parts) part.refreshDimensions();
+        resetTrail();
+    }
+
+    void tick() {
+        trail.update(mount.position(), mount.yBodyRot, mount.getSegmentCount(), this::initialTailClearance);
+        for (int segment = 0; segment < parts.length; segment++) {
+            parts[segment].follow(trail.getPosition(segment, 0.0F), trail.getPosition(segment, 1.0F));
+        }
+    }
+
+    private double initialTailClearance() {
+        double length = trail.length(mount.getSegmentCount());
+        Vec3 back = CaterpillarTrail.behind(mount.yBodyRot, length);
+        Vec3 allowed = Entity.collideBoundingBox(mount, back, mount.getBoundingBox(), mount.level(), List.of());
+        double xFraction = Math.abs(back.x) < 1.0E-6 ? 1.0 : allowed.x / back.x;
+        double zFraction = Math.abs(back.z) < 1.0E-6 ? 1.0 : allowed.z / back.z;
+        return length * Mth.clamp(Math.min(xFraction, zFraction), 0.0, 1.0);
+    }
+
+    AABB segmentBounds(int segment) {
+        return parts[segment].getBoundingBox();
+    }
+
+    boolean clears(AABB landingBox) {
+        if (landingBox.intersects(mount.getBoundingBox())) {
+            return false;
+        }
+        for (int segment = 0; segment < mount.getSegmentCount(); segment++) {
+            if (landingBox.intersects(segmentBounds(segment))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    double trailingExtent() {
+        double tail = mount.genome().has(CaterpillarGenome.Organ.SPRING_LEGS) ? 0.8 * mount.bodyScale() : 0;
+        return mount.segmentSpacing(mount.getSegmentCount() - 1) + tail;
+    }
+
+    Vec3 segmentPosition(int segment, float partialTick) {
+        if (trail.isInitialized()) {
+            return trail.getPosition(segment, partialTick);
+        }
+        float yaw = Mth.rotLerp(partialTick, mount.yBodyRotO, mount.yBodyRot);
+        return mount.getPosition(partialTick).add(CaterpillarTrail.behind(yaw, mount.segmentSpacing(segment)));
+    }
+
+    void resetTrail() {
+        trail.reset();
+    }
+}

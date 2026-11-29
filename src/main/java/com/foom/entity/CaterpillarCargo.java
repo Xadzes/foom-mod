@@ -1,6 +1,7 @@
 package com.foom.entity;
 
 import com.foom.contract.ContractManager;
+import com.foom.contract.SealedCargo;
 import com.foom.item.CargoModuleItem;
 import com.foom.item.CargoModuleItem.Type;
 import com.foom.menu.CargoMenu;
@@ -75,6 +76,18 @@ final class CaterpillarCargo extends SimpleContainer implements MenuProvider, Ca
         contractCargo = stack;
     }
 
+    int sealedCargoVolume() {
+        return SealedCargo.volume(contractCargo);
+    }
+
+    boolean canDetach(Player player) {
+        if (!ContractManager.validateSlot(caterpillar, segment)) {
+            return true;
+        }
+        ContractManager.tell(player, "module_loaded");
+        return false;
+    }
+
     @Override
     public int state(ServerPlayer player) {
         return ContractManager.slotState(player, caterpillar, segment);
@@ -109,7 +122,7 @@ final class CaterpillarCargo extends SimpleContainer implements MenuProvider, Ca
 
     @Override
     public boolean stillValid(Player player) {
-        return caterpillar.canAccessCargo(segment, this, player);
+        return caterpillar.equipment().canAccessCargo(segment, this, player);
     }
 
     @Override

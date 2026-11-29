@@ -10,6 +10,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -46,10 +47,12 @@ final class CaterpillarWeaponController {
 
     private static final String STACK_DATA = "foom_turret";
     private final Caterpillar mount;
+    private final Function<Address, ItemStack> installedStack;
     private final Map<Address, Turret> turrets = new HashMap<>();
 
-    CaterpillarWeaponController(Caterpillar mount) {
+    CaterpillarWeaponController(Caterpillar mount, Function<Address, ItemStack> installedStack) {
         this.mount = mount;
+        this.installedStack = installedStack;
     }
 
     void tick(ServerLevel level) {
@@ -59,7 +62,7 @@ final class CaterpillarWeaponController {
 
         for (int segment = 0; segment < mount.getSegmentCount(); segment++) {
             Address address = new Address(segment, EquipmentLayout.Point.TOP);
-            ItemStack stack = mount.equipment().display(address);
+            ItemStack stack = installedStack.apply(address);
             if (!stack.is(Foom.CRYSTAL_TURRET.get())) {
                 continue;
             }
@@ -75,7 +78,6 @@ final class CaterpillarWeaponController {
                 iterator.remove();
             }
         }
-        mount.equipment().syncExtraVisuals();
     }
 
     private void tickTurret(ServerLevel level, Address address, Turret turret, Player operator) {
@@ -350,7 +352,7 @@ final class CaterpillarWeaponController {
     }
 
     private Turret get(Address address) {
-        ItemStack stack = mount.equipment().display(address);
+        ItemStack stack = installedStack.apply(address);
         if (!stack.is(Foom.CRYSTAL_TURRET.get())) {
             return null;
         }
@@ -423,16 +425,6 @@ final class CaterpillarWeaponController {
         data.putBoolean("WasFiring", turret.status == Status.FIRING);
         root.put(STACK_DATA, data);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
-    }
-
-    void saveAll() {
-        for (int segment = 0; segment < mount.getSegmentCount(); segment++) {
-            Address address = new Address(segment, EquipmentLayout.Point.TOP);
-            ItemStack stack = mount.equipment().display(address);
-            if (stack.is(Foom.CRYSTAL_TURRET.get())) {
-                saveStack(address, stack);
-            }
-        }
     }
 
     void clear() {

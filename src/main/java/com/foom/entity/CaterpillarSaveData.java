@@ -31,7 +31,6 @@ final class CaterpillarSaveData {
         if (!modules.isEmpty()) {
             tag.put("CargoModules", modules);
         }
-        caterpillar.weaponController().saveAll();
         caterpillar.equipment().saveExtra(tag);
         CaterpillarAppearance.write(caterpillar, tag);
         caterpillar.abilities().save(tag);
@@ -61,7 +60,7 @@ final class CaterpillarSaveData {
 
     private static void loadCargoModules(Caterpillar caterpillar, CompoundTag tag) {
         for (int segment = 0; segment < caterpillar.bodyCapacity(); segment++) {
-            caterpillar.setCargo(segment, null);
+            caterpillar.equipment().setCargo(segment, null);
         }
         if (!tag.contains("CargoModules", Tag.TAG_LIST)) {
             loadCargo(caterpillar, 0, tag.getCompound("CargoModule"));
@@ -86,7 +85,7 @@ final class CaterpillarSaveData {
         ItemStack stack = ItemStack.parseOptional(caterpillar.registryAccess(), tag);
         Type type = CaterpillarCargo.validType(stack);
         if (type != null) {
-            caterpillar.setCargo(segment, new CaterpillarCargo(caterpillar, segment, stack, type));
+            caterpillar.equipment().setCargo(segment, new CaterpillarCargo(caterpillar, segment, stack, type));
         }
     }
 }

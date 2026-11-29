@@ -12,6 +12,8 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -28,6 +30,17 @@ final class CaterpillarMovement {
 
     CaterpillarMovement(Caterpillar caterpillar) {
         this.caterpillar = caterpillar;
+    }
+
+    Vec3 riddenInput(Player rider) {
+        float forward = rider.zza < 0.0F ? rider.zza * 0.35F : rider.zza;
+        if (caterpillar.usesAquaticRiding()) return CaterpillarSwimming.input(rider, rider.xxa * 0.5F, forward);
+        return new Vec3(rider.xxa * 0.5F, 0.0, forward).scale(caterpillar.abilities().preparingJump() ? 0.24 : 1);
+    }
+
+    float riddenSpeed(Player rider) {
+        return (float) caterpillar.getAttributeValue(Attributes.MOVEMENT_SPEED)
+                * (caterpillar.staminaState().canSprint(rider) ? CaterpillarStats.sprintMultiplier(caterpillar.genome().form()) : 1);
     }
 
     Vec3 check(MoverType type, Vec3 requested) {

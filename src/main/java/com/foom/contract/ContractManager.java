@@ -1,6 +1,5 @@
 package com.foom.contract;
 
-import com.foom.economy.FoomEconomy;
 import com.foom.entity.Caterpillar;
 import java.util.Comparator;
 import com.foom.crystal.CrystalNetworkData;
@@ -16,10 +15,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.npc.Villager;
 
 public final class ContractManager {
@@ -44,7 +41,7 @@ public final class ContractManager {
         }
         expire(player.server, data, progress);
         sync(player, progress.contract, false);
-        payReward(player, data, progress.contract);
+        ContractRewards.pay(player, data, progress.contract);
         if (progress.village != null && needsOffer(progress)) {
             tell(player, "start_coords", progress.village.getX(), progress.village.getZ());
         }
@@ -70,7 +67,7 @@ public final class ContractManager {
         if (player.tickCount % 20 != 0) {
             return;
         }
-        payReward(player, data, contract);
+        ContractRewards.pay(player, data, contract);
         if (needsOffer(progress) && player.level() == player.server.overworld()
                 && player.level().getGameTime() >= progress.nextSearch) {
             data.discovery.request(player.getUUID());
@@ -216,7 +213,7 @@ public final class ContractManager {
                 tell(player, "start_coords", contract.origin.getX(), contract.origin.getZ());
                 sync(player, contract, false);
            } else {
-                payReward(player, data, contract);
+                ContractRewards.pay(player, data, contract);
             }
             return;
         }
@@ -431,7 +428,7 @@ public final class ContractManager {
         progress.nextSearch = player.level().getGameTime() + 200;
         data.setDirty();
         sync(player, contract, false);
-        payReward(player, data, contract);
+        ContractRewards.pay(player, data, contract);
         return true;
     }
 
@@ -490,42 +487,6 @@ public final class ContractManager {
         }
         ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, berth.dimension()));
         return level != null && level.getEntity(berth.mount()) instanceof Caterpillar mount ? mount : null;
-    }
-
-    private static void payReward(ServerPlayer player, ContractSavedData data, CargoContract contract) {
-        if (contract == null || contract.status != CargoContract.Status.COMPLETED || contract.rewardPaid) {
-            return;
-        }
-        if (!contract.emeraldPaid) {
-            if (!giveReward(player, new ItemStack(Items.EMERALD, contract.reward))) {
-                return;
-            }
-            contract.emeraldPaid = true;
-            data.setDirty();
-            player.sendSystemMessage(Component.translatable("foom.contract.completed", contract.reward)
-                    .withStyle(ChatFormatting.GREEN));
-        }
-        if (contract.featherPending) {
-            if (!giveReward(player, new ItemStack(FoomEconomy.AETHER_FEATHER.get()))) {
-                return;
-            }
-            contract.featherPending = false;
-            player.sendSystemMessage(Component.translatable("foom.contract.aether_feather_reward")
-                    .withStyle(ChatFormatting.LIGHT_PURPLE));
-        }
-        contract.rewardPaid = true;
-        data.setDirty();
-    }
-
-    private static boolean giveReward(ServerPlayer player, ItemStack reward) {
-        int slot = player.getInventory().getFreeSlot();
-        if (slot >= 0 && player.getInventory().add(slot, reward)) {
-            return true;
-        }
-        ItemEntity drop = new ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(), reward);
-        drop.setDefaultPickUpDelay();
-        drop.setTarget(player.getUUID());
-        return player.level().addFreshEntity(drop);
     }
 
     static void sync(ServerPlayer player, CargoContract contract, boolean open) {

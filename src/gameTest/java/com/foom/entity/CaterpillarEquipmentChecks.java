@@ -224,6 +224,13 @@ public final class CaterpillarEquipmentChecks {
                         && foom.equipment().turretEnergy(address) == 30
                         && !foom.equipment().turretEnabled(address),
                 "Removing and reinstalling the turret lost its energy or enabled state");
+        CompoundTag saved = foom.saveWithoutId(new CompoundTag());
+        Caterpillar restored = Foom.CATERPILLAR.get().create(helper.getLevel());
+        helper.assertTrue(restored != null, "Could not create a foom to load the turret");
+        restored.load(saved);
+        helper.assertTrue(restored.equipment().turretEnergy(address) == 30
+                        && !restored.equipment().turretEnabled(address),
+                "Saving the mounted turret lost its energy or enabled state");
         menu.removed(owner);
         helper.succeed();
     }

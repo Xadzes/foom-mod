@@ -51,6 +51,7 @@ public final class CaterpillarGrowthChecks {
             }
         }
         Caterpillar mob = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 7);
+        Entity[] reservedParts = mob.getParts().clone();
         Caterpillar replica = Foom.CATERPILLAR.get().create(helper.getLevel());
         helper.assertTrue(replica != null, "Could not create sync replica");
         CompoundTag legacy = mob.saveWithoutId(new CompoundTag());
@@ -59,7 +60,7 @@ public final class CaterpillarGrowthChecks {
         mob.load(legacy);
         helper.assertTrue(mob.getSegmentCount() == 3 && mob.getMaxSegments() == 3, "Legacy defaults are invalid");
         helper.runAfterDelay(4, () -> {
-            assertParts(helper, mob, 3);
+            assertParts(helper, mob, 3, reservedParts);
             CompoundTag data = legacy.copy();
             data.putInt("SegmentCount", 5);
             data.putInt("MaxSegments", 4);
@@ -77,17 +78,21 @@ public final class CaterpillarGrowthChecks {
             helper.assertTrue(replica.getSegmentCount() == 5 && replica.getMaxSegments() == 5, "Counts were not synchronized");
             helper.succeedWhen(() -> {
                 helper.assertTrue(mob.getParts()[4].getBoundingBox().getSize() > 0, "New part did not become physical for hits");
-                assertParts(helper, mob, 5);
+                assertParts(helper, mob, 5, reservedParts);
             });
         });
     }
 
-    private static void assertParts(GameTestHelper helper, Caterpillar mob, int activeCount) {
+    private static void assertParts(GameTestHelper helper, Caterpillar mob, int activeCount, Entity[] reservedParts) {
         Player tester = helper.makeMockPlayer(GameType.SURVIVAL);
         Entity[] parts = mob.getParts();
         helper.assertTrue(parts.length == 5, "Reserved part count changed");
         for (int index = 0; index < parts.length; index++) {
             Entity part = parts[index];
+            helper.assertTrue(part == reservedParts[index] && part.getId() == mob.getId() + index + 1,
+                    "Reserved part identity or relative ID changed on load");
+            helper.assertTrue(part.position().distanceToSqr(mob.getSegmentPosition(index, 1.0F)) < 1.0E-12,
+                    "Part did not follow the current trail position");
             boolean active = index < activeCount;
             helper.assertTrue(part.isPickable() == active && part.isAttackable() == active
                     && (part.getBoundingBox().getSize() > 0) == active, "Part activation did not match visible length");
