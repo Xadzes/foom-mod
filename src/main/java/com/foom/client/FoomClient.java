@@ -33,6 +33,7 @@ public final class FoomClient {
         event.register(FoomEconomy.CRYSTAL_MENU.get(), CrystalWorkbenchScreen::new);
         event.register(Foom.CARGO_MENU.get(), CargoScreen::new);
         event.register(Foom.EQUIPMENT_MENU.get(), EquipmentScreen::new);
+        event.register(Foom.TURRET_MENU.get(), TurretScreen::new);
     }
 
     @SubscribeEvent

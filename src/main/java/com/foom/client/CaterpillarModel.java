@@ -9,6 +9,7 @@ import com.foom.item.CargoModuleItem.Type;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import java.util.function.Supplier;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
@@ -55,18 +56,20 @@ final class CaterpillarModel {
     private static final CargoColors DIAMOND_CARGO = new CargoColors(0xFF316C71, 0xFF21434F, 0xFF78E7D9);
 
     private final ModelPart root;
+    private final ModelPart runnerParts;
     private final CaterpillarFaceModel face;
     private final CaterpillarTraitsModel features;
 
-    private CaterpillarModel(ModelPart imported, CaterpillarFaceModel face, CaterpillarTraitsModel features) {
+    private CaterpillarModel(ModelPart imported, ModelPart runnerParts, CaterpillarFaceModel face, CaterpillarTraitsModel features) {
         this.features = features;
         this.root = imported;
+        this.runnerParts = runnerParts;
         this.face = face;
     }
 
     CaterpillarModel withLandParts(ModelPart parts) {
         var selectedFace = parts.hasChild("ROUND") ? new CaterpillarFaceModel(parts, face) : face;
-        return new CaterpillarModel(parts, selectedFace, features);
+        return new CaterpillarModel(parts, runnerParts, selectedFace, features);
     }
 
     CaterpillarModel() {
@@ -183,6 +186,7 @@ final class CaterpillarModel {
                 .addBox(-0.8F, 17.6F, -4.25F, 1.6F, 1.8F, 0.3F));
 
         root = LayerDefinition.create(mesh, 128, 64).bakeRoot();
+        runnerParts = root;
     }
 
     private static PartDefinition add(PartDefinition parts, String name, CubeListBuilder cubes) {
@@ -207,89 +211,98 @@ final class CaterpillarModel {
         add(parts, name, cubes);
     }
 
-    void renderHead(PoseStack poses, VertexConsumer vertices, int light, int overlay,
+    void renderHead(PoseStack poses, Supplier<VertexConsumer> skin, Supplier<VertexConsumer> details, int light, int overlay,
                     CaterpillarVariant variant, int traits, CaterpillarEyeShape eyeShape, CaterpillarGenome genome,
-                    CaterpillarMood mood, float antennaSway, boolean charged, CaterpillarMotion motion) {
-        Palette palette = palette(variant);
-        if (palette == FOREST && root.hasChild("ROUND")) {
-            palette = FOREST_LAND_HEAD;
-        }
-        renderBody(poses, vertices, light, overlay, palette, "head_shell", palette.head, "head_fur", "head_spots", traits);
-        feet(poses, vertices, light, overlay, palette.feet, motion, 0, genome.form() == CaterpillarGenome.Form.SPRINTER);
+                    CaterpillarMood mood, float antennaSway, float antennaPitch, boolean charged, CaterpillarMotion motion) {
+        Palette palette = variant == CaterpillarVariant.FOREST ? FOREST_LAND_HEAD : palette(variant);
+        renderBody(poses, skin.get(), light, overlay, palette, "head_shell", palette.head, "head_fur", "head_spots", traits);
+        boolean sprinter = genome.form() == CaterpillarGenome.Form.SPRINTER;
+        feet(poses, (sprinter ? details : skin).get(), light, overlay, palette.feet, motion, -1, sprinter);
         boolean eclipse = variant == CaterpillarVariant.ECLIPSE;
         boolean bombardier = genome.has(CaterpillarGenome.Organ.BOMBARDIER);
         int defaultIris = eclipse ? 0xFFE56A78 : bombardier ? 0xFFEB584C : palette.iris;
         int iris = genome.eyeColor().rgb == 0 ? defaultIris : 0xFF000000 | genome.eyeColor().rgb;
-        face.render(poses, vertices, light, overlay, eyeShape, palette.head, palette.belly, iris, eclipse,
+        face.render(poses, skin, details, light, overlay, eyeShape, palette.head, palette.belly, iris, eclipse,
                 bombardier, genome.has(CaterpillarGenome.Organ.DIGGING_JAWS),
                 motion.rest() > 0.5F ? CaterpillarMood.DROWSY : mood, motion);
-        float antennaPitch = switch (mood) {
-            case CONTENT -> antennaSway * 0.65F;
-            case DROWSY -> 0.35F;
-            case FRIGHTENED -> 0.10F;
-            case DEFENSIVE -> 0.28F;
-            case NEUTRAL -> 0;
-        };
-        antennaPitch = Mth.lerp(motion.petting(), antennaPitch, -0.48F) + motion.antennaPose();
         int glowColor = motion.antennaGlow();
         if (!CaterpillarVisualTrait.LONG_ANTENNAE.isSet(traits)) {
+            VertexConsumer vertices = skin.get();
             poses.pushPose();
-            var pivot = root.hasChild("antenna_pivot") ? root.getChild("antenna_pivot") : null;
-            double x = pivot == null ? 0 : pivot.x / 16.0;
-            double y = pivot == null ? 14.45 / 16 : pivot.y / 16.0;
-            double z = pivot == null ? 2.5 / 16 : pivot.z / 16.0;
-            poses.translate(x, y, z);
-            poses.mulPose(Axis.XP.rotation(antennaPitch));
-            poses.mulPose(Axis.ZP.rotation(0.052F * motion.pettingWave()));
-            poses.translate(-x, -y, -z);
+            poseAntennae(poses, antennaPitch, motion);
             draw("antennae", poses, vertices, light, overlay, palette.antennae);
             draw("antenna_tips", poses, vertices, glowColor != 0 ? LightTexture.FULL_BRIGHT : light, overlay,
                     glowColor != 0 ? glowColor : palette.spots);
             poses.popPose();
         }
-        features.head(poses, vertices, light, overlay, traits, eclipse ? 0xFF9FA9BD : palette.antennae,
+        features.head(poses, details.get(), light, overlay, traits, eclipse ? 0xFF9FA9BD : palette.antennae,
                 eclipse ? 0xFFE4ADC0 : palette.iris, eclipse ? 0xFF9B93A6 : palette.fur,
                 antennaSway, antennaPitch, glowColor, charged);
     }
 
-    void renderSegment(PoseStack poses, VertexConsumer vertices, int light, int overlay, int segment,
+    void poseAntennae(PoseStack poses, float pitch, CaterpillarMotion motion) {
+        var pivot = LandGeometry.anchor(root, "antenna_pivot");
+        poses.translate(pivot.x, pivot.y, pivot.z);
+        poses.mulPose(Axis.XP.rotation(pitch));
+        poses.mulPose(Axis.ZP.rotation(0.052F * motion.pettingWave()));
+        poses.translate(-pivot.x, -pivot.y, -pivot.z);
+    }
+
+    void renderSegment(PoseStack poses, Supplier<VertexConsumer> skin, Supplier<VertexConsumer> details, int light, int overlay, int segment,
                        CaterpillarVariant variant, int traits, boolean topOccupied, boolean leftOccupied, boolean rightOccupied,
                        CaterpillarMotion motion, boolean sprinter) {
         Palette palette = palette(variant);
-        renderBody(poses, vertices, light, overlay, palette, "segment_shell",
+        renderBody(poses, skin.get(), light, overlay, palette, "segment_shell",
                 segment == 0 ? palette.middle : palette.tail, "segment_fur",
                 segment % 2 == 0 ? "front_spots" : "rear_spots", traits);
-        feet(poses, vertices, light, overlay, palette.feet, motion, (segment + 1) * 1.6F, sprinter);
-        features.segment(poses, vertices, light, overlay, traits, palette == ECLIPSE ? 0xFF9B93A6 : palette.fur,
+        feet(poses, (sprinter ? details : skin).get(), light, overlay, palette.feet, motion, segment, sprinter);
+        features.segment(poses, details.get(), light, overlay, traits, palette == ECLIPSE ? 0xFF9B93A6 : palette.fur,
                 topOccupied, leftOccupied, rightOccupied);
     }
 
-    private void feet(PoseStack poses, VertexConsumer vertices, int light, int overlay, int color, CaterpillarMotion motion,
-                      float offset, boolean sprinter) {
-        float stride = Mth.sin(motion.phase() - offset) * motion.footfall();
+    private void feet(PoseStack poses, VertexConsumer vertices, int light, int overlay,
+                      int color, CaterpillarMotion motion, int segment, boolean sprinter) {
+        float stride = Mth.sin(motion.gaitPhase(segment)) * motion.footfall();
         float tuck = motion.springCompress() * 0.64F + motion.springAir() * 0.82F + motion.springLand() * 0.48F;
         for (int side : new int[]{-1, 1}) {
+            var feet = root.getChild(side < 0 ? "left_feet" : "right_feet");
+            var rear = feet.getChild("rear");
+            var front = feet.getChild("front");
             float step = stride * side;
             if (sprinter) {
-                for (int pair = 0; pair < 2; pair++) {
-                    float swing = step * (pair == 0 ? 1 : -1);
-                    var leg = root.getChild("runner_" + side + "_" + pair);
-                    leg.y = 4.92F + Math.max(0, swing) * 0.65F
-                            - (offset == 0 ? 0 : 0.72F + motion.run() * 0.42F);
-                    leg.xRot = swing * (0.50F + motion.run() * 0.36F) + tuck * 0.30F;
-                    leg.zRot = side * -0.13F;
-                    leg.getChild("shin").xRot = -0.17F - Math.max(0, -swing) * 0.9F - tuck * 0.48F;
-                    leg.render(poses, vertices, light, overlay, color);
-                }
-                continue;
+                poses.pushPose();
+                feet.translateAndRotate(poses);
+                float drop = segment < 0 ? 0 : 0.72F + motion.run() * 0.42F;
+                runnerLeg(poses, vertices, light, overlay, color, side, 0, rear, step, motion.run(), tuck, drop);
+                runnerLeg(poses, vertices, light, overlay, color, side, 1, front, -step, motion.run(), tuck, drop);
+                poses.popPose();
+            } else {
+                poseFoot(rear, side, step, motion.rest(), tuck);
+                poseFoot(front, side, -step, motion.rest(), tuck);
+                feet.render(poses, vertices, light, overlay, color);
+                rear.resetPose();
+                front.resetPose();
             }
-            poses.pushPose();
-            poses.translate(-side * (motion.rest() * 0.12F + tuck * 0.08F),
-                    Math.max(0, step) * (0.09F + motion.run() * 0.055F) + motion.rest() * 0.12F + tuck * 0.12F,
-                    step * (0.085F + motion.run() * 0.055F));
-            draw(side < 0 ? "left_feet" : "right_feet", poses, vertices, light, overlay, color);
-            poses.popPose();
         }
+    }
+
+    private static void poseFoot(ModelPart foot, int side, float step, float rest, float tuck) {
+        foot.x -= side * (rest * 1.5F + tuck);
+        foot.y += Math.max(0, step) * 0.55F + (rest + tuck) * 1.65F;
+        foot.xRot -= step * 0.36F;
+    }
+
+    private void runnerLeg(PoseStack poses, VertexConsumer vertices, int light, int overlay, int color, int side,
+                           int pair, ModelPart foot, float swing, float run, float tuck, float drop) {
+        var leg = runnerParts.getChild("runner_" + side + "_" + pair);
+        leg.x = foot.x + side * 0.32F;
+        leg.y = foot.y + 1.32F - drop + Math.max(0, swing) * 0.65F;
+        leg.z = foot.z - 0.19F;
+        leg.xRot = foot.xRot + swing * (0.50F + run * 0.36F) + tuck * 0.30F;
+        leg.yRot = foot.yRot;
+        leg.zRot = foot.zRot - side * 0.13F;
+        leg.getChild("shin").xRot = -0.17F - Math.max(0, -swing) * 0.9F - tuck * 0.48F;
+        leg.render(poses, vertices, light, overlay, color);
     }
 
     void renderSaddle(PoseStack poses, VertexConsumer vertices, int light, int overlay) {

@@ -2,8 +2,8 @@
 
 > **Project:** FOOM · Minecraft 1.21.1 · NeoForge · Mod ID `foom` · Java package `com.foom`  
 > **Repository:** `Xadzes/foom-mod` · **Working directory:** `G:\FOOM MOD`  
-> **Document:** design roadmap, prepared 2026-11-23.  
-> **Important:** This document reflects design decisions from discussions and the developer's report for v0.6.5. It is **not** an audit of the actual repository. Verify implementation and existing `docs/ROADMAP.md` before replacing project history or claiming a feature is complete.
+> **Document:** design roadmap, reviewed against the local source tree on 2026-11-25.
+> **Status source:** the current working-copy version is `0.7.5`. This is not a published-release claim; the worktree contains uncommitted changes. Feature details and evidence are summarized in [IMPLEMENTED_FEATURES_0.7.5.md](./IMPLEMENTED_FEATURES_0.7.5.md). Proposed scopes below remain design context unless explicitly marked as implemented.
 
 ## 1. Vision
 
@@ -13,69 +13,50 @@ FOOM is an exploration, companionship, logistics, breeding and combat mod about 
 
 **Design pillars**
 1. Travel is intrinsically enjoyable: responsive mounts, readable navigation, varied environments and encounters.
-2. Each foom is an individual: appearance, traits, stats, temperament (future option), inherited features.
+2. Each foom is an individual: appearance, traits, stats, temperament and inherited features.
 3. Gameplay has meaningful choices: speed vs cargo vs combat vs flight; no single universal best foom.
 4. The world feels alive without the player: settlements, crystal beacons, Crystallixes, giant road-making fooms.
 5. Progression is discoverable and fair: understandable GUI, transparent trait effects and risks, no unexplained permanent losses.
 6. Server-authoritative mechanics, persistence, multiplayer compatibility and performance are requirements, not polish.
 
-## 2. Baseline: reported status of FOOM 0.6.5
+## 2. Current baseline: FOOM 0.7.5 working copy
 
-**Status: implemented according to Codex report; independently unverified.** Codex reported `gradlew build` success, **67/67 GameTest** passing and no `git push`.
+The previous v0.6.5-only baseline and “not an audit” warning are superseded by the source review on 2026-11-25. The current snapshot includes the 0.6.6 Crystal Network, 0.6.7 delivery UX, foom genetics/forms and abilities, breeding, and new model tooling. See [IMPLEMENTED_FEATURES_0.7.5.md](./IMPLEMENTED_FEATURES_0.7.5.md) for the full inventory and limits.
 
-- 14 trading professions (13 vanilla employed professions + Foom Master), six thematic cargo templates each: **84 cargo templates**, RU/EN localization.
-- Contract board offers up to one EASY, MEDIUM and HARD order; route, deadline, reward and ambush risk.
-- Sealed contract cargo, loading, compass, delivery, persistence, anti-duplication logic and legacy-contract compatibility.
-- Destination selected from surveyed/explored villages with matching profession preferred; fallback recipient in target village.
-- New-contract deadlines continue while the server runs, even if the player is offline; old contracts keep legacy timing/rewards.
-- MEDIUM/HARD Crystallix ambushes after travel/progress conditions; at most one ranged enemy per ambush; Bone Guardian protects and cannot transport contract cargo.
-- Client reportedly checked: farmer tabs, normal `T` trade, `Shift+T` acceptance, loading, compass, EASY delivery for 10 emeralds (travel shortened by teleport).
-
-**Unverified / pending manual validation:** full natural route and ambush, restart persistence, librarian and Foom Master contract flow, new-world destination discovery. Do not mark these validated without tests.
-
-**Existing balance target (preserve unless explicitly redesigned):**
-
-| Difficulty | Destination distance | Deadline | Emeralds | Ambush | Aether feather |
-|---|---:|---:|---:|---|---:|
-| EASY | 200–600 blocks | 15 min | 5–10 | none | none |
-| MEDIUM | 600–1500 blocks | 25 min | 15–28 | 12% per eligible check; max 2 ambushes | 15% |
-| HARD | 1500–3000 blocks | 40 min | 35–60 | 30% per eligible check; max 4 ambushes | 35% |
-
-Ambush eligibility in v0.6.5 was reported as 90 seconds of travel and 100 blocks of progress toward destination; verify exact code semantics. The intended group sizes are 1–3 MEDIUM and 2–5 HARD, with at most one ranged Crystallix per group.
-
-### Existing gameplay foundations to preserve
-
-- Foom color variants: **FOREST 30%, TWILIGHT 27%, AZURE 27%, SAND 15%, ECLIPSE 1%**. Verify whether these percentages are implemented exactly.
-- Existing traits: `LONG_ANTENNAE`, `SIDE_SPIKES`, `BONE_VISOR`, `FLUFFY_CREST`, `CRYSTAL_HORNS`; current spawn trait count 0–3. Preserve save compatibility when extending the system.
-- Existing cargo tiers: wood / iron / diamond (10 / 16 / 32 slots); sealed contract cargo is separate.
-- Existing Foom Master trade system, Crystal Workbench, foom crystals, Crystallix shards, upgrades and equipment.
-- Bone Guardian Foom: **head + one body segment + large scorpion-like tail**; combat escort, saddle and two upgrade slots; **no cargo**. Existing tail projectile target damage 7 HP. The redesign below must preserve its role unless explicitly changed.
-- Existing combat traits and upgrades must remain functional while new abilities are added.
+- Minecraft Java **1.21.1**, NeoForge **21.1.266**, mod ID `foom`.
+- Version property: **0.7.5**. The local working tree is dirty; do not treat this number as a release tag.
+- Latest verification in this working session: `gradlew.bat build` succeeded and `gradlew.bat runGameTestServer` passed **121 required GameTests**.
+- The ordinary foom Blockbench geometry pipeline and client probe are recorded as successful. Owner visual inspection in a normal world remains open.
+- The Crystal Turret has functional server-side energy, owner/rider-gated targeting and firing, damage, cooldown and persistence, plus its dedicated UI and client beam/sound feedback. Owner visual verification of the turret in a normal world remains open.
+- No new next milestone is assigned here. Do not infer one from the historical version sequence.
 
 ## 3. Version overview
 
 | Version | Theme | Status |
 |---|---|---|
-| **0.6.5** | Contracts and ambushes | Reported built; needs field verification |
-| **0.6.6** | Crystal Network: stations, beacons, undiscovered villages | Next priority |
-| **0.6.7** | Delivery UX and route diversity | Planned |
-| **0.7.0** | Multi-foom caravans | Planned |
-| **0.7.1** | Living fooms: visuals, animation, size variation, Guardian redesign | Planned |
-| **0.7.2** | New anatomical traits and specialized movement/combat | Planned |
-| **0.7.3** | Breeding, inherited traits, genetics and stats UI | Planned |
-| **0.7.4** | Cloning, mutations and risk | Planned |
-| **0.8.0** | Modular weapons and elemental systems | Planned |
-| **0.8.1** | Flying foom and flying Crystallixes | Planned |
+| **0.6.5** | Contracts and ambushes | Implemented in code; field verification remains limited |
+| **0.6.6** | Crystal Network: stations, beacons, undiscovered villages | Implemented in code and covered by historical GameTests |
+| **0.6.7** | Delivery UX and route diversity | Implemented in code; some full-route client checks remain open |
+| **0.7.0** | Multi-foom caravans | Not implemented as a commandable caravan system; owner-follow exists |
+| **0.7.1** | Living fooms: visuals, animation, size variation, Guardian redesign | Core genome/visual changes implemented; ordinary-form model tooling under owner review |
+| **0.7.2** | New anatomical traits and specialized movement/combat | Forms and multiple abilities implemented in code |
+| **0.7.3** | Breeding, inherited traits, genetics and stats UI | Implemented in code; GameTests cover inheritance and save/load |
+| **0.7.4** | Cloning, mutations and risk | Natural mutations/genetics exist; cloning station and risk procedure not implemented |
+| **0.7.5** | Current source snapshot and Blockbench integration | Version property is 0.7.5; working tree is uncommitted; the Crystal Turret is functional in code |
+| **0.8.0** | Modular weapons and elemental systems | Broader weapon modules and elemental systems remain planned; the Crystal Turret is implemented in the 0.7.5 working source |
+| **0.8.1** | Flying foom and flying Crystallixes | Flying form/upgrades and flying Crystallix exist; further species/gameplay expansion remains |
 | **0.8.5** | Giant neutral road fooms and speed roads | Experimental concept |
 | **0.9.0** | Mega-boss with breakable body parts | Planned |
 | **0.9.5** | Balancing, polish, accessibility and stability | Planned |
 | **1.0.0** | Public release | Goal |
 
-Version numbers are planning milestones, not release promises. Smaller patches (`0.x.y`) may be inserted for bug fixes.
+Version numbers are planning milestones, not release promises. The sections below preserve earlier design/acceptance criteria; a heading marked implemented is not an instruction to reimplement it. Smaller patches (`0.x.y`) may be inserted for bug fixes.
 
 ---
 
-## 4. FOOM 0.6.6 — Crystal Network
+## 4. FOOM 0.6.6 — Crystal Network — IMPLEMENTED IN CODE
+
+**Current status:** the Crystal Beacon, persisted village registry, generated stations in the supported vanilla village styles, Foom Master integration, bounded village search and station delivery fallback exist in the source. Automated coverage is present. A full, uninterrupted fresh-world ride through the complete loop is not claimed as manually verified.
 
 ### Player experience
 
@@ -108,7 +89,9 @@ A player creates a fresh world, finds their **first village**, encounters a Foom
 - World/server restart preserves network and contract state; multiplayer cannot spoof destinations.
 - No visible client/server freeze, runaway chunk generation, duplicate villagers/stations, or regressions to existing GameTests.
 
-## 5. FOOM 0.6.7 — Route and delivery UX
+## 5. FOOM 0.6.7 — Route and delivery UX — IMPLEMENTED IN CODE
+
+**Current status:** route history/diversity, contract HUD and markers, crystal compass and configurable riding camera zoom exist. Some journey and visual scenarios still need normal-world client checks.
 
 ### Scope
 
@@ -123,7 +106,9 @@ A player creates a fresh world, finds their **first village**, encounters a Foom
 - Waypoint is readable in daylight, night, forest and village; no HUD overlap.
 - Camera behavior is smooth, reversible and configurable; mount/dismount does not leave persistent offsets.
 
-## 6. FOOM 0.7.0 — Caravans
+## 6. FOOM 0.7.0 — Caravans — NOT IMPLEMENTED AS A FULL SYSTEM
+
+**Current status:** a tamed foom can follow its owner and recover from long distances using safe-position checks. There is no persistent caravan roster, group command UI, formation management or complete multi-foom pathing system. Keep this milestone open.
 
 ### Scope
 
@@ -141,7 +126,9 @@ A player creates a fresh world, finds their **first village**, encounters a Foom
 - Leader dismount/death, follower death, dimension changes and unloaded chunks have safe, documented outcomes.
 - Multiplayer caravans do not merge or steal ownership.
 
-## 7. FOOM 0.7.1 — Living fooms and Guardian redesign
+## 7. FOOM 0.7.1 — Living fooms and Guardian redesign — PARTIAL
+
+**Current status:** persistent appearance/genome, scale variation, eyes, markings, temperament, articulated models and Guardian behavior are present in code. The current Blockbench integration is for the ordinary foom; owner review of in-game appearance and remaining forms is still open.
 
 ### Scope
 
@@ -160,7 +147,9 @@ A player creates a fresh world, finds their **first village**, encounters a Foom
 - Guardian naturally appears in pairs, without infinite duplicate spawning.
 - Reasonable animation performance in a caravan.
 
-## 8. FOOM 0.7.2 — New anatomical traits
+## 8. FOOM 0.7.2 — New anatomical traits — IMPLEMENTED IN CODE
+
+**Current status:** the SPRINTER, AQUATIC and FLYING forms, gills/fins, front-claw attack, and additional organs/abilities are represented in the current genome and gameplay code. Compatibility and ability behaviors have GameTest coverage. The numerical proposals below are historical design values; use current code/configuration rather than treating this list as authoritative balance data.
 
 ### Traits to add
 
@@ -181,7 +170,9 @@ A player creates a fresh world, finds their **first village**, encounters a Foom
 - Speed bonus is measurable; swimming works in water; AoE damage and 10-second cooldown match spec.
 - Owner, other tamed fooms and peaceful villagers are not accidentally attacked.
 
-## 9. FOOM 0.7.3 — Breeding, inheritance and individual stats
+## 9. FOOM 0.7.3 — Breeding, inheritance and individual stats — IMPLEMENTED IN CODE
+
+**Current status:** same-owner breeding, server-side inheritance, genome persistence, stat modifiers and the Foom Anatomy/Details UI exist. Breeding balance and full multiplayer play remain subject to testing.
 
 ### Core design
 
@@ -206,7 +197,9 @@ A player creates a fresh world, finds their **first village**, encounters a Foom
 - Child traits/stats/appearance persist after restart and show correctly in UI.
 - No duplication, cross-owner breeding abuse or runaway population growth.
 
-## 10. FOOM 0.7.4 — Cloning and mutation
+## 10. FOOM 0.7.4 — Cloning and mutation — PARTIAL
+
+**Current status:** naturally generated and inherited mutations exist as part of the foom genome. A cloning station, explicit cloning procedure, risk odds and clone-specific loss protection are not implemented.
 
 ### Scope
 
@@ -224,7 +217,9 @@ A player creates a fresh world, finds their **first village**, encounters a Foom
 - No dupes on logout, crash, chunk unload or multiplayer simultaneous interaction.
 - Existing foom data remains compatible.
 
-## 11. FOOM 0.8.0 — Weapons and elements
+## 11. FOOM 0.8.0 — Weapons and elements — PARTIAL
+
+**Current status:** the Crystal Turret is implemented in the 0.7.5 working source, including energy storage, automatic targeting, aiming, firing, damage, cooldowns and a dedicated charging screen. The expanded modular weapon and elemental systems below remain planned; manual client verification of the turret remains open.
 
 ### Scope
 
@@ -241,7 +236,9 @@ A player creates a fresh world, finds their **first village**, encounters a Foom
 - Each elemental effect is visible, documented and tested.
 - No infinite ammo/energy, duplicate projectiles, friendly-fire regressions or client/server desync.
 
-## 12. FOOM 0.8.1 — Airborne creatures
+## 12. FOOM 0.8.1 — Airborne creatures — PARTIAL
+
+**Current status:** the FLYING foom form, equipped flight upgrades and a natural flying Crystallix are already implemented. This does not imply that every proposed flight creature, combat matchup or manual playtest in the section below is complete.
 
 ### Scope
 
@@ -359,28 +356,18 @@ For each milestone:
 6. Update the Current Status section and changelog with what was actually completed. Never silently mark roadmap items done.
 7. **Do not `git push` without explicit user authorization.**
 
-## 18. Open design decisions (do not silently invent final values)
+## 18. Remaining open design decisions (do not silently invent final values)
 
 | Topic | Decision needed |
 |---|---|
-| Crystal Network | Exact bounded structure search strategy and station generation guarantee |
-| Route history | Whether only completed orders count (recommended), and scarcity fallback |
-| Guardian pairs | Natural spawn only (recommended), group size/rarity and redesign visuals |
-| Segment sizing | Independent range, hitbox strategy and inheritance |
-| Fast narrow foom | Cargo tradeoff, trait incompatibilities and speed stacking |
-| Gills/flippers | Underwater breathing, swimming multiplier and mount behavior |
-| Forelimb AoE | Radius, animation, knockback, friendly-fire filtering |
-| Genetics | Inheritance weights, trait caps, mutation rate, colors, breeding items and growth |
+| Caravan | Group commands, formation, long-distance recovery and unloaded-chunk behavior |
 | Cloning | Exact outcome probabilities, resource cost and whether original is ever at risk |
-| Elements | Element types, resistances, status effects and ammo/energy economy |
-| Flying foom | Spawn rarity, flight limits and interaction with existing wing upgrades |
+| Weapons/elements | Element types, defenses, energy/ammunition, controls and friendly-fire policy |
 | Road foom | Size, road material, generation density and simulated travel model |
 | Mega-boss | Appearance, biome/arena, parts, phases, rewards and co-op scaling |
+| Existing foom forms | Balance and accessibility after owner playtesting; do not silently change current code values |
+| Old villages | Whether to add a safe opt-in retrofit for stations; current worlds are not automatically modified |
 
 ## 19. Immediate next action
 
-**Build and test FOOM 0.6.6, Crystal Network.** The acceptance scenario is:
-
-**New world → first village → Foom Station + Foom Master + beacon → contract to a previously unvisited real village → mount a foom → follow compass → deliver once → receive reward.**
-
-After this, prioritize **0.6.7 delivery UX** and **0.7.0 caravans** before beginning genetics and combat expansion.
+The former immediate action—building and testing the **0.6.6 Crystal Network**—is obsolete: that system is present in the current source. No replacement milestone is selected in this audit. Consult the current status in [ROADMAP.md](./ROADMAP.md) and get owner confirmation before changing project priorities.

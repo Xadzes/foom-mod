@@ -117,6 +117,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     private final CaterpillarVehicleSync vehicleSync = new CaterpillarVehicleSync();
     private ItemStack saddle = ItemStack.EMPTY;
     private final CaterpillarEquipment equipment = new CaterpillarEquipment(this);
+    private final CaterpillarWeaponController weaponController = new CaterpillarWeaponController(this);
     private final CaterpillarDefense defense = new CaterpillarDefense(this);
     private final CaterpillarMood.State mood = new CaterpillarMood.State();
     private final CaterpillarAbilities abilities = new CaterpillarAbilities(this);
@@ -128,6 +129,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     private boolean applyingCheckedMovement;
     private boolean appearanceInitialized;
     private CaterpillarGenome genome = CaterpillarGenome.LEGACY;
+    private int pendingNaturalPackSize;
     private long nextAmbientSoundTime;
     private long lastPurrTime = -100;
     private long nextStepSoundTime;
@@ -223,6 +225,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
             if (getType() == Foom.CATERPILLAR.get()
                     && (spawnType == MobSpawnType.NATURAL || spawnType == MobSpawnType.CHUNK_GENERATION)) {
                 guardianPending = getRandom().nextInt(20) == 0;
+                pendingNaturalPackSize = CaterpillarPack.roll(getRandom());
             }
             if (getType() == Foom.CATERPILLAR.get()) {
                 setEyeShape(CaterpillarEyeShape.random(getRandom()));
@@ -267,6 +270,9 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
         if (guardianPending) {
             tag.putBoolean("GuardianPending", true);
         }
+        if (pendingNaturalPackSize > 0) {
+            tag.putInt("NaturalPackSize", pendingNaturalPackSize);
+        }
         defense.save(tag);
     }
 
@@ -278,6 +284,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
             setHealth(tag.getFloat("Health"));
         }
         guardianPending = !(this instanceof BoneGuardianFoom) && tag.getBoolean("GuardianPending");
+        pendingNaturalPackSize = tag.getInt("NaturalPackSize");
         defense.load(tag);
     }
 
@@ -441,6 +448,10 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
         return equipment;
     }
 
+    CaterpillarWeaponController weaponController() {
+        return weaponController;
+    }
+
     @Override
     public void openCustomInventoryScreen(Player player) {
         if (player instanceof ServerPlayer serverPlayer && player.containerMenu == player.inventoryMenu) {
@@ -557,6 +568,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
             goalSelector.addGoal(2, new net.minecraft.world.entity.ai.goal.BreedGoal(this, 1));
             goalSelector.addGoal(2, habits());
             goalSelector.addGoal(2, new CaterpillarFlight.Wander(this));
+            goalSelector.addGoal(3, new CaterpillarFollowOwner.GoalImpl(this));
         }
         if (this instanceof BoneGuardianFoom guardian) {
             goalSelector.addGoal(2, new GuardianHerd.Follow(guardian));
@@ -992,6 +1004,11 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
             bodyParts[segment].follow(trail.getPosition(segment, 0.0F), trail.getPosition(segment, 1.0F));
         }
         if (level() instanceof ServerLevel serverLevel) {
+            if (pendingNaturalPackSize > 0) {
+                int packSize = pendingNaturalPackSize;
+                pendingNaturalPackSize = 0;
+                CaterpillarNaturalHerd.trySpawn(this, serverLevel, packSize);
+            }
             if (guardianPending) {
                 guardianPending = false;
                 if (!isTame() && isAlive() && serverLevel.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)) {
@@ -1012,15 +1029,13 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
             if (isAlive()) {
                 abilities.tick(serverLevel);
                 stamina.tick(serverLevel);
+                weaponController.tick(serverLevel);
             }
             if (isAlive() && !isNoAi() && !(this instanceof BoneGuardianFoom)) habits().observe(serverLevel);
             tickAmbientSound(serverLevel.getGameTime());
             if (getControllingPassenger() instanceof Player rider) {
                 digging.tick(this, serverLevel, rider);
                 vegetation.tick(this, serverLevel, rider);
-                if (rider instanceof ServerPlayer operator) {
-                    CaterpillarWeaponController.tickMounted(this, operator);
-                }
             } else if (isVehicle()) {
                 ejectPassengers();
             }
@@ -1050,5 +1065,14 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
         }
         float yaw = Mth.rotLerp(partialTick, yBodyRotO, yBodyRot);
         return getPosition(partialTick).add(CaterpillarTrail.behind(yaw, segmentSpacing(segment)));
+    }
+
+    void resetTrailHistory() {
+        trail.reset();
+    }
+
+    void clearPendingNaturalPack() {
+        pendingNaturalPackSize = 0;
+        guardianPending = false;
     }
 }

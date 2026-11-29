@@ -24,9 +24,20 @@ public final class CrystalNetworkData extends SavedData {
             new Factory<>(CrystalNetworkData::new, CrystalNetworkData::load);
 
     public record Node(UUID id, int number, ResourceKey<Level> dimension, BlockPos village,
-                       BlockPos beacon, String style, long lastChecked) {
+                       BlockPos beacon, String style, String name, long lastChecked) {
         public boolean activated() { return beacon != null; }
+
+        public Node(UUID id, int number, ResourceKey<Level> dimension, BlockPos village,
+                    BlockPos beacon, String style, long lastChecked) {
+            this(id, number, dimension, village, beacon, style, randomName(id, number), lastChecked);
+        }
     }
+
+    private static final String[] RANDOM_NAMES = {
+            "Станичное", "Вишневое", "Зазалазино", "Вонино", "Смехово", "Ротово", "Ленивцево",
+            "Кристальное", "Златово", "Дубровино", "Хрустальное", "Бельково", "Лесное", "Травино",
+            "Речное", "Горелково", "Солнечное", "Медовое", "Скворцово", "Ягодное"
+    };
 
     private final Map<UUID, Node> nodes = new HashMap<>();
     private final Map<GlobalPos, UUID> beacons = new HashMap<>();
@@ -44,6 +55,32 @@ public final class CrystalNetworkData extends SavedData {
 
     public Node node(ResourceKey<Level> dimension, BlockPos village) {
         return nodes.get(nodeId(dimension, village));
+    }
+
+    public Node node(UUID id) {
+        return nodes.get(id);
+    }
+
+    public java.util.List<Node> nodes() {
+        return java.util.List.copyOf(nodes.values());
+    }
+
+    public void rename(UUID id, String name) {
+        Node previous = nodes.get(id);
+        if (previous == null) return;
+        String cleaned = name == null ? "" : name.strip();
+        if (cleaned.isEmpty()) cleaned = previous.name;
+        if (cleaned.length() > 32) cleaned = cleaned.substring(0, 32);
+        if (cleaned.equals(previous.name)) return;
+        nodes.put(id, new Node(previous.id, previous.number, previous.dimension, previous.village,
+                previous.beacon, previous.style, cleaned, previous.lastChecked));
+        setDirty();
+    }
+
+    private static String randomName(UUID id, int number) {
+        long hash = id.getMostSignificantBits() ^ id.getLeastSignificantBits() ^ (long) number * 31L;
+        int index = (int) ((hash & 0x7fffffffL) % RANDOM_NAMES.length);
+        return RANDOM_NAMES[index];
     }
 
     public Node station(ServerLevel level, BlockPos beacon) {
@@ -76,9 +113,15 @@ public final class CrystalNetworkData extends SavedData {
     public Node detect(ServerLevel level, BlockPos village, String style) {
         UUID id = nodeId(level.dimension(), village);
         Node previous = nodes.get(id);
-        Node node = previous == null
-                ? new Node(id, nextNumber++, level.dimension(), village, null, style, level.getGameTime())
-                : new Node(id, previous.number, previous.dimension, previous.village, previous.beacon, previous.style, level.getGameTime());
+        Node node;
+        if (previous == null) {
+            int number = nextNumber++;
+            node = new Node(id, number, level.dimension(), village, null, style,
+                    randomName(id, number), level.getGameTime());
+        } else {
+            node = new Node(id, previous.number, previous.dimension, previous.village, previous.beacon, previous.style,
+                    previous.name, level.getGameTime());
+        }
         nodes.put(id, node);
         setDirty();
         return node;
@@ -89,7 +132,8 @@ public final class CrystalNetworkData extends SavedData {
         if (node == null) node = detect(level, beacon.village(), beacon.style());
         BlockPos pos = beacon.getBlockPos();
         if (node.beacon != null && !node.beacon.equals(pos)) return;
-        Node active = new Node(node.id, node.number, node.dimension, node.village, pos, beacon.style(), level.getGameTime());
+        Node active = new Node(node.id, node.number, node.dimension, node.village, pos, beacon.style(),
+                node.name, level.getGameTime());
         nodes.put(node.id, active);
         indexBeacon(active);
         setDirty();
@@ -101,7 +145,8 @@ public final class CrystalNetworkData extends SavedData {
             GlobalPos chunk = stationChunk(node.dimension, pos);
             var nearby = stationChunks.get(chunk);
             if (nearby != null && nearby.remove(pos) && nearby.isEmpty()) stationChunks.remove(chunk);
-            nodes.put(node.id, new Node(node.id, node.number, node.dimension, node.village, null, node.style, level.getGameTime()));
+            nodes.put(node.id, new Node(node.id, node.number, node.dimension, node.village, null,
+                    node.style, node.name, level.getGameTime()));
             setDirty();
         }
     }
@@ -117,6 +162,7 @@ public final class CrystalNetworkData extends SavedData {
             entry.putLong("Village", node.village.asLong());
             if (node.beacon != null) entry.putLong("Beacon", node.beacon.asLong());
             entry.putString("Style", node.style);
+            entry.putString("Name", node.name);
             entry.putLong("LastChecked", node.lastChecked);
             list.add(entry);
         }
@@ -132,9 +178,13 @@ public final class CrystalNetworkData extends SavedData {
             CompoundTag entry = (CompoundTag) value;
             ResourceLocation dimension = ResourceLocation.tryParse(entry.getString("Dimension"));
             if (dimension == null || !entry.hasUUID("Id")) continue;
-            Node node = new Node(entry.getUUID("Id"), entry.getInt("Number"), ResourceKey.create(Registries.DIMENSION, dimension),
+            UUID id = entry.getUUID("Id");
+            int number = entry.getInt("Number");
+            String name = entry.getString("Name");
+            if (name.isEmpty()) name = randomName(id, number);
+            Node node = new Node(id, number, ResourceKey.create(Registries.DIMENSION, dimension),
                     BlockPos.of(entry.getLong("Village")), entry.contains("Beacon") ? BlockPos.of(entry.getLong("Beacon")) : null,
-                    entry.getString("Style"), entry.getLong("LastChecked"));
+                    entry.getString("Style"), name, entry.getLong("LastChecked"));
             data.nodes.put(node.id, node);
             data.nextNumber = Math.max(data.nextNumber, node.number + 1);
             if (node.beacon != null) data.indexBeacon(node);

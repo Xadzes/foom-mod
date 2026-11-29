@@ -11,6 +11,7 @@ import com.foom.item.CargoModuleItem;
 import com.foom.item.FoomUpgradeItem;
 import com.foom.item.FoomUpgradeItem.Upgrade;
 import com.foom.menu.EquipmentMenu;
+import com.foom.menu.TurretMenu;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -75,6 +76,18 @@ public final class CaterpillarEquipment {
         return installed != null && player.openMenu(installed).isPresent();
     }
 
+    public boolean openTurret(ServerPlayer player, Address address) {
+        if (!canOperateTurret(player, address)) {
+            return false;
+        }
+        return player.openMenu(new SimpleMenuProvider(
+                (id, inventory, viewer) -> new TurretMenu(id, inventory, mount, address),
+                Component.translatable("container.foom.turret")), buffer -> {
+            buffer.writeVarInt(mount.getId());
+            buffer.writeVarInt(address.segment());
+        }).isPresent();
+    }
+
     CaterpillarCargo cargo(int segment) {
         return segment >= 0 && segment < cargo.length ? cargo[segment] : null;
     }
@@ -131,6 +144,12 @@ public final class CaterpillarEquipment {
         return extra.getOrDefault(address, ItemStack.EMPTY);
     }
 
+    public boolean hasTurret(Address address) {
+        return mount.level().isClientSide()
+                ? com.foom.Foom.CRYSTAL_TURRET.getId().equals(visualItem(address))
+                : display(address).is(com.foom.Foom.CRYSTAL_TURRET.get());
+    }
+
     public boolean canInstall(Address address, ItemStack stack) {
         if (mount.isBaby()) return false;
         var cargo = CaterpillarCargo.validType(stack);
@@ -152,6 +171,40 @@ public final class CaterpillarEquipment {
             }
         }
         return true;
+    }
+
+    public boolean refuelTurret(Player player, Address address, ItemStack crystal) {
+        return canOperateTurret(player, address)
+                && mount.weaponController().addCrystal(address, crystal);
+    }
+
+    public boolean toggleTurret(Player player, Address address) {
+        return canOperateTurret(player, address)
+                && mount.weaponController().toggleEnabled(address);
+    }
+
+    public boolean canOperateTurret(Player player, Address address) {
+        return accessibleWhileRiding(player) && mount.isOwner(player) && hasTurret(address);
+    }
+
+    public int turretEnergy(Address address) {
+        return mount.weaponController().energy(address);
+    }
+
+    public int turretCooldown(Address address) {
+        return mount.weaponController().cooldown(address);
+    }
+
+    public boolean turretEnabled(Address address) {
+        return mount.weaponController().enabled(address);
+    }
+
+    public int turretChargeTicks(Address address) {
+        return mount.weaponController().chargeTicks(address);
+    }
+
+    public int turretStatusId(Address address) {
+        return mount.weaponController().statusId(address);
     }
 
     int sprintLoadPercent() {
@@ -214,6 +267,10 @@ public final class CaterpillarEquipment {
             mount.setCargo(address.segment(), null);
             return packed;
         }
+        ItemStack installed = extra.get(address);
+        if (installed != null) {
+            mount.weaponController().forgetStack(address, installed);
+        }
         ItemStack removed = extra.remove(address);
         if (removed != null) {
             syncExtraVisuals();
@@ -230,7 +287,10 @@ public final class CaterpillarEquipment {
                 mount.setCargo(segment, null);
             }
         }
-        extra.values().forEach(mount::spawnAtLocation);
+        extra.forEach((address, stack) -> {
+            mount.weaponController().forgetStack(address, stack);
+            mount.spawnAtLocation(stack);
+        });
         extra.clear();
         syncExtraVisuals();
     }
@@ -238,6 +298,7 @@ public final class CaterpillarEquipment {
     void saveExtra(CompoundTag tag) {
         ListTag entries = new ListTag();
         extra.forEach((address, stack) -> {
+            mount.weaponController().saveStack(address, stack);
             CompoundTag entry = new CompoundTag();
             entry.putInt("Segment", address.segment());
             entry.putString("Mount", address.point().id());
@@ -250,6 +311,7 @@ public final class CaterpillarEquipment {
     }
 
     void loadExtra(CompoundTag tag) {
+        mount.weaponController().clear();
         extra.clear();
         for (Tag value : tag.getList("MountedEquipment", Tag.TAG_COMPOUND)) {
             CompoundTag entry = (CompoundTag) value;
@@ -266,10 +328,18 @@ public final class CaterpillarEquipment {
         syncExtraVisuals();
     }
 
-    private void syncExtraVisuals() {
+    void syncExtraVisuals() {
         CompoundTag visuals = new CompoundTag();
-        extra.forEach((address, stack) ->
-                visuals.putString(visualKey(address), BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()));
+        extra.forEach((address, stack) -> {
+            String key = visualKey(address);
+            visuals.putString(key, BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+            if (stack.is(com.foom.Foom.CRYSTAL_TURRET.get())) {
+                CompoundTag data = mount.weaponController().visualData(address);
+                if (data != null) {
+                    visuals.put(key + "#turret", data);
+                }
+            }
+        });
         mount.setEquipmentVisuals(visuals);
     }
 
@@ -280,6 +350,10 @@ public final class CaterpillarEquipment {
         }
         String key = visualKey(address);
         return visuals.contains(key, Tag.TAG_STRING) ? ResourceLocation.tryParse(visuals.getString(key)) : null;
+    }
+
+    public CompoundTag turretVisual(Address address) {
+        return mount.getEquipmentVisuals().getCompound(visualKey(address) + "#turret");
     }
 
     private static String visualKey(Address address) {

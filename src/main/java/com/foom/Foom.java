@@ -11,8 +11,10 @@ import com.foom.entity.FlyingCrystallix;
 import com.foom.item.CargoModuleItem;
 import com.foom.item.CargoModuleItem.Type;
 import com.foom.item.MagicCrystalItem;
+import com.foom.item.CrystalTurretItem;
 import com.foom.menu.CargoMenu;
 import com.foom.menu.EquipmentMenu;
+import com.foom.menu.TurretMenu;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -104,6 +106,9 @@ public final class Foom {
             ITEMS.register("flying_crystallix_spawn_egg", () -> new DeferredSpawnEggItem(
                     FLYING_CRYSTALLIX, 0x3A2638, 0xC89CFF, new Item.Properties()));
 
+    public static final DeferredItem<CrystalTurretItem> CRYSTAL_TURRET =
+            ITEMS.register("crystal_turret", CrystalTurretItem::new);
+
     // Preserve the original item ID so already packed modules also become wooden modules.
     public static final DeferredItem<CargoModuleItem> CARGO_MODULE =
             ITEMS.register("cargo_module", () -> new CargoModuleItem(Type.WOOD));
@@ -115,6 +120,8 @@ public final class Foom {
             MENUS.register("caterpillar_cargo", () -> IMenuTypeExtension.create(CargoMenu::new));
     public static final DeferredHolder<MenuType<?>, MenuType<EquipmentMenu>> EQUIPMENT_MENU =
             MENUS.register("caterpillar_equipment", () -> IMenuTypeExtension.create(EquipmentMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<TurretMenu>> TURRET_MENU =
+            MENUS.register("caterpillar_turret", () -> IMenuTypeExtension.create(TurretMenu::new));
 
     public static final DeferredItem<MagicCrystalItem> SMALL_MAGIC_CRYSTAL =
             ITEMS.register("small_magic_crystal", () -> new MagicCrystalItem(1));

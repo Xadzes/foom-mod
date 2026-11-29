@@ -18,7 +18,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 final class CaterpillarMovement {
     private static final double EPSILON = 1.0E-6;
-    private static final double LAND_RISE_PER_TICK = 0.18;
+    private static final double LAND_RISE_PER_TICK = 0.306;
     private static final double WATER_RISE_PER_TICK = 0.24;
     private static final double WATER_CLIMB_HEIGHT = 3.0;
     private final Caterpillar caterpillar;

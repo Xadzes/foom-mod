@@ -8,6 +8,7 @@ import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -45,12 +46,17 @@ public final class CrystalNetworkScreen extends Screen {
         for (int index = 0; index < view.routes().size(); index++) {
             Route route = view.routes().get(index);
             int row = index;
-            var button = addRenderableWidget(Button.builder(label("settlement", route.number()), ignored -> {
+            var button = addRenderableWidget(Button.builder(Component.literal(route.name()), ignored -> {
                 selected = row;
                 rebuildWidgets();
             }).bounds(x + 13, y + 52 + 26 * index, 121, 21).build());
             button.active = row != selected;
         }
+        var sourceName = addRenderableWidget(new EditBox(font, x + 13, y + 132, 72, 20, label("name")));
+        sourceName.setMaxLength(32);
+        sourceName.setValue(view.sourceName());
+        addRenderableWidget(Button.builder(label("save_name"), ignored -> send(Action.RENAME, view.sourceId(), sourceName.getValue()))
+                .bounds(x + 88, y + 132, 46, 20).build());
         refresh = addRenderableWidget(Button.builder(label("refresh"), ignored -> {
             refreshCooldown = 100;
             refresh.active = false;
@@ -59,13 +65,23 @@ public final class CrystalNetworkScreen extends Screen {
         refresh.active = refreshCooldown == 0 && !view.searching();
 
         Route route = selectedRoute();
+        if (route != null) {
+            var name = addRenderableWidget(new EditBox(font, x + 155, y + 112, 102, 20, label("name")));
+            name.setMaxLength(32);
+            name.setValue(route.name());
+            addRenderableWidget(Button.builder(label("save_name"), ignored -> send(Action.RENAME, route.id(), name.getValue()))
+                    .bounds(x + 260, y + 112, 55, 20).build());
+        }
         if (view.delivery()) {
             addRenderableWidget(Button.builder(label("deliver"), ignored -> send(Action.DELIVER, null))
                     .bounds(x + 160, y + 157, 155, 22).build());
         } else if (route != null) {
             var contracts = addRenderableWidget(Button.builder(label("contracts"), ignored -> send(Action.CONTRACTS, route.id()))
-                    .bounds(x + 160, y + 157, 155, 22).build());
+                    .bounds(x + 160, y + 134, 155, 20).build());
             contracts.active = route.available();
+            var teleport = addRenderableWidget(Button.builder(label("teleport"), ignored -> send(Action.TELEPORT, route.id(), null))
+                    .bounds(x + 160, y + 157, 155, 22).build());
+            teleport.active = route.activated();
         }
     }
 
@@ -84,7 +100,7 @@ public final class CrystalNetworkScreen extends Screen {
         graphics.fill(x, y, x + PANEL_WIDTH, y + PANEL_HEIGHT, 0xFF11272C);
         graphics.renderOutline(x, y, PANEL_WIDTH, PANEL_HEIGHT, 0xFF5A978F);
         graphics.drawString(font, title, x + 13, y + 12, 0xFFC5FFF1);
-        graphics.drawString(font, label("settlement", view.number()), x + 13, y + 29, 0xFFA0C0BB);
+        graphics.drawString(font, Component.literal(view.sourceName() + " · #" + view.number()), x + 13, y + 29, 0xFFA0C0BB);
         graphics.hLine(x + 13, x + PANEL_WIDTH - 13, y + 43, 0xFF426761);
         graphics.vLine(x + 143, y + 51, y + 146, 0xFF426761);
         Route route = selectedRoute();
@@ -116,7 +132,11 @@ public final class CrystalNetworkScreen extends Screen {
     }
 
     private void send(Action action, java.util.UUID target) {
-        PacketDistributor.sendToServer(new CrystalNetwork.Request(view.beacon(), action, target));
+        send(action, target, null);
+    }
+
+    private void send(Action action, java.util.UUID target, String name) {
+        PacketDistributor.sendToServer(new CrystalNetwork.Request(view.beacon(), action, target, name));
     }
 
     private static Component label(String key, Object... args) {

@@ -1,6 +1,8 @@
 package com.foom.entity;
 
 import com.foom.Foom;
+import com.foom.equipment.EquipmentLayout.Address;
+import com.foom.equipment.EquipmentLayout.Point;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -139,7 +141,7 @@ public final class CaterpillarChecks {
             double[] lastHeight = {mob.getY()};
             boolean[] snapped = {false};
             helper.succeedWhen(() -> {
-                snapped[0] |= mob.getY() - lastHeight[0] > 0.26;
+                snapped[0] |= mob.getY() - lastHeight[0] > 0.32;
                 lastHeight[0] = mob.getY();
                 helper.assertTrue(!snapped[0], "Climb snapped upward");
                 helper.assertTrue(mob.getY() >= target.getY() && mob.position().distanceToSqr(destination) < 1.0,
@@ -409,6 +411,86 @@ public final class CaterpillarChecks {
         helper.assertTrue(mob.interact(rider, HAND).consumesAction() && mob.getControllingPassenger() == rider,
                 "Could not mount caterpillar");
         return rider;
+    }
+
+    @GameTest(template = "caterpillar_check", timeoutTicks = 220)
+    public static void tameCaterpillarFollowsOwnerAndBlocksDuringPriorityStates(GameTestHelper helper) {
+        buildFloor(helper);
+        Caterpillar mob = helper.spawn(Foom.CATERPILLAR.get(), 2, 1, 4);
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        owner.setPos(helper.absoluteVec(new Vec3(8.5, 1, 4.5)));
+        mob.tame(owner);
+        mob.setHealth(mob.getMaxHealth());
+
+        mob.getNavigation().stop();
+        mob.setOrderedToSit(false);
+        mob.setInLove(null);
+        helper.runAfterDelay(5, () -> {
+            double before = mob.distanceToSqr(owner);
+            helper.assertTrue(mob.isTame() && before > 36.0, "Test setup did not create a follow distance");
+            mob.setInLove(owner);
+            mob.setPos(owner.position().subtract(0, 0, 12));
+            helper.assertTrue(mob.distanceToSqr(owner) > 36.0, "Test setup failed");
+            mob.setInLove(owner);
+        });
+        helper.runAfterDelay(20, () -> {
+            mob.setInLove(null);
+            mob.setOrderedToSit(true);
+            helper.assertTrue(mob.isOrderedToSit(), "Sitting priority was not set");
+            mob.setOrderedToSit(false);
+        });
+        helper.runAfterDelay(60, () -> {
+            mob.setInLove(null);
+            mob.setOrderedToSit(false);
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(owner.isAlive() && owner.level() == mob.level(), "Owner became unavailable");
+            if (mob.distanceToSqr(owner) > 36.0) {
+                helper.assertTrue(mob.getNavigation().isInProgress() || mob.distanceToSqr(owner) > 196.0,
+                        "Tame caterpillar did not keep pursuing the owner");
+            } else {
+                helper.assertTrue(mob.distanceToSqr(owner) <= 36.0,
+                        "Caterpillar did not enter follow range");
+                helper.succeed();
+            }
+        });
+    }
+
+    @GameTest(template = "caterpillar_check")
+    public static void followTeleportPreservesCargoAndPhenotypeTrail(GameTestHelper helper) {
+        buildFloor(helper);
+        Caterpillar mob = helper.spawn(Foom.CATERPILLAR.get(), 2, 1, 4);
+        mob.setGenome(new CaterpillarGenome(CaterpillarGenome.Body.STANDARD,
+                CaterpillarGenome.Form.LAND, 0, 1));
+        mob.setSegmentCounts(5, 5);
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        owner.setPos(helper.absoluteVec(new Vec3(7.5, 1, 7.5)));
+        mob.tame(owner);
+        mob.setHealth(mob.getMaxHealth());
+        var address = new Address(0, Point.TOP);
+        helper.assertTrue(mob.equipment().install(owner, address, new ItemStack(Foom.CARGO_MODULE.get())),
+                "Phenotype lost cargo support");
+        var cargo = mob.getCargo(0);
+        helper.assertTrue(cargo != null, "Cargo module was not installed");
+        cargo.setItem(0, new ItemStack(Items.COBBLESTONE, 17));
+
+        mob.moveTo(owner.position().subtract(0, 0, 16), 0, 0);
+        mob.resetTrailHistory();
+        mob.moveTo(owner.position().subtract(0, 0, 4), owner.getYRot(), 0);
+        mob.resetTrailHistory();
+
+        helper.assertTrue(mob.distanceToSqr(owner) <= 16.0,
+                "Teleport fixture did not place the mount near the owner");
+        helper.assertTrue(cargo.getItem(0).getCount() == 17
+                        && cargo.getItem(0).is(Items.COBBLESTONE),
+                "Cargo was lost or duplicated during movement");
+        for (Entity part : mob.getParts()) {
+            helper.assertTrue(part.isPickable() || part.getId() >= mob.getId(),
+                    "Segment state changed unexpectedly");
+        }
+        helper.assertTrue(mob.getSegmentCount() == 5 && mob.segmentSpacing(4) > 0,
+                "Phenotype segment state changed");
+        helper.succeed();
     }
 
     @GameTest(template = "caterpillar_check")

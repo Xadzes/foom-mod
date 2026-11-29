@@ -1,6 +1,7 @@
 package com.foom.entity;
 
 import com.foom.Foom;
+import com.foom.equipment.EquipmentLayout.Address;
 import com.foom.equipment.EquipmentLayout;
 import com.foom.equipment.EquipmentLayout.Category;
 import com.foom.equipment.EquipmentLayout.Mount;
@@ -8,6 +9,7 @@ import com.foom.equipment.EquipmentLayout.Point;
 import com.foom.equipment.EquipmentLayout.Segment;
 import com.foom.menu.CargoMenu;
 import com.foom.menu.EquipmentMenu;
+import com.foom.menu.TurretMenu;
 import com.mojang.authlib.GameProfile;
 import io.netty.buffer.Unpooled;
 import java.util.List;
@@ -28,6 +30,8 @@ import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -35,6 +39,35 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class CaterpillarEquipmentChecks {
     private static final String TEMPLATE = "caterpillar_check";
+
+    @GameTest(template = TEMPLATE)
+    public static void crystalTurretInstallsAndSavesOnTopMount(GameTestHelper helper) {
+        Caterpillar foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
+        Player owner = mount(helper, foom);
+        Address address = new Address(0, Point.TOP);
+        ItemStack turret = new ItemStack(Foom.CRYSTAL_TURRET.get());
+
+        helper.assertTrue(foom.equipment().canInstall(address, turret),
+                "Crystal turret was rejected by the top weapon mount");
+        helper.assertTrue(foom.equipment().install(owner, address, turret),
+                "Crystal turret could not be installed");
+        helper.assertTrue(foom.equipment().display(address).is(Foom.CRYSTAL_TURRET.get()),
+                "Installed turret was not retained");
+        helper.assertTrue(foom.equipment().visualItem(address).equals(Foom.CRYSTAL_TURRET.getId()),
+                "Installed turret visual did not synchronize");
+
+        CompoundTag nbt = foom.saveWithoutId(new CompoundTag());
+        Caterpillar loaded = Foom.CATERPILLAR.get().create(helper.getLevel());
+        loaded.load(nbt);
+        helper.assertTrue(loaded.equipment().display(address).is(Foom.CRYSTAL_TURRET.get()),
+                "Crystal turret did not survive entity save and reload");
+
+        ItemStack removed = loaded.equipment().remove(owner, address);
+        helper.assertTrue(removed.is(Foom.CRYSTAL_TURRET.get())
+                        && loaded.equipment().display(address).isEmpty(),
+                "Crystal turret removal lost or duplicated the item");
+        helper.succeed();
+    }
 
     @GameTest(template = TEMPLATE)
     public static void equipmentLayoutComesFromTheMount(GameTestHelper helper) {
@@ -148,6 +181,126 @@ public final class CaterpillarEquipmentChecks {
                 item -> item.getItem().is(Foom.IRON_CARGO_MODULE.get()));
         helper.assertTrue(foom.getCargoModuleType(0) == null && drops.size() == 1, "Death duplicated or lost the equipment");
         helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void turretEnergyIsAuthorizedBoundedAndPersistsOnRemoval(GameTestHelper helper) {
+        Caterpillar foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
+        Player owner = mount(helper, foom);
+        Player stranger = player(helper);
+        Address address = new Address(0, Point.TOP);
+        helper.assertTrue(foom.equipment().install(owner, address, new ItemStack(Foom.CRYSTAL_TURRET.get())),
+                "Could not install turret");
+        TurretMenu menu = new TurretMenu(3, owner.getInventory(), foom, address);
+        helper.assertTrue(menu.stillValid(owner), "Owner could not access installed turret");
+
+        menu.getSlot(0).set(new ItemStack(com.foom.economy.FoomEconomy.FOOM_CRYSTAL.get(), 3));
+        helper.assertTrue(menu.clickMenuButton(owner, TurretMenu.REFUEL_BUTTON)
+                        && menu.clickMenuButton(owner, TurretMenu.REFUEL_BUTTON)
+                        && foom.equipment().turretEnergy(address) == 20,
+                "Two crystals did not add exactly 20 energy");
+        helper.assertTrue(menu.clickMenuButton(owner, TurretMenu.REFUEL_BUTTON)
+                        && foom.equipment().turretEnergy(address) == 30
+                        && menu.getSlot(0).getItem().getCount() == 0,
+                "A third crystal did not fill the reservoir exactly");
+
+        menu.getSlot(0).set(new ItemStack(com.foom.economy.FoomEconomy.FOOM_CRYSTAL.get()));
+        helper.assertTrue(!menu.clickMenuButton(owner, TurretMenu.REFUEL_BUTTON)
+                        && menu.getSlot(0).getItem().getCount() == 1
+                        && foom.equipment().turretEnergy(address) == 30,
+                "A full reservoir consumed a crystal");
+        helper.assertTrue(!menu.clickMenuButton(stranger, TurretMenu.REFUEL_BUTTON)
+                        && foom.equipment().turretEnergy(address) == 30,
+                "A foreign player modified turret energy");
+
+        helper.assertTrue(menu.clickMenuButton(owner, TurretMenu.TOGGLE_BUTTON)
+                        && !foom.equipment().turretEnabled(address),
+                "The owner could not disable the turret");
+        ItemStack removed = foom.equipment().remove(owner, address);
+        helper.assertTrue(removed.getOrDefault(DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY)
+                        .copyTag().getCompound("foom_turret").getInt("Energy") == 30,
+                "Turret energy was not saved to the removed item");
+        helper.assertTrue(foom.equipment().install(owner, address, removed)
+                        && foom.equipment().turretEnergy(address) == 30
+                        && !foom.equipment().turretEnabled(address),
+                "Removing and reinstalling the turret lost its energy or enabled state");
+        menu.removed(owner);
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 80)
+    public static void unmountedTurretNeverAttacksAndReportsStandby(GameTestHelper helper) {
+        Caterpillar foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
+        foom.setNoAi(true);
+        Player owner = mount(helper, foom);
+        Address address = new Address(0, Point.TOP);
+        foom.equipment().install(owner, address, new ItemStack(Foom.CRYSTAL_TURRET.get()));
+        foom.equipment().refuelTurret(owner, address,
+                new ItemStack(com.foom.economy.FoomEconomy.FOOM_CRYSTAL.get()));
+        owner.stopRiding();
+
+        var enemy = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 4, 1, 11);
+        enemy.setNoAi(true);
+        enemy.setInvulnerable(true);
+        float initialHealth = enemy.getHealth();
+        helper.runAfterDelay(35, () -> {
+            CompoundTag turret = foom.getEquipmentVisuals().getCompound("0/top#turret");
+            helper.assertTrue(enemy.getHealth() == initialHealth && turret.getString("state").equals("STANDBY")
+                            && foom.equipment().turretEnergy(address) == 10,
+                    "Unmounted turret mismatch: health " + initialHealth + " -> " + enemy.getHealth()
+                            + ", state=" + turret.getString("state")
+                            + ", energy=" + foom.equipment().turretEnergy(address));
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 100)
+    public static void mountedTurretConsumesOneCycleAndDamagesTheFirstTarget(GameTestHelper helper) {
+        Caterpillar foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
+        foom.setNoAi(true);
+        Player owner = mount(helper, foom);
+        Address address = new Address(0, Point.TOP);
+        foom.equipment().install(owner, address, new ItemStack(Foom.CRYSTAL_TURRET.get()));
+        for (int i = 0; i < 3; i++) {
+            foom.equipment().refuelTurret(owner, address,
+                    new ItemStack(com.foom.economy.FoomEconomy.FOOM_CRYSTAL.get()));
+        }
+
+        helper.runAfterDelay(3, () -> {
+            Vec3 muzzle = TurretGeometryData.muzzle(foom, 0, "center", 90, 0);
+            Vec3 forward = TurretGeometryData.convergenceForward(foom, 0, 90, 0);
+            Vec3 targetCenter = muzzle.add(forward.scale(5));
+            var enemy = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
+            helper.assertTrue(enemy != null, "Could not create the turret target");
+            enemy.setPos(targetCenter.x, targetCenter.y - enemy.getBbHeight() / 2.0, targetCenter.z);
+            helper.getLevel().addFreshEntity(enemy);
+            enemy.setNoAi(true);
+            helper.getLevel().setBlockAndUpdate(BlockPos.containing(targetCenter).above(3), Blocks.STONE.defaultBlockState());
+            float initialHealth = enemy.getHealth();
+            helper.runAfterDelay(60, () -> {
+                CompoundTag turret = foom.getEquipmentVisuals().getCompound("0/top#turret");
+                CompoundTag beam = turret.getCompound("beam");
+                CompoundTag end = beam.getCompound("end");
+                helper.assertTrue(enemy.getHealth() <= initialHealth - 4
+                                && foom.equipment().turretEnergy(address) == 27,
+                        "Turret did not complete shot: target=" + initialHealth + " -> " + enemy.getHealth()
+                                + ", energy=" + foom.equipment().turretEnergy(address)
+                                + ", status=" + turret.getString("state") + ", yaw=" + turret.getFloat("yaw")
+                                + ", pitch=" + turret.getFloat("pitch") + ", charge=" + turret.getInt("charge")
+                                + ", cooldown=" + turret.getInt("cooldown")
+                                + ", targetAlive=" + enemy.isAlive()
+                                + ", hostile=" + CaterpillarTargets.hostile(foom, enemy)
+                                + ", nearby=" + CaterpillarTargets.nearby(foom,
+                                        TurretGeometryData.muzzle(foom, 0, "center", turret.getFloat("yaw"),
+                                                turret.getFloat("pitch")), 24).contains(enemy)
+                                + ", clear=" + CaterpillarTargets.clear(foom,
+                                        TurretGeometryData.muzzle(foom, 0, "center", turret.getFloat("yaw"),
+                                                turret.getFloat("pitch")), enemy)
+                                + ", targetPos=" + enemy.position()
+                                + ", beamEnd=" + end.getDouble("x") + "," + end.getDouble("y") + "," + end.getDouble("z"));
+                helper.succeed();
+            });
+        });
     }
 
     private static EquipmentMenu clientMenu(GameTestHelper helper, Player owner, EquipmentLayout layout, int mountId) {

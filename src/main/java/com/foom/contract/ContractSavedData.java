@@ -37,6 +37,7 @@ final class ContractSavedData extends SavedData {
         long stationOfferUntil;
         BlockPos stationOfferBeacon;
         UUID stationOffer;
+        long nextCrystalTeleport;
         final Deque<UUID> recentVillages = new ArrayDeque<>(3);
 
         void rememberVillage(UUID village) {
@@ -97,6 +98,7 @@ final class ContractSavedData extends SavedData {
             if (progress.village != null) {
                 entry.putLong("Village", progress.village.asLong());
             }
+            entry.putLong("NextCrystalTeleport", progress.nextCrystalTeleport);
             if (progress.contract != null) {
                 entry.put("Contract", progress.contract.save());
             }
@@ -138,6 +140,7 @@ final class ContractSavedData extends SavedData {
             if (entry.contains("Village", Tag.TAG_LONG)) {
                 progress.village = BlockPos.of(entry.getLong("Village"));
             }
+            progress.nextCrystalTeleport = entry.getLong("NextCrystalTeleport");
             if (entry.contains("Contract", Tag.TAG_COMPOUND)) {
                 try {
                     CargoContract contract = CargoContract.load(entry.getCompound("Contract"));

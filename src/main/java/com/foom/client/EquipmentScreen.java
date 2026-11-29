@@ -30,6 +30,7 @@ final class EquipmentScreen extends AbstractContainerScreen<EquipmentMenu> {
     private final int bodyCount;
     private final int frontSegment;
     private Button cargoButton;
+    private Button turretButton;
 
     EquipmentScreen(EquipmentMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -60,6 +61,9 @@ final class EquipmentScreen extends AbstractContainerScreen<EquipmentMenu> {
         cargoButton = addRenderableWidget(Button.builder(Component.translatable("foom.equipment.open_cargo"),
                 button -> sendButton(EquipmentMenu.OPEN_CARGO_BUTTON))
                 .bounds(leftPos + EquipmentMenu.SELECTOR_X, topPos + menu.detailsY() + 14, 127, 19).build());
+        turretButton = addRenderableWidget(Button.builder(Component.translatable("foom.equipment.open_turret"),
+                button -> sendButton(EquipmentMenu.OPEN_TURRET_BUTTON))
+                .bounds(leftPos + EquipmentMenu.SELECTOR_X, topPos + menu.detailsY() + 14, 127, 19).build());
         if (minecraft.level != null && minecraft.level.getEntity(menu.mountId()) instanceof Caterpillar foom
                 && !(foom instanceof BoneGuardianFoom)) {
             addRenderableWidget(Button.builder(Component.translatable("foom.anatomy.title"),
@@ -80,6 +84,7 @@ final class EquipmentScreen extends AbstractContainerScreen<EquipmentMenu> {
             segmentButtons.get(index).active = index != menu.selectedIndex();
         }
         cargoButton.visible = !menu.selectedCargo().isEmpty();
+        turretButton.visible = menu.selectedTurret();
     }
 
     @Override

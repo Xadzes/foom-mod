@@ -5,7 +5,6 @@ import static com.foom.entity.CaterpillarGenome.Organ.*;
 import com.foom.entity.CaterpillarGenome;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
@@ -85,24 +84,17 @@ final class CaterpillarOrganModel {
         root = LayerDefinition.create(mesh, 128, 64).bakeRoot();
     }
 
-    void head(PoseStack pose, VertexConsumer buffer, int light, int overlay, CaterpillarGenome genome, CaterpillarMotion motion) {
-        if (genome.has(GILLS)) pair("gill", pose, buffer, light, overlay, 0xFFDB837C);
-        if (genome.has(SCANNER)) {
-            pose.pushPose();
-            if (motion.petting() > 0) {
-                pose.translate(0, 1, 2.45 / 16);
-                pose.mulPose(Axis.XP.rotation(-0.48F * motion.petting()));
-                pose.mulPose(Axis.ZP.rotation(0.052F * motion.pettingWave()));
-                pose.translate(0, -1, -2.45 / 16);
-            }
-            pair("scanner", pose, buffer, light, overlay, 0xFF48A9A9);
-            if (motion.scan() > 0) {
-                int pulse = net.minecraft.util.Mth.color(0.35F + motion.scan() * 0.45F, 1, 0.94F) | 0xFF000000;
-                pair("glow_scan", pose, buffer, LightTexture.FULL_BRIGHT, overlay, pulse);
-            } else if (motion.antennaGlow() != 0) {
-                pair("glow_scan", pose, buffer, LightTexture.FULL_BRIGHT, overlay, motion.antennaGlow());
-            }
-            pose.popPose();
+    void gills(PoseStack pose, VertexConsumer buffer, int light, int overlay) {
+        pair("gill", pose, buffer, light, overlay, 0xFFDB837C);
+    }
+
+    void scanner(PoseStack pose, VertexConsumer buffer, int light, int overlay, CaterpillarMotion motion) {
+        pair("scanner", pose, buffer, light, overlay, 0xFF48A9A9);
+        if (motion.scan() > 0) {
+            int pulse = net.minecraft.util.Mth.color(0.35F + motion.scan() * 0.45F, 1, 0.94F) | 0xFF000000;
+            pair("glow_scan", pose, buffer, LightTexture.FULL_BRIGHT, overlay, pulse);
+        } else if (motion.antennaGlow() != 0) {
+            pair("glow_scan", pose, buffer, LightTexture.FULL_BRIGHT, overlay, motion.antennaGlow());
         }
     }
 

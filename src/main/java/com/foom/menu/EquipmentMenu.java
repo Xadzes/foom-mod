@@ -27,6 +27,7 @@ public final class EquipmentMenu extends AbstractContainerMenu {
     public static final int FIRST_SEGMENT_BUTTON = 1;
     public static final int SCANNER_BUTTON = 100;
     public static final int DIGGING_BUTTON = 101;
+    public static final int OPEN_TURRET_BUTTON = 102;
     public static final int WIDTH = 306;
     public static final int SELECTOR_X = 168;
     public static final int SELECTOR_Y = 30;
@@ -159,6 +160,11 @@ public final class EquipmentMenu extends AbstractContainerMenu {
         return ItemStack.EMPTY;
     }
 
+    public boolean selectedTurret() {
+        return mount != null && !layout.segments().isEmpty()
+                && mount.equipment().hasTurret(new Address(layout.segments().get(selectedIndex()).id(), Point.TOP));
+    }
+
     @Override
     public boolean stillValid(Player player) {
         return mount == null || mount.equipment().accessibleWhileRiding(player) && mount.equipment().layout() == layout;
@@ -188,6 +194,11 @@ public final class EquipmentMenu extends AbstractContainerMenu {
         }
         if (id == OPEN_CARGO_BUTTON) {
             return !selectedCargo().isEmpty() && mount.equipment().openCargo(player, layout.segments().get(selectedIndex()).id());
+        }
+        if (id == OPEN_TURRET_BUTTON) {
+            return player instanceof net.minecraft.server.level.ServerPlayer serverPlayer && selectedTurret()
+                    && mount.equipment().openTurret(serverPlayer,
+                            new Address(layout.segments().get(selectedIndex()).id(), Point.TOP));
         }
         if (id == SCANNER_BUTTON) return mount.activateScanner(player);
         if (id == DIGGING_BUTTON) return mount.toggleDigging(player);

@@ -1,5 +1,6 @@
 package com.foom.client;
 
+import com.foom.Foom;
 import com.foom.entity.BoneGuardianFoom;
 import com.foom.entity.Caterpillar;
 import com.foom.equipment.EquipmentLayout.Address;
@@ -12,10 +13,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 
 final class CaterpillarEquipmentRenderer {
+    private static final TurretModel TURRET_MODEL = new TurretModel();
+
     private static final Map<Point, Attachment> ATTACHMENTS = Map.of(
             Point.TOP, new Attachment(0, 14.5F / 16, 0, 0),
             Point.LEFT, new Attachment(-7.7F / 16, 11F / 16, 0, -90),
@@ -23,8 +28,12 @@ final class CaterpillarEquipmentRenderer {
 
     private CaterpillarEquipmentRenderer() {}
 
-    static void renderSegment(CaterpillarModel model, Caterpillar foom, int segment, PoseStack poses,
-                              MultiBufferSource buffers, RenderType renderType, int light, int overlay) {
+    static void reload(net.minecraft.server.packs.resources.ResourceManager resources) {
+        TURRET_MODEL.reload(resources);
+    }
+
+    static void renderSegment(CaterpillarModel model, LandGeometry geometry, Caterpillar foom, int segment, PoseStack poses,
+                              MultiBufferSource buffers, RenderType renderType, int light, int overlay, float partialTick) {
         var definition = foom.equipment().layout().segment(segment);
         if (definition == null) {
             return;
@@ -36,21 +45,46 @@ final class CaterpillarEquipmentRenderer {
             }
             var cargo = slot.point() == Point.TOP ? foom.getCargoModuleType(segment) : null;
             if (cargo != null) {
-                // Existing cargo geometry is already authored in segment-local coordinates.
+                Vec3 offset = LandGeometry.anchor(geometry.segment(), "cargo_anchor").add(0, -14.5 / 16, 0);
+                poses.pushPose();
+                poses.translate(offset.x, offset.y, offset.z);
                 model.renderCargo(poses, buffers.getBuffer(renderType), light, overlay, cargo);
+                poses.popPose();
             } else if (!foom.isInvisible()) {
                 var visual = foom.equipment().visualItem(new Address(segment, slot.point()));
                 if (visual != null) {
-                    BuiltInRegistries.ITEM.getOptional(visual).ifPresent(item -> {
+                    if (slot.point() == Point.TOP && visual.equals(Foom.CRYSTAL_TURRET.getId())) {
+                        Address address = new Address(segment, slot.point());
+                        CompoundTag turret = foom.equipment().turretVisual(address);
+                        TurretSoundManager.update(foom, address, turret);
                         poses.pushPose();
-                        float armorOffset = foom instanceof BoneGuardianFoom ? Math.signum(attachment.x) * 0.07F : 0;
-                        poses.translate(attachment.x + armorOffset, attachment.y, attachment.z);
-                        poses.mulPose(Axis.YP.rotationDegrees(attachment.yaw));
-                        poses.scale(0.33F, 0.33F, 0.33F);
-                        Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(item), ItemDisplayContext.FIXED,
-                                light, overlay, poses, buffers, foom.level(), foom.getId());
+                        Vec3 dorsal = LandGeometry.anchor(geometry.segment(), "dorsal_anchor");
+                        poses.translate(dorsal.x, dorsal.y, dorsal.z);
+                        poses.mulPose(Axis.YP.rotationDegrees(180.0F));
+                        poses.scale(0.90F, 0.90F, 0.90F);
+                        TURRET_MODEL.render(poses, buffers, light, overlay,
+                                net.minecraft.util.Mth.rotLerp(partialTick, turret.getFloat("yawOld"), turret.getFloat("yaw")),
+                                net.minecraft.util.Mth.lerp(partialTick, turret.getFloat("pitchOld"), turret.getFloat("pitch")),
+                                turret.getString("state"), turret.getInt("energy"));
                         poses.popPose();
-                    });
+                        BeamRenderer.render(poses, buffers, turret);
+                    } else {
+                        BuiltInRegistries.ITEM.getOptional(visual).ifPresent(item -> {
+                            poses.pushPose();
+                            float armorOffset = foom instanceof BoneGuardianFoom ? Math.signum(attachment.x) * 0.07F : 0;
+                            if (slot.point() == Point.TOP) {
+                                Vec3 dorsal = LandGeometry.anchor(geometry.segment(), "dorsal_anchor");
+                                poses.translate(dorsal.x, dorsal.y, dorsal.z);
+                            } else {
+                                poses.translate(attachment.x + armorOffset, attachment.y, attachment.z);
+                            }
+                            poses.mulPose(Axis.YP.rotationDegrees(attachment.yaw));
+                            poses.scale(0.33F, 0.33F, 0.33F);
+                            Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(item), ItemDisplayContext.FIXED,
+                                    light, overlay, poses, buffers, foom.level(), foom.getId());
+                            poses.popPose();
+                        });
+                    }
                 }
             }
         }

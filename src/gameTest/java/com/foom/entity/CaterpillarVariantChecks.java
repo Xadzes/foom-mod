@@ -32,13 +32,32 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class CaterpillarVariantChecks {
     @GameTest(template = "caterpillar_check")
+    public static void naturalPackSizeDistribution(GameTestHelper helper) {
+        RandomSource random = RandomSource.create(8675309);
+        int[] counts = new int[6];
+        for (int sample = 0; sample < 100_000; sample++) {
+            counts[CaterpillarPack.roll(random)]++;
+        }
+        helper.assertTrue(Math.abs(counts[2] / 100_000.0 - 0.60) < 0.01,
+                "Two-member packs have the wrong frequency");
+        helper.assertTrue(Math.abs(counts[3] / 100_000.0 - 0.20) < 0.01,
+                "Three-member packs have the wrong frequency");
+        helper.assertTrue(Math.abs(counts[4] / 100_000.0 - 0.15) < 0.01,
+                "Four-member packs have the wrong frequency");
+        helper.assertTrue(Math.abs(counts[5] / 100_000.0 - 0.05) < 0.01,
+                "Five-member packs have the wrong frequency");
+        helper.succeed();
+    }
+
+    @GameTest(template = "caterpillar_check")
     public static void naturalSpawnRegistrationAndVariantRolls(GameTestHelper helper) {
         var biomes = helper.getLevel().registryAccess().registryOrThrow(Registries.BIOME);
         for (var key : java.util.List.of(Biomes.PLAINS, Biomes.BIRCH_FOREST, Biomes.MEADOW, Biomes.SAVANNA)) {
             var entry = biomes.getHolderOrThrow(key).value().getMobSettings().getMobs(MobCategory.CREATURE).unwrap()
                     .stream().filter(spawn -> spawn.type == Foom.CATERPILLAR.get()).findFirst();
-            helper.assertTrue(entry.isPresent() && entry.get().minCount == 1 && entry.get().maxCount == 1,
-                    "Missing natural caterpillar spawn at " + key.location());
+            helper.assertTrue(entry.isPresent() && entry.get().getWeight().asInt() == 8
+                            && entry.get().minCount == 1 && entry.get().maxCount == 1,
+                    "Missing cow-frequency natural caterpillar spawner at " + key.location());
         }
         helper.assertTrue(biomes.getHolderOrThrow(Biomes.DESERT).value().getMobSettings().getMobs(MobCategory.CREATURE)
                 .unwrap().stream().anyMatch(spawn -> spawn.type == Foom.CATERPILLAR.get()),

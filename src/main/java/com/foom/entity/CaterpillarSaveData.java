@@ -31,6 +31,7 @@ final class CaterpillarSaveData {
         if (!modules.isEmpty()) {
             tag.put("CargoModules", modules);
         }
+        caterpillar.weaponController().saveAll();
         caterpillar.equipment().saveExtra(tag);
         CaterpillarAppearance.write(caterpillar, tag);
         caterpillar.abilities().save(tag);

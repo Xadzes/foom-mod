@@ -181,8 +181,18 @@ function convert(p, file=source) {
             const anchor=b.children[name];
             check(!anchor.cubes.length && !Object.keys(anchor.children).length && anchor.angles.every(n=>!n),section+'/'+name,'expected empty pivot');
         }
-        for(const side of ['left_feet','right_feet']) for(const pair of ['front','rear'])
-            check(b.children[side].children[pair],section+'/'+side,'missing '+pair);
+        for(const side of ['left_feet','right_feet']) {
+            const feet=b.children[side], where=section+'/'+side;
+            onlyBindings(feet,['front','rear'],where);
+            for(const pair of ['front','rear']) {
+                const leg=feet.children[pair], slot=where+'/'+pair;
+                check(leg,where,'missing '+pair);
+                check(Object.keys(leg.children).every(name=>name.startsWith('$cube_')),slot,'leg groups must contain cubes directly');
+                if(section==='segment' || pair==='front') {
+                    check(leg.cubes.length || Object.keys(leg.children).length,slot,'missing leg geometry');
+                }
+            }
+        }
     }
     const head=root.children.head.children;
     for(const side of ['left','right']) {

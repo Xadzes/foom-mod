@@ -225,6 +225,19 @@ tasks.register('captureFoomGeometry', JavaExec) {
     }
 }
 
+tasks.register('importTurretModel', Exec) {
+    commandLine 'node', 'blockbench/tools/turret.mjs'
+}
+
+tasks.register('validateTurretModel', Exec) {
+    commandLine 'node', 'blockbench/tools/turret.mjs'
+    doNotTrackState('Revalidates the Blockbench source and regenerates the game resource')
+}
+
+tasks.named('processResources') {
+    dependsOn 'importTurretModel'
+}
+
 def modelProbeMod = container(net.neoforged.moddevgradle.dsl.ModModel).create(mod_id) {
     sourceSet(sourceSets.main)
     sourceSet(sourceSets.modelTools)

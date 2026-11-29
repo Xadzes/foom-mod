@@ -4,6 +4,7 @@ import com.foom.entity.Caterpillar;
 import com.foom.entity.CaterpillarHabits.Action;
 import static com.foom.entity.CaterpillarAbilities.*;
 import com.foom.entity.CaterpillarGenome.Organ;
+import com.foom.entity.CaterpillarMood;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 
@@ -87,6 +88,21 @@ record CaterpillarMotion(float swim, float stroke, float scan, float heal, int a
                 pulse(mount.healingPulseAge(partialTick), 20), glow, petting, pettingWave, wings, pitch, roll,
                 squat, rest, antennaPose, actionYaw, claw, bomb, dig, shock, walk, phase, pebble,
                 run, prep, release, springAir, land, pant);
+    }
+
+    float gaitPhase(int segment) {
+        return phase - (segment + 1) * 1.6F;
+    }
+
+    float antennaPitch(CaterpillarMood mood, float sway) {
+        float pitch = switch (mood) {
+            case CONTENT -> sway * 0.65F;
+            case DROWSY -> 0.35F;
+            case FRIGHTENED -> 0.10F;
+            case DEFENSIVE -> 0.28F;
+            case NEUTRAL -> 0;
+        };
+        return Mth.lerp(petting, pitch, -0.48F) + antennaPose;
     }
 
     private static float smooth(float fraction) {

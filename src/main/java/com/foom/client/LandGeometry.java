@@ -17,10 +17,20 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 /** Render-only trees baked once when the entity renderer is created/reloaded. */
 record LandGeometry(ModelPart head, ModelPart segment, ResourceLocation texture) {
+    Vec3 segmentPivot() {
+        return anchor(segment, "segment_front").lerp(anchor(segment, "segment_back"), 0.5);
+    }
+
+    static Vec3 anchor(ModelPart root, String name) {
+        ModelPart marker = root.getChild(name);
+        return new Vec3(marker.x / 16.0, marker.y / 16.0, marker.z / 16.0);
+    }
+
     static LandGeometry load(ResourceManager resources) {
         var id = ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, "anatomy/land.json");
         try (var reader = resources.openAsReader(id)) {

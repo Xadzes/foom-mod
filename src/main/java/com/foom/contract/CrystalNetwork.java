@@ -6,6 +6,7 @@ import com.foom.crystal.CrystalBeacon;
 import com.foom.crystal.CrystalNetworkData;
 import com.foom.crystal.CrystalNetworkData.Node;
 import com.foom.economy.FoomMaster;
+import com.foom.entity.Caterpillar;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -105,6 +106,14 @@ public final class CrystalNetwork {
                     send(player, buildView(player, data, node, false));
                 }
             }
+            case TELEPORT -> teleport(player, data, progress, node, request.destination);
+            case RENAME -> {
+                if (request.destination != null && request.name != null) {
+                    var registry = CrystalNetworkData.get(player.serverLevel());
+                    registry.rename(request.destination, request.name);
+                    send(player, buildView(player, data, node, false));
+                }
+            }
         }
     }
 
@@ -129,7 +138,7 @@ public final class CrystalNetwork {
         var findings = data.discovery.networkRoutes(level, source.village());
         if (findings == null) {
             data.networkWaiting.put(player.getUUID(), source.beacon());
-            return new View(source.beacon(), source.village(), source.number(), true,
+            return new View(source.id(), source.beacon(), source.village(), source.number(), source.name(), true,
                     ContractManager.matchesStation(level, source, progress.contract), open, List.of());
         }
 
@@ -147,10 +156,64 @@ public final class CrystalNetwork {
             Node target = registry.node(level.dimension(), destination);
             if (target == null) target = registry.detect(level, destination, "");
             int distance = (int) Math.round(Math.sqrt(VillageSearch.distanceSquared(source.village(), destination)));
-            routes.add(new Route(target.id(), target.number(), destination, distance, tier, target.activated(), offer != null));
+            routes.add(new Route(target.id(), target.number(), target.name(), destination, distance, tier,
+                    target.activated(), offer != null));
         }
-        return new View(source.beacon(), source.village(), source.number(), false,
+        return new View(source.id(), source.beacon(), source.village(), source.number(), source.name(), false,
                 ContractManager.matchesStation(level, source, progress.contract), open, List.copyOf(routes));
+    }
+
+    private static void teleport(ServerPlayer player, ContractSavedData data,
+                                 ContractSavedData.Progress progress, Node source, UUID destinationId) {
+        if (destinationId == null) return;
+        var level = player.serverLevel();
+        var registry = CrystalNetworkData.get(level);
+        Node target = registry.node(destinationId);
+        long now = level.getGameTime();
+        if (target == null || target.beacon() == null || !target.dimension().equals(Level.OVERWORLD)
+                || target.dimension() != level.dimension()) {
+            return;
+        }
+        if (!level.hasChunkAt(target.beacon()) || !(level.getBlockEntity(target.beacon()) instanceof CrystalBeacon)) {
+            ContractManager.tell(player, "station_loading");
+            return;
+        }
+        if (now < progress.nextCrystalTeleport) {
+            ContractManager.tell(player, "crystal_teleport_cooldown");
+            return;
+        }
+        Vec3 position = teleportPosition(level, target.beacon());
+        if (position == null) {
+            ContractManager.tell(player, "crystal_teleport_blocked");
+            return;
+        }
+
+        Caterpillar mount = player.getVehicle() instanceof Caterpillar caterpillar
+                && caterpillar.isAlive() && caterpillar.isTame()
+                && player.getUUID().equals(caterpillar.getOwnerUUID()) ? caterpillar : null;
+        if (mount != null) player.stopRiding();
+        player.teleportTo(level, position.x, position.y, position.z, player.getYRot(), player.getXRot());
+        if (mount != null) {
+            mount.moveTo(position.x, position.y, position.z, player.getYRot(), 0);
+            mount.getNavigation().stop();
+            player.startRiding(mount, true);
+        }
+        progress.nextCrystalTeleport = now + 200;
+        data.setDirty();
+    }
+
+    private static Vec3 teleportPosition(ServerLevel level, BlockPos beacon) {
+        int[][] offsets = {{0, 0}, {2, 0}, {-2, 0}, {0, 2}, {0, -2}, {3, 1}, {-3, -1}};
+        for (int y = beacon.getY() - 1; y <= beacon.getY() + 2; y++) {
+            for (int[] offset : offsets) {
+                BlockPos pos = new BlockPos(beacon.getX() + offset[0], y, beacon.getZ() + offset[1]);
+                if (!level.getWorldBorder().isWithinBounds(pos)
+                        || !level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), net.minecraft.core.Direction.UP)
+                        || !level.getBlockState(pos).isAir() || !level.getBlockState(pos.above()).isAir()) continue;
+                return Vec3.atBottomCenterOf(pos);
+            }
+        }
+        return null;
     }
 
     private static void openContract(ServerPlayer player, ContractSavedData data, ContractSavedData.Progress progress,
@@ -206,28 +269,42 @@ public final class CrystalNetwork {
         return new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, path));
     }
 
-    public enum Action { REFRESH, CONTRACTS, DELIVER }
+    public enum Action { REFRESH, CONTRACTS, DELIVER, TELEPORT, RENAME }
 
-    public record Request(BlockPos beacon, Action action, UUID destination) implements CustomPacketPayload {
+    public record Request(BlockPos beacon, Action action, UUID destination, String name) implements CustomPacketPayload {
         static final Type<Request> TYPE = id("crystal_network_request");
+        public Request(BlockPos beacon, Action action, UUID destination) {
+            this(beacon, action, destination, null);
+        }
         static final StreamCodec<RegistryFriendlyByteBuf, Request> CODEC = StreamCodec.of((buf, request) -> {
             buf.writeBlockPos(request.beacon);
             buf.writeEnum(request.action);
-            if (request.action == Action.CONTRACTS) buf.writeUUID(request.destination);
+            if (request.action == Action.CONTRACTS || request.action == Action.TELEPORT || request.action == Action.RENAME) {
+                buf.writeBoolean(request.destination != null);
+                if (request.destination != null) buf.writeUUID(request.destination);
+            }
+            if (request.action == Action.RENAME) buf.writeUtf(request.name == null ? "" : request.name, 32);
         }, buf -> {
             BlockPos pos = buf.readBlockPos();
             Action action = buf.readEnum(Action.class);
-            return new Request(pos, action, action == Action.CONTRACTS ? buf.readUUID() : null);
+            UUID destination = null;
+            String name = null;
+            if (action == Action.CONTRACTS || action == Action.TELEPORT || action == Action.RENAME) {
+                if (buf.readBoolean()) destination = buf.readUUID();
+            }
+            if (action == Action.RENAME) name = buf.readUtf(32);
+            return new Request(pos, action, destination, name);
         });
 
         @Override public Type<Request> type() { return TYPE; }
     }
 
-    public record Route(UUID id, int number, BlockPos destination, int distance, ContractDifficulty tier,
+    public record Route(UUID id, int number, String name, BlockPos destination, int distance, ContractDifficulty tier,
                         boolean activated, boolean available) {
         private static void write(FriendlyByteBuf buffer, Route route) {
             buffer.writeUUID(route.id);
             buffer.writeVarInt(route.number);
+            buffer.writeUtf(route.name, 32);
             buffer.writeBlockPos(route.destination);
             buffer.writeVarInt(route.distance);
             buffer.writeEnum(route.tier);
@@ -236,25 +313,28 @@ public final class CrystalNetwork {
         }
 
         private static Route read(FriendlyByteBuf buffer) {
-            return new Route(buffer.readUUID(), buffer.readVarInt(), buffer.readBlockPos(), buffer.readVarInt(),
+            return new Route(buffer.readUUID(), buffer.readVarInt(), buffer.readUtf(32), buffer.readBlockPos(), buffer.readVarInt(),
                     buffer.readEnum(ContractDifficulty.class), buffer.readBoolean(), buffer.readBoolean());
         }
     }
 
-    public record View(BlockPos beacon, BlockPos village, int number, boolean searching, boolean delivery, boolean open,
+    public record View(UUID sourceId, BlockPos beacon, BlockPos village, int number, String sourceName,
+                       boolean searching, boolean delivery, boolean open,
                        List<Route> routes) implements CustomPacketPayload {
         static final Type<View> TYPE = id("crystal_network_view");
         static final StreamCodec<RegistryFriendlyByteBuf, View> CODEC = StreamCodec.of((buf, view) -> {
+            buf.writeUUID(view.sourceId);
             buf.writeBlockPos(view.beacon);
             buf.writeBlockPos(view.village);
             buf.writeVarInt(view.number);
+            buf.writeUtf(view.sourceName, 32);
             buf.writeBoolean(view.searching);
             buf.writeBoolean(view.delivery);
             buf.writeBoolean(view.open);
             buf.writeCollection(view.routes, Route::write);
-        }, buf -> new View(buf.readBlockPos(), buf.readBlockPos(), buf.readVarInt(), buf.readBoolean(), buf.readBoolean(),
-                buf.readBoolean(), buf.readCollection(size -> {
-                    if (size < 0 || size > 3) throw new io.netty.handler.codec.DecoderException("Invalid crystal route count");
+        }, buf -> new View(buf.readUUID(), buf.readBlockPos(), buf.readBlockPos(), buf.readVarInt(), buf.readUtf(32),
+                buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readCollection(size -> {
+                    if (size < 0 || size > 16) throw new io.netty.handler.codec.DecoderException("Invalid crystal route count");
                     return new ArrayList<>(size);
                 }, Route::read)));
 

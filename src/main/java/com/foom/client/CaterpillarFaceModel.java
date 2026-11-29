@@ -5,6 +5,7 @@ import com.foom.entity.CaterpillarMood;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.EnumMap;
+import java.util.function.Supplier;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
@@ -18,13 +19,18 @@ final class CaterpillarFaceModel {
     private static final float IRIS_RECESS = -1.55F;
     private static final int ECLIPSE_MARK = 0xFF08060B;
     private final ModelPart root;
+    private final ModelPart nozzleParts;
     private final EnumMap<CaterpillarEyeShape, Eyes> eyes = new EnumMap<>(CaterpillarEyeShape.class);
 
     CaterpillarFaceModel(ModelPart imported, CaterpillarFaceModel fallback) {
         root = imported;
-        eyes.putAll(fallback.eyes);
+        nozzleParts = fallback.root;
         var pair = root.getChild("ROUND");
-        eyes.put(CaterpillarEyeShape.ROUND, new Eyes(new Eye(pair.getChild("left")), new Eye(pair.getChild("right"))));
+        for (var shape : CaterpillarEyeShape.values()) {
+            var geometry = shape == CaterpillarEyeShape.ROUND ? pair : fallback.root.getChild(shape.name());
+            eyes.put(shape, new Eyes(new Eye(pair.getChild("left"), geometry.getChild("left")),
+                    new Eye(pair.getChild("right"), geometry.getChild("right"))));
+        }
     }
 
     CaterpillarFaceModel() {
@@ -35,6 +41,7 @@ final class CaterpillarFaceModel {
                 .addBox(-1.54F, 5.95F, 7.8F, 3.08F, 0.77F, 0.52F), PartPose.ZERO);
         add(parts, "mouth", box()
                 .addBox(-0.66F, 4.85F, 7.0F, 1.32F, 1.30F, 0.49F), PartPose.ZERO);
+        add(parts, "mouth_anchor", box(), PartPose.offset(0, 5.4F, 6.36F));
         for (int side : new int[]{-1, 1}) {
             add(parts, side < 0 ? "left_jaw" : "right_jaw", box()
                     .addBox(-0.91F, -1.15F, -0.48F, 1.82F, 2.3F, 2.30F)
@@ -62,9 +69,11 @@ final class CaterpillarFaceModel {
             addEye(pair, "right", 1, shape);
         }
         root = LayerDefinition.create(mesh, 128, 64).bakeRoot();
+        nozzleParts = root;
         for (var shape : CaterpillarEyeShape.values()) {
             var pair = root.getChild(shape.name());
-            eyes.put(shape, new Eyes(new Eye(pair.getChild("left")), new Eye(pair.getChild("right"))));
+            eyes.put(shape, new Eyes(new Eye(pair.getChild("left"), pair.getChild("left")),
+                    new Eye(pair.getChild("right"), pair.getChild("right"))));
         }
     }
 
@@ -132,22 +141,30 @@ final class CaterpillarFaceModel {
                 .addBox(-width * 0.22F, height * 0.43F, z, width * 0.44F, height * 0.07F, depth);
     }
 
-    void render(PoseStack poses, VertexConsumer buffer, int light, int overlay, CaterpillarEyeShape shape,
+    void render(PoseStack poses, Supplier<VertexConsumer> skin, Supplier<VertexConsumer> details, int light, int overlay, CaterpillarEyeShape shape,
                 int shell, int mandibles, int iris, boolean eclipse, boolean bombardier, boolean diggingJaws,
                 CaterpillarMood mood, CaterpillarMotion motion) {
         if (bombardier) {
-            draw("throat", poses, buffer, light, overlay, 0xFF241324);
-            draw("nozzle", poses, buffer, light, overlay, 0xFF722C44);
-            draw("nozzle_rim", poses, buffer, light, overlay, 0xFFBD4866);
+            VertexConsumer buffer = details.get();
+            poses.pushPose();
+            var mouth = LandGeometry.anchor(root, "mouth_anchor");
+            poses.translate(mouth.x, mouth.y - 5.4F / 16, mouth.z - 6.36F / 16);
+            nozzleParts.getChild("throat").render(poses, buffer, light, overlay, 0xFF241324);
+            nozzleParts.getChild("nozzle").render(poses, buffer, light, overlay, 0xFF722C44);
+            nozzleParts.getChild("nozzle_rim").render(poses, buffer, light, overlay, 0xFFBD4866);
             int emission = (int) (9 + motion.bomb() * 6);
-            draw("ember", poses, buffer, LightTexture.pack(emission, LightTexture.sky(light)), overlay, 0xFFEA6847);
+            nozzleParts.getChild("ember").render(poses, buffer, LightTexture.pack(emission, LightTexture.sky(light)), overlay, 0xFFEA6847);
+            poses.popPose();
         } else {
+            VertexConsumer buffer = skin.get();
             draw("mouth", poses, buffer, light, overlay, 0xFF312731);
             draw("labrum", poses, buffer, light, overlay, shell);
             if (diggingJaws) {
                 poses.pushPose();
-                poses.translate(0, -0.13, -0.17);
+                var mouth = LandGeometry.anchor(root, "mouth_anchor");
+                poses.translate(mouth.x, mouth.y, mouth.z);
                 poses.scale(1.28F, 1.35F, 1.42F);
+                poses.translate(-mouth.x, -mouth.y, -mouth.z);
                 poses.translate(-motion.dig() * 0.18F, 0, 0);
                 draw("left_jaw", poses, buffer, light, overlay, 0xFFC19869);
                 poses.translate(motion.dig() * 0.36F, 0, 0);
@@ -165,8 +182,9 @@ final class CaterpillarFaceModel {
         }
         int eyeLight = eclipse || bombardier ? LightTexture.pack(12, LightTexture.sky(light)) : light;
         var pair = eyes.get(shape);
-        pair.left.render(poses, buffer, light, overlay, eyeLight, shape, shell, iris, eclipse, bombardier, mood);
-        pair.right.render(poses, buffer, light, overlay, eyeLight, shape, shell, iris, eclipse, bombardier, mood);
+        VertexConsumer eyeBuffer = (shape == CaterpillarEyeShape.ROUND ? skin : details).get();
+        pair.left.render(poses, eyeBuffer, light, overlay, eyeLight, shape, shell, iris, eclipse, bombardier, mood);
+        pair.right.render(poses, eyeBuffer, light, overlay, eyeLight, shape, shell, iris, eclipse, bombardier, mood);
     }
 
     private void draw(String part, PoseStack poses, VertexConsumer buffer, int light, int overlay, int color) {
@@ -175,14 +193,14 @@ final class CaterpillarFaceModel {
 
     private record Eyes(Eye left, Eye right) {}
 
-    private record Eye(ModelPart anchor) {
+    private record Eye(ModelPart anchor, ModelPart geometry) {
         void render(PoseStack poses, VertexConsumer buffer, int light, int overlay, int eyeLight,
                     CaterpillarEyeShape shape, int shell, int iris, boolean eclipse, boolean bombardier,
                     CaterpillarMood mood) {
             poses.pushPose();
             anchor.translateAndRotate(poses);
-            anchor.getChild("temple").render(poses, buffer, light, overlay, shell);
-            var socket = anchor.getChild("socket");
+            geometry.getChild("temple").render(poses, buffer, light, overlay, shell);
+            var socket = geometry.getChild("socket");
             socket.translateAndRotate(poses);
             socket.getChild("inner_wall").render(poses, buffer, light, overlay, shade(shell, 0.48F));
             socket.getChild("bevel").render(poses, buffer, light, overlay, shade(shell, 0.72F));
