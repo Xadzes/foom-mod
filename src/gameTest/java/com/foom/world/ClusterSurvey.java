@@ -29,7 +29,6 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 /** Opt-in world generation measurement, loaded only with test sources. */
 @EventBusSubscriber(modid = Foom.MOD_ID)
 public final class ClusterSurvey {
-    private static final int SIDE = 20;
     private static final int FROM_X = 32;
     private static final int FROM_Z = -29;
 
@@ -37,12 +36,14 @@ public final class ClusterSurvey {
     public static void onStarted(ServerStartedEvent event) throws IOException {
         String order = System.getProperty("foom.clusterSurvey");
         if (order == null) return;
+        int side = Integer.getInteger("foom.clusterSurveySide", 20);
         var server = event.getServer();
         var level = server.overworld();
         var positions = new ArrayList<ChunkPos>();
-        int halo = Math.max(2, (2 * ClusterWorldgenConfig.settings(CrystalClusterWorldgen.ETHER).radius() + 15) / 16);
-        for (int dz = -halo; dz < SIDE + halo; dz++) {
-            for (int dx = -halo; dx < SIDE + halo; dx++) positions.add(new ChunkPos(FROM_X + dx, FROM_Z + dz));
+        var settings = ClusterWorldgenConfig.settings(CrystalClusterWorldgen.ETHER);
+        int halo = (Math.max(2 * settings.radius(), settings.spacing()) + 15) / 16;
+        for (int dz = -halo; dz < side + halo; dz++) {
+            for (int dx = -halo; dx < side + halo; dx++) positions.add(new ChunkPos(FROM_X + dx, FROM_Z + dz));
         }
         if (order.equals("reverse")) Collections.reverse(positions);
         var chunks = new HashMap<ChunkPos, ChunkAccess>();
@@ -50,7 +51,7 @@ public final class ClusterSurvey {
             chunks.put(pos, level.getChunkSource().getChunk(pos.x, pos.z, ChunkStatus.FULL, true));
             if (chunks.size() % 100 == 0) System.out.println("FOOM cluster survey: "+chunks.size()+" decorated chunks");
         }
-        var report = survey(level, chunks);
+        var report = survey(level, chunks, side);
         report.put("order", order);
         var output = Path.of("survey-"+level.getSeed()+"-"+order+".json");
         Files.writeString(output, new GsonBuilder().setPrettyPrinting().create().toJson(report));
@@ -58,7 +59,7 @@ public final class ClusterSurvey {
         server.halt(false);
     }
 
-    private static Map<String,Object> survey(ServerLevel level, Map<ChunkPos, ChunkAccess> chunks) {
+    private static Map<String,Object> survey(ServerLevel level, Map<ChunkPos, ChunkAccess> chunks, int side) {
         var id = CrystalClusterWorldgen.ETHER;
         var settings = ClusterWorldgenConfig.settings(id);
         var layout = new ClusterLayout(level.getSeed(), id.toString().hashCode(), settings);
@@ -66,12 +67,12 @@ public final class ClusterSurvey {
         var measured = new ArrayList<BlockPos>();
         var heights = new TreeMap<Integer,Integer>();
         int iron = 0, exposed = 0, ironChunks = 0, exposedChunks = 0, clusterChunks = 0;
-        int sites = 0, terrainProbes = 0, unmatched = 0, unsupported = 0;
+        int sites = 0, availableProbes = 0, visitedProbes = 0, unmatched = 0, unsupported = 0;
         for (var entry : chunks.entrySet()) {
             var chunkPos = entry.getKey();
             var chunk = entry.getValue();
-            boolean sample = chunkPos.x >= FROM_X && chunkPos.x < FROM_X+SIDE
-                    && chunkPos.z >= FROM_Z && chunkPos.z < FROM_Z+SIDE;
+            boolean sample = chunkPos.x >= FROM_X && chunkPos.x < FROM_X+side
+                    && chunkPos.z >= FROM_Z && chunkPos.z < FROM_Z+side;
             var local = new HashSet<BlockPos>();
             boolean anyIron = false, anyExposed = false;
             var pos = new BlockPos.MutableBlockPos();
@@ -102,12 +103,15 @@ public final class ClusterSurvey {
             if (!local.isEmpty()) clusterChunks++;
             if (anyIron) ironChunks++;
             if (anyExposed) exposedChunks++;
-            List<ClusterLayout.Site> accepted = layout.acceptedSites(chunkPos);
-            sites += accepted.size();
-            for (var site : accepted) {
+            List<ClusterLayout.Site> searchAreas = layout.sites(chunkPos);
+            sites += searchAreas.size();
+            for (var site : searchAreas) {
+                var probes = layout.probes(site);
+                availableProbes += probes.size();
+                // Each area stops at its first placement. Saved centers identify those stopping points.
                 probes:
-                for (var probe : layout.probes(site)) {
-                    terrainProbes++;
+                for (var probe : probes) {
+                    visitedProbes++;
                     for (int y = probe.top(); y >= probe.bottom(); y--) {
                         if (local.remove(pos.set(probe.x(),y,probe.z()))) break probes;
                     }
@@ -117,37 +121,54 @@ public final class ClusterSurvey {
         }
         measured.sort(BlockPos::compareTo);
         int spacingViolations = 0;
+        int potentialDensityTriples = 0;
         double nearest = Double.POSITIVE_INFINITY;
         var checked = new HashSet<BlockPos>();
+        Set<BlockPos> sampleCenters = new HashSet<>(measured);
         Set<BlockPos> overloaded = new HashSet<>();
         int radius = settings.radius();
+        int diameterSquared = 4 * radius * radius;
         for (BlockPos center : measured) {
+            var nearby = new ArrayList<BlockPos>();
             for (BlockPos other : centers) {
                 double squared = center.distSqr(other);
+                if (squared <= diameterSquared) nearby.add(other);
                 if (squared == 0) continue;
                 nearest = Math.min(nearest, squared);
                 if (squared < settings.spacing()*settings.spacing()
-                        && (!measured.contains(other) || center.compareTo(other) < 0)) spacingViolations++;
+                        && (!sampleCenters.contains(other) || center.compareTo(other) < 0)) spacingViolations++;
+            }
+            if (settings.density() == 2) {
+                // An upper bound for all sphere centers, including those between block coordinates.
+                var peers = nearby.stream().filter(other -> !other.equals(center)
+                        && (!sampleCenters.contains(other) || center.compareTo(other) < 0)).toList();
+                for (int a = 0; a < peers.size(); a++) {
+                    for (int b = a + 1; b < peers.size(); b++) {
+                        if (peers.get(a).distSqr(peers.get(b)) <= diameterSquared) potentialDensityTriples++;
+                    }
+                }
             }
             for (BlockPos scan : BlockPos.betweenClosed(center.offset(-radius,-radius,-radius),
                     center.offset(radius,radius,radius))) {
                 if (scan.distSqr(center) > radius*radius || !checked.add(scan.immutable())) continue;
-                if (centers.stream().filter(point -> scan.distSqr(point) <= radius*radius)
+                if (nearby.stream().filter(point -> scan.distSqr(point) <= radius*radius)
                         .limit(settings.density()+1L).count() > settings.density()) overloaded.add(scan.immutable());
             }
         }
         var report = new LinkedHashMap<String,Object>();
         report.put("seed", level.getSeed());
-        report.put("chunks", SIDE*SIDE);
-        report.put("scheduledCandidates", SIDE*SIDE*settings.attempts());
-        report.put("reservedSites", sites);
-        report.put("terrainProbesReconstructed", terrainProbes);
+        report.put("chunks", side*side);
+        report.put("searchAreas", sites);
+        report.put("candidateProbesAvailable", availableProbes);
+        report.put("candidateProbesVisited", visitedProbes);
+        report.put("successfulPlacements", measured.size() - unmatched);
         report.put("clusters", measured.size());
         report.put("chunksWithClusters", clusterChunks);
         report.put("heightHistogram", heights);
         report.put("nearest", Double.isFinite(nearest) ? Math.sqrt(nearest) : null);
         report.put("spacingViolations", spacingViolations);
         report.put("densityViolations", overloaded.size());
+        if (settings.density() == 2) report.put("potentialDensityTriples", potentialDensityTriples);
         report.put("unsupported", unsupported);
         report.put("placementOutsideCandidateList", unmatched);
         report.put("ironBlocks", iron);

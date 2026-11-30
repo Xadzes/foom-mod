@@ -93,6 +93,7 @@ neoForge {
             loadedMods.set([gameTestMod])
             programArgument '--nogui'
             systemProperty 'foom.clusterSurvey', project.findProperty('clusterSurveyOrder') ?: 'forward'
+            systemProperty 'foom.clusterSurveySide', project.findProperty('clusterSurveySide') ?: '20'
             jvmArgument '-Xmx2G'
         }
 

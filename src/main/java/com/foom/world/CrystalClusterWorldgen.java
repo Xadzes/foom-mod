@@ -2,41 +2,79 @@ package com.foom.world;
 
 import com.foom.Foom;
 import com.foom.crystal.CrystalRegistry;
+import com.mojang.serialization.Codec;
+import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ProtoChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
+import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
-@EventBusSubscriber(modid = Foom.MOD_ID)
-public final class CrystalClusterWorldgen {
+public final class CrystalClusterWorldgen extends Feature<NoneFeatureConfiguration> {
     static final ResourceLocation ETHER = ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, "ether");
+    private static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(Registries.FEATURE, Foom.MOD_ID);
+    private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
+            DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Foom.MOD_ID);
+    private static final Supplier<AttachmentType<Boolean>> PENDING = ATTACHMENTS.register("pending_ether_clusters",
+            () -> AttachmentType.builder(() -> false).serialize(Codec.BOOL).build());
 
-    @SubscribeEvent
-    public static void onNewChunk(ChunkEvent.Load event) {
-        if (!event.isNewChunk() || !(event.getLevel() instanceof ServerLevel level)
-                || !level.dimension().equals(Level.OVERWORLD)
-                || !(event.getChunk() instanceof LevelChunk chunk)) return;
-        // FULL requires LIGHT, which requires INITIALIZE_LIGHT (and thus completed FEATURES)
-        // in the surrounding 3x3. Neighboring vanilla decoration cannot subsequently replace our floor.
-        generate(chunk, level.getSeed(), ETHER, CrystalRegistry.ETHER_CLUSTER.get().defaultBlockState(),
-                ClusterWorldgenConfig.settings(ETHER));
+    static {
+        FEATURES.register("ether_cluster", CrystalClusterWorldgen::new);
     }
 
-    private static void generate(LevelChunk chunk, long seed, ResourceLocation variant, BlockState state,
-                                 ClusterWorldgenConfig.Settings settings) {
-        if (settings.attempts() == 0 || settings.supports().isEmpty() || settings.minY() > settings.maxY()) return;
-        var layout = new ClusterLayout(seed, variant.toString().hashCode(), settings);
+    public static void register(IEventBus modBus) {
+        FEATURES.register(modBus);
+        ATTACHMENTS.register(modBus);
+    }
+
+    @Override
+    public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context) {
+        if (!(context.level() instanceof WorldGenRegion region)
+                || !region.getLevel().dimension().equals(Level.OVERWORLD)) return false;
+        ChunkPos center = region.getCenter();
+        if (!center.equals(new ChunkPos(context.origin()))
+                || !(region.getChunk(center.x, center.z) instanceof ProtoChunk chunk)
+                || chunk.isUpgrading()
+                || chunk.getPersistedStatus().isOrAfter(ChunkStatus.FEATURES)) return false;
+
+        var settings = ClusterWorldgenConfig.settings(ETHER);
+        if (!enabled(settings)) return false;
+        chunk.setData(PENDING, true);
+        return true;
+    }
+
+    // LIGHT requires INITIALIZE_LIGHT (and thus FEATURES) in the surrounding 3x3.
+    // The chunk is still a ProtoChunk, so placement can update heightmaps and queue lighting in place.
+    public static void finishDecoration(ServerLevel level, ChunkAccess access) {
+        if (!(access instanceof ProtoChunk chunk) || chunk.getPersistedStatus() != ChunkStatus.INITIALIZE_LIGHT
+                || !chunk.hasData(PENDING)) return;
+        if (!level.dimension().equals(Level.OVERWORLD) || chunk.isUpgrading()) return;
+        if (!Boolean.TRUE.equals(chunk.removeData(PENDING))) return;
+
+        var settings = ClusterWorldgenConfig.settings(ETHER);
+        if (!enabled(settings)) return;
+        var layout = new ClusterLayout(level.getSeed(), ETHER.toString().hashCode(), settings);
+        BlockState state = CrystalRegistry.ETHER_CLUSTER.get().defaultBlockState();
         var pos = new BlockPos.MutableBlockPos();
+        // Site spacing makes any eligible placement safe even when neighboring sites find no valid floor.
         sites:
-        for (var site : layout.acceptedSites(chunk.getPos())) {
+        for (var site : layout.sites(chunk.getPos())) {
             for (var probe : layout.probes(site)) {
                 int surface = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, probe.x() & 15, probe.z() & 15);
                 int top = Math.min(probe.top(), surface - 4);
@@ -50,6 +88,10 @@ public final class CrystalClusterWorldgen {
         }
     }
 
+    private static boolean enabled(ClusterWorldgenConfig.Settings settings) {
+        return settings.attempts() > 0 && !settings.supports().isEmpty() && settings.minY() <= settings.maxY();
+    }
+
     static boolean canPlace(BlockGetter blocks, BlockPos pos, ClusterWorldgenConfig.Settings settings) {
         if (pos.getY() - 1 < blocks.getMinBuildHeight() || pos.getY() >= blocks.getMaxBuildHeight()) return false;
         BlockState target = blocks.getBlockState(pos);
@@ -59,5 +101,7 @@ public final class CrystalClusterWorldgen {
         return settings.supports(floor) && floor.isFaceSturdy(blocks, below, Direction.UP);
     }
 
-    private CrystalClusterWorldgen() {}
+    private CrystalClusterWorldgen() {
+        super(NoneFeatureConfiguration.CODEC);
+    }
 }

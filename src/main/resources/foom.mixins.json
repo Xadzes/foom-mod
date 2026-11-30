@@ -3,7 +3,7 @@
   "minVersion": "0.8.5",
   "package": "com.foom.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["NaturalSpawnerMixin", "VillagerTradesMixin", "VillageStationMixin"],
+  "mixins": ["NaturalSpawnerMixin", "VillagerTradesMixin", "VillageStationMixin", "ChunkStatusTasksMixin"],
   "client": ["ModelPartVisualPoseMixin"],
   "injectors": { "defaultRequire": 1 }
 }
