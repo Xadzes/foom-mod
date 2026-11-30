@@ -17,6 +17,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 final class CaterpillarEquipmentRenderer {
@@ -63,7 +64,8 @@ final class CaterpillarEquipmentRenderer {
                         var frame = TURRET_MODEL.rig().mountFrame(LandGeometry.attachment(geometry.segment(), "dorsal_anchor"));
                         poses.pushPose();
                         poses.mulPose(frame);
-                        TURRET_MODEL.render(poses, buffers, light, overlay, yaw, pitch, turret.getString("state"), turret.getInt("energy"));
+                        TURRET_MODEL.renderMounted(poses, buffers, light, overlay, yaw, pitch, turret.getString("state"),
+                                turret.getInt("energy"), foom, segment, partialTick);
                         poses.popPose();
                         if (turret.contains("beam", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
                             BeamRenderer.render(poses, buffers, turret, TURRET_MODEL.rig().shotPose(frame, yaw, pitch).muzzles());
@@ -80,14 +82,19 @@ final class CaterpillarEquipmentRenderer {
                             }
                             poses.mulPose(Axis.YP.rotationDegrees(attachment.yaw));
                             poses.scale(0.33F, 0.33F, 0.33F);
-                            Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(item), ItemDisplayContext.FIXED,
-                                    light, overlay, poses, buffers, foom.level(), foom.getId());
+                            renderEquipmentItem(new ItemStack(item), light, overlay, poses, buffers, foom.level(), foom.getId());
                             poses.popPose();
                         });
                     }
                 }
             }
         }
+    }
+
+    static void renderEquipmentItem(ItemStack stack, int light, int overlay, PoseStack poses,
+                                    MultiBufferSource buffers, Level level, int seed) {
+        Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.FIXED,
+                light, overlay, poses, buffers, level, seed);
     }
 
     private record Attachment(float x, float y, float z, float yaw) {}

@@ -2,7 +2,8 @@
 export function forestPreview(project, manifest, id, tintAtlas) {
     const groups = new Map(project.groups.map(g => [g.uuid,g]));
     const cubes = new Map(project.elements.map(c => [c.uuid,c]));
-    const result = {...project,name:'foom_base_forest',groups:[],elements:[],outliner:[],textures:[]};
+    const {animations, animation_controllers, ...view} = project;
+    const result = {...view,name:'foom_base_forest',groups:[],elements:[],outliner:[],textures:[]};
     const colors = new Map();
     // Forest palette and neutral expression from CaterpillarModel / CaterpillarFaceModel.
     const tints = {

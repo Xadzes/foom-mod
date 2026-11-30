@@ -4,5 +4,6 @@
   "package": "com.foom.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": ["NaturalSpawnerMixin", "VillagerTradesMixin", "VillageStationMixin"],
+  "client": ["ModelPartVisualPoseMixin"],
   "injectors": { "defaultRequire": 1 }
 }

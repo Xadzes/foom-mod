@@ -5,6 +5,7 @@ import path from 'node:path';
 import {createHash, randomUUID} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {readModelTextures, visitProject} from './model-import.mjs';
+import {compileAnimations} from './animations.mjs';
 import {corners, radians, subtract as sub} from './model-math.mjs';
 
 const manifest = JSON.parse(fs.readFileSync('blockbench/manifest.json'));
@@ -108,9 +109,9 @@ function validateTexture(project, file) {
     atlas(['check'],embedded);
 }
 function convert(p, file=source) {
-    visitProject(p, file);
+    if (p.animations?.length) compileAnimations(p, file);
+    else visitProject(p, file);
     check(/^5\./.test(p.meta?.format_version) && p.meta.model_format==='free',source,'expected Blockbench 5 Generic Model');
-    check(!p.animation_controllers?.length && !p.animations?.length,source,'keyframes are unsupported');
     validateTexture(p,file);
     readModelTextures(p, file);
     const objects=new Map(), visited=new Set();

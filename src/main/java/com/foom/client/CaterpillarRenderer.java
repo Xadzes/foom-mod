@@ -2,6 +2,7 @@ package com.foom.client;
 
 import com.foom.entity.CaterpillarMotion;
 import com.foom.entity.CaterpillarSegmentPose;
+import com.foom.entity.CaterpillarHabits;
 import com.foom.Foom;
 import com.foom.entity.BoneGuardianFoom;
 import com.foom.entity.Caterpillar;
@@ -40,6 +41,9 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
     private final CaterpillarModel landSegment;
     private final BoneGuardianModel guardianModel;
     private final BoneGuardianModel guardianSlate;
+    private final VisualClips[] bodyClips;
+    private final VisualClips guardianClips;
+    private final VisualClips slateClips;
     private final CaterpillarOrganModel organs;
     private final CaterpillarMarkingsModel markings;
     private final ItemRenderer items;
@@ -49,15 +53,31 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
         super(context);
         var resources = context.getResourceManager();
         land = LandGeometry.load(resources);
-        model = CaterpillarModel.studio(LandGeometry.studio(resources, "foom"), LandGeometry.studio(resources, "face"),
-                LandGeometry.studio(resources, "traits"));
-        guardianModel = new BoneGuardianModel(LandGeometry.studio(resources, "guardian", "ash"));
+        var equipmentParts = LandGeometry.studio(resources, "foom");
+        var faceParts = LandGeometry.studio(resources, "face");
+        var traitsParts = LandGeometry.studio(resources, "traits");
+        model = CaterpillarModel.studio(equipmentParts, faceParts, traitsParts);
+        var guardianParts = LandGeometry.studio(resources, "guardian", "ash");
+        guardianModel = new BoneGuardianModel(guardianParts);
         boolean guardianVariants = resources.getResource(StudioVisuals.definition("guardian", "ash")).isPresent()
                 || resources.getResource(StudioVisuals.definition("guardian", "slate")).isPresent();
-        guardianSlate = guardianVariants ? new BoneGuardianModel(LandGeometry.studio(resources, "guardian", "slate"))
-                : guardianModel;
-        organs = new CaterpillarOrganModel(LandGeometry.studio(resources, "organs"));
-        markings = new CaterpillarMarkingsModel(LandGeometry.studio(resources, "markings"));
+        var slateParts = guardianVariants ? LandGeometry.studio(resources, "guardian", "slate") : guardianParts;
+        guardianSlate = guardianVariants ? new BoneGuardianModel(slateParts) : guardianModel;
+        var organParts = LandGeometry.studio(resources, "organs");
+        var markingParts = LandGeometry.studio(resources, "markings");
+        organs = new CaterpillarOrganModel(organParts);
+        markings = new CaterpillarMarkingsModel(markingParts);
+        bodyClips = java.util.stream.Stream.of(
+                VisualClips.load(resources, "land_head", land.head(), 1, CaterpillarRenderer::visualGroup),
+                VisualClips.load(resources, "land_segment", land.segment(), 1, CaterpillarRenderer::visualGroup),
+                VisualClips.load(resources, "foom", equipmentParts),
+                VisualClips.load(resources, "face", faceParts, 1, CaterpillarRenderer::visualGroup),
+                VisualClips.load(resources, "traits", traitsParts),
+                VisualClips.load(resources, "organs", organParts),
+                VisualClips.load(resources, "markings", markingParts)
+        ).filter(java.util.Objects::nonNull).toArray(VisualClips[]::new);
+        guardianClips = VisualClips.load(resources, "guardian", guardianParts);
+        slateClips = guardianVariants ? VisualClips.load(resources, "guardian", slateParts) : guardianClips;
         CaterpillarEquipmentRenderer.reload(resources);
         segmentPivot = land.segmentPivot();
         landHead = model.withLandParts(land.head());
@@ -75,6 +95,17 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
     @Override
     public void render(Caterpillar caterpillar, float yaw, float partialTick, PoseStack poses,
                        MultiBufferSource buffers, int light) {
+        var previous = VisualPose.current();
+        try {
+            beginClips(caterpillar, partialTick);
+            renderFoom(caterpillar, partialTick, poses, buffers, light);
+        } finally {
+            VisualPose.restore(previous);
+        }
+        super.render(caterpillar, yaw, partialTick, poses, buffers, light);
+    }
+
+    private void renderFoom(Caterpillar caterpillar, float partialTick, PoseStack poses, MultiBufferSource buffers, int light) {
         if (!caterpillar.isInvisible() || caterpillar.isCurrentlyGlowing()) {
             float camouflage = caterpillar.camouflage(partialTick);
             var texture = getTextureLocation(caterpillar);
@@ -215,7 +246,36 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                 poses.popPose();
             }
         }
-        super.render(caterpillar, yaw, partialTick, poses, buffers, light);
+    }
+
+    private void beginClips(Caterpillar foom, float partial) {
+        double seconds = (foom.tickCount + (double) partial) / 20;
+        if (foom instanceof BoneGuardianFoom guardian) {
+            var clips = guardian.getCoat() == BoneGuardianFoom.Coat.SLATE ? slateClips : guardianClips;
+            if (clips != null) clips.push(foom, 0, state(foom, partial), seconds);
+        } else if (bodyClips.length != 0) {
+            var state = state(foom, partial);
+            for (var clips : bodyClips) clips.push(foom, 0, state, seconds);
+        }
+    }
+
+    private static VisualClips.State state(Caterpillar foom, float partial) {
+        if (foom.isDeadOrDying()) return VisualClips.State.DYING;
+        if (foom.hurtTime > 0) return VisualClips.State.HURT;
+        if (foom.areHornsCharged()) return VisualClips.State.CHARGING;
+        if (foom.swinging || foom instanceof BoneGuardianFoom guardian && guardian.recoil(partial) > 0) {
+            return VisualClips.State.ATTACKING;
+        }
+        if (foom.habit() == CaterpillarHabits.Action.SLEEP) return VisualClips.State.SLEEPING;
+        if (foom.isInWater()) return VisualClips.State.SWIMMING;
+        if (!foom.onGround()) return VisualClips.State.AIRBORNE;
+        if (foom.isFoomSprinting()) return VisualClips.State.SPRINTING;
+        return foom.walkAnimation.speed(partial) > 0.05F ? VisualClips.State.MOVING : VisualClips.State.IDLE;
+    }
+
+    static boolean visualGroup(String path) {
+        return java.util.Arrays.stream(path.split("/"))
+                .noneMatch(name -> name.endsWith("_anchor") || name.equals("segment_front") || name.equals("segment_back"));
     }
 
     private static RenderType material(Caterpillar foom, ResourceLocation texture, float camouflage) {

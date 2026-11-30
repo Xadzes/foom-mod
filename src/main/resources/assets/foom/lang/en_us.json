@@ -318,6 +318,7 @@
   "foom.contract.goods.logs": "Logs",
   "block.foom.crystal_workbench": "Crystal Workbench",
   "block.foom.foom_crystal_ore": "Foom Crystal Ore",
+  "block.foom.ether_crystal_cluster": "Ether Crystal Cluster",
   "container.foom.crystal_workbench": "Crystal Workbench",
   "entity.minecraft.villager.foom.foom_master": "Foom Master",
   "item.foom.foom_crystal": "Foom Shard",

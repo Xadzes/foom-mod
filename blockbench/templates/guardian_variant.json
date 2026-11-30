@@ -1,0 +1,10 @@
+{
+  "parts": {},
+  "materials": {
+    "shell_0": {
+      "texture": "foom:textures/entity/bone_guardian.png",
+      "mode": "solid",
+      "tint": "white"
+    }
+  }
+}

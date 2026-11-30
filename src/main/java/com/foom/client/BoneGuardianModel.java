@@ -17,6 +17,7 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import org.joml.Matrix4f;
 
 final class BoneGuardianModel {
     static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID,
@@ -30,6 +31,7 @@ final class BoneGuardianModel {
 
     private final ModelPart root;
     private final ModelPart[] tail = new ModelPart[BoneGuardianTail.LINKS];
+    private final Matrix4f undoTailPose = new Matrix4f();
 
     BoneGuardianModel() {
         this(createLegacyModel());
@@ -248,14 +250,31 @@ final class BoneGuardianModel {
     }
 
     private void tail(PoseStack poses, VertexConsumer vertices, int light, int overlay, Palette palette, Motion motion) {
+        // Keep the stinger on the procedural trajectory while a gameplay projectile is being released.
+        var previous = VisualPose.current();
+        if (previous != null && (motion.charged || motion.recoil > 0)) VisualPose.suspend();
+        try {
+            drawTail(poses, vertices, light, overlay, palette, motion);
+        } finally {
+            if (VisualPose.current() != previous) VisualPose.restore(previous);
+        }
+    }
+
+    private void drawTail(PoseStack poses, VertexConsumer vertices, int light, int overlay, Palette palette, Motion motion) {
         var joint = BoneGuardianTail.base();
+        boolean connectedClip = false;
+        if (VisualPose.current() != null) {
+            for (ModelPart link : tail) connectedClip |= VisualPose.targets(link);
+        }
+        if (connectedClip) poses.pushPose();
         for (int index = 0; index < tail.length; index++) {
             var part = tail[index];
             float angle = BoneGuardianTail.angle(index, motion.age, motion.walking, motion.charged, motion.alert,
                     motion.recoil, motion.hurt, motion.collapse);
             part.setPos(0, joint.y(), joint.z());
             part.xRot = angle;
-            poses.pushPose();
+            if (!connectedClip) poses.pushPose();
+            else if (index > 0) poses.mulPose(undoTailPose);
             part.translateAndRotate(poses);
             if (index == tail.length - 1) {
                 draw(part, "mount", poses, vertices, light, overlay, palette.joint);
@@ -268,9 +287,15 @@ final class BoneGuardianModel {
                 draw(part, "plate", poses, vertices, light, overlay, palette.bone);
                 draw(part, "lip", poses, vertices, light, overlay, palette.shade);
             }
-            poses.popPose();
+            if (!connectedClip) poses.popPose();
+            else if (index < tail.length - 1) {
+                // Carry the visual delta to the next joint after cancelling this link's procedural transform.
+                undoTailPose.translation(part.x / 16, part.y / 16, part.z / 16)
+                        .rotateZYX(part.zRot, part.yRot, part.xRot).scale(part.xScale, part.yScale, part.zScale).invertAffine();
+            }
             joint = BoneGuardianTail.end(joint, index, angle);
         }
+        if (connectedClip) poses.popPose();
     }
 
     private static int dim(int color, float fraction) {

@@ -3,6 +3,7 @@ import {randomUUID} from 'node:crypto';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {readCube, readModelTextures, transformCube, visitProject} from './model-import.mjs';
+import {compileAnimations} from './animations.mjs';
 import {corners, radians, subtract, unit, zero} from './model-math.mjs';
 
 function requireThat(condition, context, message) {
@@ -20,6 +21,7 @@ function gameTexture(file, assets) {
 export function parseStudioProject(project, file, atlas, assets = 'src/main/resources/assets') {
     requireThat(project.meta?.model_format === 'free' && project.outliner?.length === 1 && project.outliner[0]?.uuid,
         file, 'expected a single Generic Model root');
+    if (project.animations?.length) compileAnimations(project,file);
     const textures = readModelTextures(project, file).map(texture => {
         const source = path.resolve(path.dirname(file), texture.path);
         const legacy = atlas && source === path.resolve(atlas.file)
@@ -53,7 +55,7 @@ export function parseStudioProject(project, file, atlas, assets = 'src/main/reso
                 .map(({direction,normal,vertices,texture})=>[direction,{normal,vertices,texture:textures[texture].game}]));
             parent.part.cubes.push({from:subtract(cube.from,parent.origin),to:subtract(cube.to,parent.origin),faces,quads});
         }
-    });
+    }, true);
     return root;
 }
 

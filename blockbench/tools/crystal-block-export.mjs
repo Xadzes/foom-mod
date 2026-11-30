@@ -1,0 +1,101 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {atomicWrite} from './art-files.mjs';
+import {faceNormal} from './crystal-preview.mjs';
+import {readCube, readModelTextures, transformCube, visitProject} from './model-import.mjs';
+import {compose, localTransform, radians, subtract, transformPoint, zero} from './model-math.mjs';
+
+const [,,source, id, destination, ...flags] = process.argv;
+if (!source || !/^[a-z][a-z0-9_]*$/.test(id ?? '') || !destination || !flags.every(flag => flag === '--check')) {
+    throw new Error('Usage: node blockbench/tools/crystal-block-export.mjs input.bbmodel block_id assets/foom [--check]');
+}
+
+const project = JSON.parse(fs.readFileSync(source,'utf8'));
+const textures = readModelTextures(project,source);
+if (textures.length !== 4) throw new Error('Expected crystal, rock and their two matching emissive textures in order');
+for (let i = 0; i < 2; i++) {
+    if (textures[i].width !== textures[i+2].width || textures[i].height !== textures[i+2].height) {
+        throw new Error('Emissive PNG size must match its base layer');
+    }
+}
+const materials = ['crystal_base','rock_base','crystal_emissive','rock_emissive'];
+const faces = [[],[]];
+function add(texture, points, uv, context) {
+    if (!faces[texture] || ![3,4].includes(points.length) || points.some(point =>
+        point.some(value => !Number.isFinite(value) || value < -1e-6 || value > 16+1e-6))
+        || uv.some(point => point.some(value => !Number.isFinite(value) || value < 0 || value > 1))) {
+        throw new Error(context+': expected a triangle or quad within the block and its base atlas');
+    }
+    faces[texture].push({points,uv,normal:faceNormal(points)});
+}
+
+visitProject(project,source,{
+    group(group,node,parent) {
+        const origin = group.origin;
+        const local = localTransform(subtract(origin,parent?.origin ?? zero),radians(group.rotation ?? zero));
+        return {origin,matrix:parent ? compose(parent.matrix,local) : local};
+    },
+    element(element,parent,context) {
+        if (element.type === 'mesh') {
+            const local = localTransform(subtract(element.origin,parent?.origin ?? zero),radians(element.rotation ?? zero));
+            const matrix = parent ? compose(parent.matrix,local) : local;
+            for (const face of Object.values(element.faces)) {
+                const texture = textures[face.texture];
+                if (!texture) throw new Error(context+': missing mesh texture');
+                add(face.texture,face.vertices.map(key => transformPoint(matrix,element.vertices[key])),
+                    face.vertices.map(key => [face.uv[key][0]/texture.uvWidth,face.uv[key][1]/texture.uvHeight]),context);
+            }
+        } else {
+            const cube = readCube(element,textures,context);
+            for (const face of transformCube(cube,parent?.origin ?? zero,parent?.matrix,textures,context)) {
+                add(face.texture,face.vertices.map(vertex => vertex.position),face.vertices.map(vertex => vertex.uv),context);
+            }
+        }
+    }
+});
+if (faces.some(list => !list.length)) throw new Error('Missing crystal or rock geometry');
+
+const rounded = value => Math.round(value*1e7)/1e7;
+const obj = ['mtllib '+id+'.mtl'];
+const mtl = [];
+let index = 1;
+for (const [i,material] of materials.entries()) {
+    const overlay = i >= 2;
+    obj.push('o '+material,'usemtl '+material);
+    mtl.push('newmtl '+material,'Ka '+(overlay ? '1 1 1' : '0 0 0'),'Kd 1 1 1','map_Kd #'+material,'');
+    for (const {points,uv,normal} of faces[i%2]) {
+        for (let vertex = 0; vertex < points.length; vertex++) {
+            const point = points[vertex].map((value,axis) => rounded(value/16+(overlay ? normal[axis]/4096 : 0)));
+            obj.push('v '+point.join(' '),'vt '+rounded(uv[vertex][0])+' '+rounded(1-uv[vertex][1]),
+                'vn '+normal.map(rounded).join(' '));
+        }
+        obj.push('f '+points.map((_,i) => [index+i,index+i,index+i].join('/')).join(' '));
+        index += points.length;
+    }
+}
+
+const json = value => JSON.stringify(value,null,2)+'\n';
+const resources = new Map([
+    ['blockstates/'+id+'.json',json({variants:{'':{model:'foom:block/'+id}}})],
+    ['models/block/'+id+'.json',json({
+        loader:'neoforge:obj', model:'foom:models/block/'+id+'.obj', automatic_culling:false, flip_v:true,
+        emissive_ambient:true, render_type:'minecraft:cutout', ambientocclusion:false,
+        textures:{particle:'foom:block/'+id+'/rock_base',
+            ...Object.fromEntries(materials.map(material => [material,'foom:block/'+id+'/'+material]))}
+    })],
+    ['models/block/'+id+'.obj',obj.join('\n')+'\n'],
+    ['models/block/'+id+'.mtl',mtl.join('\n')]
+]);
+for (let i = 0; i < materials.length; i++) {
+    resources.set('textures/block/'+id+'/'+materials[i]+'.png',fs.readFileSync(
+        path.resolve(path.dirname(source),textures[i].path)));
+}
+for (const [file,data] of resources) {
+    const target = path.join(destination,file);
+    if (flags.includes('--check')) {
+        if (!fs.readFileSync(target).equals(Buffer.from(data))) throw new Error(file+': generated block resource is stale');
+    } else {
+        atomicWrite(target,data);
+    }
+}
+console.log(id+': '+faces.flat().length+' base faces plus emissive overlays');

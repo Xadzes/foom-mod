@@ -32,6 +32,10 @@ public final class TurretItemRenderer extends BlockEntityWithoutLevelRenderer {
         model.reload(resourceManager);
     }
 
+    static void refreshExisting(ResourceManager resources) {
+        if (instance != null) instance.onResourceManagerReload(resources);
+    }
+
     @Override
     public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack poses,
                              MultiBufferSource buffers, int light, int overlay) {

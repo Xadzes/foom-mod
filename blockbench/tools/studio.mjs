@@ -249,6 +249,7 @@ function items(checkOnly) {
     const capture=read('build/blockbench/studio-items.json');
     for(const [name,relative] of Object.entries(catalog.itemProjects)) {
         const source=capture[name], file='blockbench/'+relative;
+        if (!source) continue;
         const vertices=source.quads.flatMap(quad=>quad.map(v=>({
             ...v,u:v.u/source.width,v:v.v/source.height,tint:0xFFFFFF,atlas:source.texture
         })));

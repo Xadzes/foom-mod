@@ -15,6 +15,7 @@ import com.foom.item.CrystalTurretItem;
 import com.foom.menu.CargoMenu;
 import com.foom.menu.EquipmentMenu;
 import com.foom.menu.TurretMenu;
+import com.foom.world.ClusterWorldgenConfig;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -136,6 +137,7 @@ public final class Foom {
     public Foom(IEventBus modBus, net.neoforged.fml.ModContainer container) {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, FoomClientConfig.SPEC);
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, FoomGeneticsConfig.SPEC);
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, ClusterWorldgenConfig.SPEC, "foom-clusters.toml");
         ENTITY_TYPES.register(modBus);
         com.foom.equipment.FoomEquipmentDefinitions.registerItems(ITEMS);
         ITEMS.register(modBus);

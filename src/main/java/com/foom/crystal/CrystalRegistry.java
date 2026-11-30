@@ -4,6 +4,7 @@ import com.foom.Foom;
 import com.foom.world.VillageStationPiece;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -21,6 +22,10 @@ public final class CrystalRegistry {
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Foom.MOD_ID);
     private static final DeferredRegister<StructurePieceType> PIECES =
             DeferredRegister.create(Registries.STRUCTURE_PIECE, Foom.MOD_ID);
+
+    public static final DeferredBlock<Block> ETHER_CLUSTER = BLOCKS.register("ether_crystal_cluster",
+            () -> new CrystalClusterBlock(BlockBehaviour.Properties.of().strength(1.5F).noOcclusion()
+                    .noLootTable().sound(SoundType.AMETHYST_CLUSTER)));
 
     public static final DeferredBlock<CrystalBeaconBlock> BEACON = BLOCKS.register("crystal_beacon",
             () -> new CrystalBeaconBlock(BlockBehaviour.Properties.of().strength(3.0F).noOcclusion()

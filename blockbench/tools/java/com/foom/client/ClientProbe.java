@@ -7,6 +7,7 @@ import com.foom.model.AttachmentPose;
 import com.foom.model.TurretRig;
 import com.google.gson.JsonArray;
 import com.foom.Foom;
+import com.foom.crystal.CrystalRegistry;
 import com.foom.entity.BoneGuardianFoom;
 import com.foom.entity.CaterpillarEyeShape;
 import com.foom.entity.CaterpillarGenome;
@@ -32,6 +33,7 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -50,7 +52,7 @@ public final class ClientProbe {
         return draw(sink -> part.render(new PoseStack(), sink, 0, 0, -1));
     }
 
-    private static List<float[]> draw(Consumer<VertexConsumer> render) {
+    static List<float[]> draw(Consumer<VertexConsumer> render) {
         List<float[]> vertices = new ArrayList<>();
         VertexConsumer sink = (VertexConsumer)Proxy.newProxyInstance(VertexConsumer.class.getClassLoader(),
                 new Class<?>[]{VertexConsumer.class}, (proxy, method, args) -> {
@@ -278,6 +280,7 @@ public final class ClientProbe {
         try {
             var renderer = event.getRenderer(Foom.CATERPILLAR.get());
             checkGuardianMaterials(renderer);
+            AnimationProbe.check(renderer, phase == 0);
             var model = Capture.field(renderer, "landHead");
             ModelPart root = (ModelPart)Capture.field(model, "root");
             try (var reader = Files.newBufferedReader(Path.of(System.getProperty("foom.probe.baseline")))) {
@@ -309,17 +312,48 @@ public final class ClientProbe {
         if (failure != null) throw new IllegalStateException("FOOM model probe failed", failure);
         if (client.getOverlay() != null) return;
         if (phase == 1) {
+            checkEtherCluster(client);
+            ItemProbe.check(client, false);
+            ItemProbe.installEdit();
+            phase = 5;
+            client.reloadResourcePacks().thenRun(() -> client.execute(() -> phase = 6));
+        } else if (phase == 6) {
+            ItemProbe.check(client, true);
             phase = 2;
             if (!client.getResourcePackRepository().removePack("file/foom-probe")) throw new AssertionError("missing test pack");
             client.reloadResourcePacks();
         } else if (phase == 3) {
+            ItemProbe.checkRestored(client);
             Files.writeString(Path.of("probe-result.txt"), "48 edited head and saddle vertices verified (translation, pivot, cube rotation and face UV rotation); original positions, normals and UVs restored\n"
                     + "Shared head and segment rendered for all forms and eye shapes\n"
                     + "One head leg pair and two segment leg pairs overlap their respective bellies\n"
                     + "All three turret muzzles and forward vector match the rendered hierarchy in four poses, including an edited nested barrel\n"
-                    + "Isolated Slate guardian: shared anatomy, independent plate, textures, alpha passes, tint and emissive layers; normals and winding verified\n");
+                    + "Isolated Slate guardian: shared anatomy, independent plate, textures, alpha passes, tint and emissive layers; normals and winding verified\n"
+                    + "Isolated clips: jaw loop and smooth state transition, articulated tail and one-shot turret mechanism; bindings restored after reload\n"
+                    + "3D item: seven display contexts and shared equipment geometry, edited in place and reloaded; flat item restored\n"
+                    + "Client-only turret resource edit refreshed the item renderer; packaged muzzle data stayed fixed\n");
             phase = 4;
             client.stop();
         }
+    }
+
+    private static void checkEtherCluster(Minecraft client) {
+        var state = CrystalRegistry.ETHER_CLUSTER.get().defaultBlockState();
+        var model = client.getBlockRenderer().getBlockModel(state);
+        var faces = model.getQuads(state, null, RandomSource.create(0));
+        var materials = new HashMap<String, Integer>();
+        String prefix = "foom:block/ether_crystal_cluster/";
+        for (var face : faces) {
+            String sprite = face.getSprite().contents().name().toString();
+            if (!sprite.startsWith(prefix)) throw new AssertionError("Unexpected cluster sprite " + sprite);
+            materials.merge(sprite.substring(prefix.length()), 1, Integer::sum);
+            int light = face.getVertices()[6];
+            if (light != (sprite.endsWith("_emissive") ? LightTexture.FULL_BRIGHT : 0)) {
+                throw new AssertionError("Wrong baked light for " + sprite + ": " + light);
+            }
+        }
+        if (!materials.equals(java.util.Map.of("crystal_base",112, "crystal_emissive",112,
+                "rock_base",138, "rock_emissive",138))) throw new AssertionError("Cluster OBJ face counts: " + materials);
+        System.out.println("FOOM ether cluster: 250 baked faces and 250 emissive overlays with four textures");
     }
 }

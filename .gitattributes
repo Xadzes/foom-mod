@@ -3,3 +3,6 @@
 # are changed when only line endings change.
 src/generated/**/.cache/* text eol=lf
 src/generated/**/*.json text eol=lf
+blockbench/blocks/crystals/**/*.bbmodel text eol=lf
+src/main/resources/assets/foom/blockstates/ether_crystal_cluster.json text eol=lf
+src/main/resources/assets/foom/models/block/ether_crystal_cluster.* text eol=lf

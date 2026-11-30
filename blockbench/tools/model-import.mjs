@@ -112,10 +112,10 @@ export function readModelTextures(project, file) {
     });
 }
 
-export function visitProject(project, file, handlers = {}) {
+export function visitProject(project, file, handlers = {}, allowClips = false) {
     requireThat(/^5\./.test(project.meta?.format_version) && ['free', 'modded_entity'].includes(project.meta?.model_format),
         file, 'expected a Blockbench 5 Generic Model or Modded Entity');
-    requireThat(!project.animation_controllers?.length && !project.animations?.length,
+    requireThat(!project.animation_controllers?.length && (allowClips || !project.animations?.length),
         file, 'animation data is unsupported by this importer');
     requireThat(Array.isArray(project.groups) && Array.isArray(project.elements)
         && Array.isArray(project.outliner) && project.outliner.length, file, 'missing groups, elements or outliner');

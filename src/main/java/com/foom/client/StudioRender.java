@@ -8,7 +8,19 @@ import net.minecraft.resources.ResourceLocation;
 
 /** Routes baked faces while procedural renderers continue passing a normal VertexConsumer. */
 record StudioRender(MultiBufferSource buffers, RenderType fallback, boolean outlined, float opacity,
-                    Colors colors) implements VertexConsumer {
+                    Colors colors, ResourceLocation previewFallback, Preview preview) implements VertexConsumer {
+    @FunctionalInterface
+    interface Preview {
+        VertexConsumer buffer(ResourceLocation texture, boolean layer);
+    }
+
+    StudioRender(MultiBufferSource buffers, RenderType fallback, boolean outlined, float opacity, Colors colors) {
+        this(buffers, fallback, outlined, opacity, colors, null, null);
+    }
+
+    static StudioRender preview(ResourceLocation fallback, Colors colors, Preview preview) {
+        return new StudioRender(null, null, false, 1, colors, fallback, preview);
+    }
     record Colors(int body, int glow, int eyes, int elemental) {
         static final Colors WHITE = new Colors(-1, -1, -1, -1);
 
@@ -22,14 +34,16 @@ record StudioRender(MultiBufferSource buffers, RenderType fallback, boolean outl
     }
 
     VertexConsumer fallbackBuffer() {
-        return buffers.getBuffer(fallback);
+        return preview == null ? buffers.getBuffer(fallback) : preview.buffer(previewFallback, false);
     }
 
     VertexConsumer baseBuffer(ResourceLocation texture, StudioMaterial.Mode mode) {
+        if (preview != null && texture != null) return preview.buffer(texture, false);
         return texture == null ? fallbackBuffer() : buffers.getBuffer(mode.renderType(texture, outlined, opacity < 1));
     }
 
     VertexConsumer layerBuffer(StudioMaterial.Layer layer) {
+        if (preview != null) return preview.buffer(layer.texture(), true);
         return buffers.getBuffer(layer.emissive() ? RenderType.entityTranslucentEmissive(layer.texture())
                 : RenderType.entityTranslucent(layer.texture()));
     }

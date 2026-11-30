@@ -135,7 +135,7 @@ test('canonical turret Box UV project retains all faces, named groups and three 
 test('turret bake accepts an edited pivot and protects the last valid result if a binding is moved', () => {
     const dir = path.join(work, 'turret-bake');
     const source = 'blockbench/equipment/turret/foom_turret.bbmodel';
-    for (const file of [source, turretPng, 'blockbench/tools/turret.mjs', 'blockbench/tools/model-import.mjs',
+    for (const file of [source, turretPng, 'blockbench/tools/turret.mjs', 'blockbench/tools/model-import.mjs', 'blockbench/tools/animations.mjs',
         'blockbench/tools/model-math.mjs']) {
         const copy = path.join(dir, file);
         fs.mkdirSync(path.dirname(copy), {recursive: true});

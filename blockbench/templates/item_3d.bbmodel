@@ -1,0 +1,243 @@
+{
+  "meta": {
+    "format_version": "5.0",
+    "model_format": "java_block",
+    "box_uv": false
+  },
+  "name": "item_3d",
+  "resolution": {
+    "width": 16,
+    "height": 16
+  },
+  "groups": [
+    {
+      "uuid": "e5010000-0000-4000-8000-000000000001",
+      "name": "root",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "visibility": true,
+      "export": true
+    },
+    {
+      "uuid": "e5010000-0000-4000-8000-000000000002",
+      "name": "item_body",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "visibility": true,
+      "export": true
+    },
+    {
+      "uuid": "e5010000-0000-4000-8000-000000000003",
+      "name": "item_anchor",
+      "origin": [
+        8,
+        11,
+        8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "visibility": true,
+      "export": true
+    }
+  ],
+  "elements": [
+    {
+      "uuid": "e5010000-0000-4000-8000-000000000004",
+      "name": "editable_cube",
+      "type": "cube",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "from": [
+        6,
+        6,
+        6
+      ],
+      "to": [
+        10,
+        10,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "down": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      },
+      "box_uv": false,
+      "export": true
+    }
+  ],
+  "outliner": [
+    {
+      "uuid": "e5010000-0000-4000-8000-000000000001",
+      "children": [
+        {
+          "uuid": "e5010000-0000-4000-8000-000000000002",
+          "children": [
+            "e5010000-0000-4000-8000-000000000004",
+            {
+              "uuid": "e5010000-0000-4000-8000-000000000003",
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "uuid": "e5010000-0000-4000-8000-000000000005",
+      "id": "0",
+      "name": "feather_glider.png",
+      "relative_path": "../../src/main/resources/assets/foom/textures/item/feather_glider.png",
+      "internal": false,
+      "mode": "link",
+      "uv_width": 16,
+      "uv_height": 16
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [
+        25,
+        40,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "ground": {
+      "translation": [
+        0,
+        2,
+        0
+      ],
+      "scale": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.8,
+        0.8
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        -45,
+        0
+      ],
+      "translation": [
+        1,
+        2,
+        0
+      ],
+      "scale": [
+        0.7,
+        0.7,
+        0.7
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        -40,
+        0
+      ],
+      "translation": [
+        0,
+        2,
+        0
+      ],
+      "scale": [
+        0.65,
+        0.65,
+        0.65
+      ]
+    }
+  }
+}

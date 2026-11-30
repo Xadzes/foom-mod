@@ -9,6 +9,10 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.neoforged.neoforge.client.model.geometry.IGeometryLoader;
 import net.neoforged.neoforge.client.event.sound.PlaySoundSourceEvent;
 import org.lwjgl.openal.AL;
 import org.lwjgl.openal.AL10;
@@ -17,6 +21,17 @@ import org.lwjgl.openal.SOFTSourceSpatialize;
 @EventBusSubscriber(modid = Foom.MOD_ID, value = Dist.CLIENT)
 public final class FoomClient {
     private FoomClient() {}
+
+    @SubscribeEvent
+    public static void registerGeometry(ModelEvent.RegisterGeometryLoaders event) {
+        IGeometryLoader<StudioItemGeometry> loader = (json, context) -> StudioItemGeometry.read(json);
+        event.register(ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, "studio_item"), loader);
+    }
+
+    @SubscribeEvent
+    public static void registerArtReload(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener((ResourceManagerReloadListener) TurretItemRenderer::refreshExisting);
+    }
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {

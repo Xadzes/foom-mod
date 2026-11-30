@@ -1,0 +1,16 @@
+{
+  "loader": "neoforge:obj",
+  "model": "foom:models/block/ether_crystal_cluster.obj",
+  "automatic_culling": false,
+  "flip_v": true,
+  "emissive_ambient": true,
+  "render_type": "minecraft:cutout",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "foom:block/ether_crystal_cluster/rock_base",
+    "crystal_base": "foom:block/ether_crystal_cluster/crystal_base",
+    "rock_base": "foom:block/ether_crystal_cluster/rock_base",
+    "crystal_emissive": "foom:block/ether_crystal_cluster/crystal_emissive",
+    "rock_emissive": "foom:block/ether_crystal_cluster/rock_emissive"
+  }
+}

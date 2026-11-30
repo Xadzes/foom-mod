@@ -87,6 +87,15 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
+        clusterSurvey {
+            server()
+            gameDirectory = layout.buildDirectory.dir(project.findProperty('clusterSurveyDir') ?: "cluster-survey")
+            loadedMods.set([gameTestMod])
+            programArgument '--nogui'
+            systemProperty 'foom.clusterSurvey', project.findProperty('clusterSurveyOrder') ?: 'forward'
+            jvmArgument '-Xmx2G'
+        }
+
         data {
             data()
             // example of overriding the workingDirectory set in configureEach above, uncomment if you want to use it
@@ -235,18 +244,22 @@ tasks.register('validateTurretModel', Exec) {
 tasks.named('validateTurretModel') { mustRunAfter 'importTurretModel' }
 
 tasks.register('checkFoomModelImport', Exec) {
-    commandLine 'node', '--test', 'blockbench/tools/model-import.test.mjs'
+    commandLine 'node', '--test', 'blockbench/tools/model-import.test.mjs', 'blockbench/tools/animations.test.mjs',
+            'blockbench/tools/art.test.mjs'
 }
 
-tasks.named('processResources') {
-    dependsOn 'importTurretModel'
-}
+// Builds consume the last checked bake. Artist imports publish source resources only after validation.
 
 def modelProbeMod = container(net.neoforged.moddevgradle.dsl.ModModel).create(mod_id) {
     sourceSet(sourceSets.main)
     sourceSet(sourceSets.modelTools)
 }
 neoForge.runs {
+    artClient {
+        client()
+        gameDirectory = layout.buildDirectory.dir('blockbench/art-client')
+        programArguments.addAll '--resourcePackDir', layout.buildDirectory.dir('blockbench').get().asFile.absolutePath
+    }
     modelProbe {
         client()
         gameDirectory = layout.buildDirectory.dir('blockbench/probe-client')
@@ -266,7 +279,15 @@ tasks.register('prepareFoomMaterialProbe', Exec) {
     dependsOn 'prepareFoomStudioProbe'
     commandLine 'node', 'blockbench/tools/material-probe.mjs'
 }
-tasks.named('runModelProbe') { dependsOn 'prepareFoomMaterialProbe' }
+tasks.register('prepareFoomAnimationProbe', Exec) {
+    dependsOn 'prepareFoomMaterialProbe'
+    commandLine 'node', 'blockbench/tools/animation-probe.mjs'
+}
+tasks.register('prepareFoomItemProbe', Exec) {
+    dependsOn 'prepareFoomAnimationProbe'
+    commandLine 'node', 'blockbench/tools/item-probe.mjs'
+}
+tasks.named('runModelProbe') { dependsOn 'prepareFoomItemProbe' }
 tasks.register('checkFoomGeometryParity', JavaExec) {
     dependsOn 'exportFoomModels'
     classpath = sourceSets.modelTools.runtimeClasspath
@@ -327,3 +348,26 @@ tasks.register('captureFoomStudioItems', JavaExec) {
     }
 }
 tasks.named('checkFoomStudioItems') { mustRunAfter 'previewFoomStudioItems' }
+
+tasks.register('prepareFoomArt', Exec) {
+    dependsOn 'captureFoomStudio', 'captureFoomStudioItems'
+    commandLine 'node', 'blockbench/tools/art.mjs', 'prepare'
+}
+tasks.register('captureFoomArtPreviews', JavaExec) {
+    dependsOn 'prepareFoomArt', modelToolsClasses
+    workingDir = layout.buildDirectory.dir('blockbench/art-stage').get().asFile
+    classpath = sourceSets.modelTools.runtimeClasspath
+    mainClass = 'com.foom.client.StudioPreviews'
+    args 'build/blockbench/studio-previews.json', '--art'
+}
+tasks.register('importFoomArt', Exec) {
+    group = 'foom art'
+    description = 'Validate and publish Blockbench geometry, materials, clips, items and previews.'
+    dependsOn 'captureFoomArtPreviews'
+    commandLine 'node', 'blockbench/tools/art.mjs', 'publish'
+}
+tasks.register('importFoomArtDefinitions', Exec) {
+    group = 'foom art'
+    commandLine 'node', 'blockbench/tools/art.mjs', 'additional'
+}
+tasks.named('runArtClient') { dependsOn 'importFoomArt' }

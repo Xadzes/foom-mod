@@ -26,6 +26,7 @@ public final class StudioItems {
         Path assets = Path.of("src/main/resources/assets");
         var itemPath = assets.resolve("foom/models/item/" + name + ".json");
         var model = JsonParser.parseString(Files.readString(itemPath)).getAsJsonObject();
+        if (model.has("loader") && model.get("loader").getAsString().equals("foom:studio_item")) return null;
         if (!model.get("parent").getAsString().equals("minecraft:item/generated")) {
             throw new IllegalArgumentException("Expected a generated-item material in " + itemPath);
         }
@@ -56,7 +57,10 @@ public final class StudioItems {
 
     public static void main(String[] args) throws Exception {
         var items = new LinkedHashMap<String, Item>();
-        for (int i = 1; i < args.length; i++) items.put(args[i], load(args[i]));
+        for (int i = 1; i < args.length; i++) {
+            Item item = load(args[i]);
+            if (item != null) items.put(args[i], item);
+        }
         var output = Path.of(args[0]);
         Files.createDirectories(output.getParent());
         Files.writeString(output, new Gson().toJson(items));

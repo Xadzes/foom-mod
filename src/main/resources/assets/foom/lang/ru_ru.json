@@ -318,6 +318,7 @@
   "foom.contract.goods.logs": "Древесина",
   "block.foom.crystal_workbench": "Кристальный верстак",
   "block.foom.foom_crystal_ore": "Руда кристалла фуума",
+  "block.foom.ether_crystal_cluster": "Эфирная друза",
   "container.foom.crystal_workbench": "Кристальный верстак",
   "entity.minecraft.villager.foom.foom_master": "Мастер фуумов",
   "item.foom.foom_crystal": "Осколок фуума",

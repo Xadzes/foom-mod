@@ -35,7 +35,7 @@ function nestExtraLeg(project) {
 }
 try {
     for(const file of ['blockbench/manifest.json','blockbench/tools/models.mjs','blockbench/tools/preview.mjs',
-        'blockbench/tools/model-import.mjs','blockbench/tools/model-math.mjs',
+        'blockbench/tools/model-import.mjs','blockbench/tools/model-math.mjs','blockbench/tools/animations.mjs',
         'blockbench/tools/Atlas.java',manifest.texture,manifest.originalAtlas,manifest.source,manifest.derived,
         'build/blockbench/baked.json']) copy(file);
     const original=fs.readFileSync(at(manifest.source),'utf8');

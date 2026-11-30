@@ -1,0 +1,227 @@
+{
+  "meta": {
+    "format_version": "5.0",
+    "model_format": "free",
+    "box_uv": false
+  },
+  "name": "animation_clip",
+  "resolution": {
+    "width": 16,
+    "height": 16
+  },
+  "groups": [
+    {
+      "uuid": "e5010000-0000-4000-8000-000000000001",
+      "name": "root",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "visibility": true,
+      "export": true
+    },
+    {
+      "uuid": "e5010000-0000-4000-8000-000000000002",
+      "name": "left_jaw",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "visibility": true,
+      "export": true
+    },
+    {
+      "uuid": "e5010000-0000-4000-8000-000000000003",
+      "name": "local_anchor",
+      "origin": [
+        0,
+        3,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "visibility": true,
+      "export": true
+    }
+  ],
+  "elements": [
+    {
+      "uuid": "e5010000-0000-4000-8000-000000000004",
+      "name": "editable_cube",
+      "type": "cube",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "from": [
+        -2,
+        -2,
+        -2
+      ],
+      "to": [
+        2,
+        2,
+        2
+      ],
+      "faces": {
+        "north": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "down": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      },
+      "box_uv": false,
+      "export": true
+    }
+  ],
+  "outliner": [
+    {
+      "uuid": "e5010000-0000-4000-8000-000000000001",
+      "children": [
+        {
+          "uuid": "e5010000-0000-4000-8000-000000000002",
+          "children": [
+            "e5010000-0000-4000-8000-000000000004",
+            {
+              "uuid": "e5010000-0000-4000-8000-000000000003",
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "uuid": "e5010000-0000-4000-8000-000000000005",
+      "id": "0",
+      "name": "feather_glider.png",
+      "relative_path": "../../src/main/resources/assets/foom/textures/item/feather_glider.png",
+      "internal": false,
+      "mode": "link",
+      "uv_width": 16,
+      "uv_height": 16
+    }
+  ],
+  "animations": [
+    {
+      "uuid": "e5010000-0000-4000-8000-000000000006",
+      "name": "jaw_idle",
+      "length": 1,
+      "loop": "loop",
+      "snapping": 20,
+      "animators": {
+        "e5010000-0000-4000-8000-000000000002": {
+          "type": "bone",
+          "name": "left_jaw",
+          "keyframes": [
+            {
+              "uuid": "e5010000-0000-4000-8000-000000000007",
+              "time": 0,
+              "channel": "rotation",
+              "interpolation": "linear",
+              "data_points": [
+                {
+                  "x": "0",
+                  "y": "0",
+                  "z": "0"
+                }
+              ]
+            },
+            {
+              "uuid": "e5010000-0000-4000-8000-000000000008",
+              "time": 0.5,
+              "channel": "rotation",
+              "interpolation": "linear",
+              "data_points": [
+                {
+                  "x": "25",
+                  "y": "0",
+                  "z": "0"
+                }
+              ]
+            },
+            {
+              "uuid": "e5010000-0000-4000-8000-000000000009",
+              "time": 1,
+              "channel": "rotation",
+              "interpolation": "linear",
+              "data_points": [
+                {
+                  "x": "0",
+                  "y": "0",
+                  "z": "0"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

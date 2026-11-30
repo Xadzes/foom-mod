@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {readCube, readModelTextures, visitProject} from './model-import.mjs';
+import {compileAnimations} from './animations.mjs';
 import {radians, subtract, zero, unit} from './model-math.mjs';
 
 const source = 'blockbench/equipment/turret/foom_turret.bbmodel';
@@ -8,6 +9,7 @@ const target = 'src/main/resources/assets/foom/anatomy/turret.json';
 const textureSource = 'blockbench/equipment/turret/foom_turret.png';
 const textureTarget = 'src/main/resources/assets/foom/textures/equipment/foom_turret.png';
 const model = JSON.parse(fs.readFileSync(source, 'utf8'));
+if (model.animations?.length) compileAnimations(model,source);
 const textures = readModelTextures(model, source);
 const relativeTexture = path.resolve(path.dirname(source), textures[0].path);
 if (textures.length !== 1 || relativeTexture !== path.resolve(textureSource)
@@ -52,7 +54,7 @@ visitProject(model, source, {
             faces: element.faces
         });
     }
-});
+}, true);
 if (!roots.turret || Object.keys(roots).length !== 1) throw new Error(source + ': expected a single turret root');
 for (const binding of [...requiredPaths, ...markerPaths]) {
     throw new Error(source + ': missing turret group ' + binding);

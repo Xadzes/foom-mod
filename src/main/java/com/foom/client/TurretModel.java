@@ -1,5 +1,6 @@
 package com.foom.client;
 
+import com.foom.entity.Caterpillar;
 import com.foom.model.TurretRig;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.geom.ModelPart;
@@ -9,9 +10,48 @@ import net.minecraft.resources.ResourceLocation;
 
 public final class TurretModel {
     private TurretGeometry geometry;
+    private VisualClips clips;
 
     public void reload(net.minecraft.server.packs.resources.ResourceManager resources) {
         geometry = TurretGeometry.load(resources);
+        clips = VisualClips.load(resources, "turret", geometry.root(), Caterpillar.MAX_BODY_SEGMENTS, TurretModel::visualGroup);
+    }
+
+    void renderMounted(PoseStack poses, MultiBufferSource buffers, int light, int overlay, float yaw, float pitch,
+                       String state, int energy, Caterpillar foom, int segment, float partialTick) {
+        if (clips == null) {
+            render(poses, buffers, light, overlay, yaw, pitch, state, energy);
+            return;
+        }
+        var previous = VisualPose.current();
+        try {
+            clips.push(foom, segment, clipState(state), (foom.tickCount + (double) partialTick) / 20);
+            render(poses, buffers, light, overlay, yaw, pitch, state, energy);
+        } finally {
+            VisualPose.restore(previous);
+        }
+    }
+
+    private static VisualClips.State clipState(String state) {
+        return switch (state) {
+            case "TRACKING" -> VisualClips.State.TRACKING;
+            case "CHARGING" -> VisualClips.State.CHARGING;
+            case "FIRING" -> VisualClips.State.FIRING;
+            case "COOLDOWN" -> VisualClips.State.COOLDOWN;
+            case "NO_ENERGY" -> VisualClips.State.NO_ENERGY;
+            case "DISABLED" -> VisualClips.State.DISABLED;
+            case "STANDBY" -> VisualClips.State.STANDBY;
+            default -> VisualClips.State.IDLE;
+        };
+    }
+
+    static boolean visualGroup(String path) {
+        if (path.equals("turret_anchor") || path.equals("rotating_base") || path.equals("rotating_base/head")) return false;
+        for (String side : new String[]{"left", "right", "center"}) {
+            String barrel = "rotating_base/head/barrel_" + side;
+            if (path.equals(barrel) || path.equals(barrel + "/muzzle_" + side)) return false;
+        }
+        return true;
     }
 
     public void render(PoseStack poses, MultiBufferSource buffers, int light, int overlay,
