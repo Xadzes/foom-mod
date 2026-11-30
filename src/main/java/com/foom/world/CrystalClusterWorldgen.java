@@ -36,7 +36,7 @@ public final class CrystalClusterWorldgen {
         var layout = new ClusterLayout(seed, variant.toString().hashCode(), settings);
         var pos = new BlockPos.MutableBlockPos();
         sites:
-        for (var site : layout.acceptedSites(chunk.getPos())) {
+        for (var site : layout.sites(chunk.getPos())) {
             for (var probe : layout.probes(site)) {
                 int surface = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, probe.x() & 15, probe.z() & 15);
                 int top = Math.min(probe.top(), surface - 4);

@@ -17,5 +17,9 @@ Project: FOOM Minecraft mod, Java 1.21.1, NeoForge, mod ID `foom`, package `com.
 - Clearly report changed files, behavior, test results, unresolved issues and any assumptions.
 - Do not rewrite the roadmap's priorities or mark features complete without the owner's confirmation.
 
+## Codex resource budget
+- Follow [`CODEX_BUDGET_RULES.md`](CODEX_BUDGET_RULES.md) for all subsequent tasks in this repository.
+- Use these limits to manage time, tool calls, and verification effort while continuing to meet all existing quality and testing requirements in this file.
+
 ## Gameplay priority
 The game is about **dangerous cargo deliveries, living modular caterpillar mounts, and satisfying progression**. Favor fun and reliable journeys over feature count.

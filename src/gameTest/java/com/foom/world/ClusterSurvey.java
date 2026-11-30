@@ -102,9 +102,9 @@ public final class ClusterSurvey {
             if (!local.isEmpty()) clusterChunks++;
             if (anyIron) ironChunks++;
             if (anyExposed) exposedChunks++;
-            List<ClusterLayout.Site> accepted = layout.acceptedSites(chunkPos);
-            sites += accepted.size();
-            for (var site : accepted) {
+            List<ClusterLayout.Site> searchAreas = layout.sites(chunkPos);
+            sites += searchAreas.size();
+            for (var site : searchAreas) {
                 probes:
                 for (var probe : layout.probes(site)) {
                     terrainProbes++;
@@ -122,8 +122,10 @@ public final class ClusterSurvey {
         Set<BlockPos> overloaded = new HashSet<>();
         int radius = settings.radius();
         for (BlockPos center : measured) {
+            var nearby = new ArrayList<BlockPos>();
             for (BlockPos other : centers) {
                 double squared = center.distSqr(other);
+                if (squared <= 4*radius*radius) nearby.add(other);
                 if (squared == 0) continue;
                 nearest = Math.min(nearest, squared);
                 if (squared < settings.spacing()*settings.spacing()
@@ -132,7 +134,7 @@ public final class ClusterSurvey {
             for (BlockPos scan : BlockPos.betweenClosed(center.offset(-radius,-radius,-radius),
                     center.offset(radius,radius,radius))) {
                 if (scan.distSqr(center) > radius*radius || !checked.add(scan.immutable())) continue;
-                if (centers.stream().filter(point -> scan.distSqr(point) <= radius*radius)
+                if (nearby.stream().filter(point -> scan.distSqr(point) <= radius*radius)
                         .limit(settings.density()+1L).count() > settings.density()) overloaded.add(scan.immutable());
             }
         }
@@ -148,6 +150,9 @@ public final class ClusterSurvey {
         report.put("nearest", Double.isFinite(nearest) ? Math.sqrt(nearest) : null);
         report.put("spacingViolations", spacingViolations);
         report.put("densityViolations", overloaded.size());
+        if (settings.density() == 2) {
+            report.put("continuousDensityViolations", violatingTriples(centers,new HashSet<>(measured),radius));
+        }
         report.put("unsupported", unsupported);
         report.put("placementOutsideCandidateList", unmatched);
         report.put("ironBlocks", iron);
@@ -156,6 +161,32 @@ public final class ClusterSurvey {
         report.put("chunksWithExposedIron", exposedChunks);
         report.put("clusterPositions", measured.stream().map(p -> List.of(p.getX(),p.getY(),p.getZ())).toList());
         return report;
+    }
+
+    private static int violatingTriples(List<BlockPos> centers, Set<BlockPos> sample, int radius) {
+        int count = 0;
+        int diameterSquared = 4*radius*radius;
+        for (int i = 0; i < centers.size(); i++) {
+            BlockPos a = centers.get(i);
+            for (int j = i+1; j < centers.size(); j++) {
+                BlockPos b = centers.get(j);
+                double ab = a.distSqr(b);
+                if (ab > diameterSquared) continue;
+                for (int k = j+1; k < centers.size(); k++) {
+                    BlockPos c = centers.get(k);
+                    double ac = a.distSqr(c), bc = b.distSqr(c);
+                    if (ac > diameterSquared || bc > diameterSquared
+                            || !(sample.contains(a) || sample.contains(b) || sample.contains(c))) continue;
+                    double longest = Math.max(ab,Math.max(ac,bc));
+                    // The enclosing sphere uses the longest side as diameter for an obtuse
+                    // triangle, otherwise its radius is the circumradius in the triangle plane.
+                    double radiusSquared = 2*longest >= ab+ac+bc ? longest/4
+                            : ab*ac*bc / (2*(ab*ac+ab*bc+ac*bc)-ab*ab-ac*ac-bc*bc);
+                    if (radiusSquared <= radius*radius) count++;
+                }
+            }
+        }
+        return count;
     }
 
     private static boolean adjacentToAir(Map<ChunkPos, ChunkAccess> chunks, BlockPos pos) {

@@ -1,5 +1,6 @@
 package com.foom.world;
 
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -44,20 +45,54 @@ public final class ClusterWorldgenChecks {
         var layout = new ClusterLayout(37121L, "foom:ether".hashCode(), SETTINGS);
         var first = new ChunkPos(-1, -1);
         var second = new ChunkPos(0, -1);
-        var one = layout.acceptedSites(first);
-        var two = layout.acceptedSites(second);
+        var one = layout.sites(first);
+        var two = layout.sites(second);
         var repeated = new ClusterLayout(37121L, "foom:ether".hashCode(), SETTINGS);
-        helper.assertTrue(two.equals(repeated.acceptedSites(second)) && one.equals(repeated.acceptedSites(first)),
+        helper.assertTrue(two.equals(repeated.sites(second)) && one.equals(repeated.sites(first)),
                 "reservations depended on query order");
         for (var site : one) {
             for (var probe : layout.probes(site)) {
                 for (int y : new int[]{probe.top(), probe.bottom()}) {
                     var boundary = new BlockPos(probe.x(), y, probe.z());
-                    helper.assertTrue(first.equals(new ChunkPos(boundary)) && boundary.distSqr(site.center()) <= 16,
+                    int dx = probe.x() - site.x(), dz = probe.z() - site.z();
+                    helper.assertTrue(first.equals(new ChunkPos(boundary))
+                                    && dx*dx + dz*dz <= ClusterLayout.SEARCH*ClusterLayout.SEARCH
+                                    && y >= SETTINGS.minY() && y <= SETTINGS.maxY(),
                             "candidate left its chunk or reservation sphere");
                 }
             }
         }
         helper.succeed();
+    }
+
+    @GameTest(template = "caterpillar_check")
+    public static void reservationEnvelopesKeepSpacingAndDensityAcrossChunks(GameTestHelper helper) {
+        var layout = new ClusterLayout(37121L, "foom:ether".hashCode(), SETTINGS);
+        var sites = new ArrayList<ClusterLayout.Site>();
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -2; z <= 2; z++) sites.addAll(layout.sites(new ChunkPos(x,z)));
+        }
+        helper.assertTrue(sites.size() > 3, "missing grid sites");
+        int spacingWithSearch = SETTINGS.spacing() + 2*ClusterLayout.SEARCH;
+        int diameterWithSearch = 2*(SETTINGS.radius()+ClusterLayout.SEARCH);
+        for (int a = 0; a < sites.size(); a++) {
+            for (int b = a+1; b < sites.size(); b++) {
+                int ab = horizontalSquared(sites.get(a),sites.get(b));
+                helper.assertTrue(ab >= spacingWithSearch*spacingWithSearch, "search areas can place too close");
+                if (ab > diameterWithSearch*diameterWithSearch) continue;
+                for (int c = b+1; c < sites.size(); c++) {
+                    int ac = horizontalSquared(sites.get(a),sites.get(c));
+                    int bc = horizontalSquared(sites.get(b),sites.get(c));
+                    helper.assertTrue(Math.max(ac,bc) > diameterWithSearch*diameterWithSearch,
+                            "three search areas can reach one density sphere");
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    private static int horizontalSquared(ClusterLayout.Site a, ClusterLayout.Site b) {
+        int x = a.x()-b.x(), z = a.z()-b.z();
+        return x*x+z*z;
     }
 }
