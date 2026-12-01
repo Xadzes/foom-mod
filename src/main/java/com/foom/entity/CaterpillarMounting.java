@@ -46,6 +46,10 @@ final class CaterpillarMounting {
         if (clientSide) {
             return InteractionResult.SUCCESS;
         }
+        if (caterpillar.isDancing()) {
+            caterpillar.dance().interrupt();
+        }
+        if (!caterpillar.onGround() && caterpillar.dance().consumesDanceFall()) return InteractionResult.CONSUME;
         if (!player.startRiding(caterpillar)) {
             return InteractionResult.PASS;
         }

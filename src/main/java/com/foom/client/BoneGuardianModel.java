@@ -167,6 +167,11 @@ final class BoneGuardianModel {
     }
 
     void head(PoseStack poses, VertexConsumer vertices, int light, int overlay, BoneGuardianFoom.Coat coat, Motion motion) {
+        head(poses,vertices,light,overlay,coat,motion,null);
+    }
+
+    void head(PoseStack poses, VertexConsumer vertices, int light, int overlay, BoneGuardianFoom.Coat coat, Motion motion,
+              java.util.function.Consumer<PoseStack> accessory) {
         var palette = coat == BoneGuardianFoom.Coat.SLATE ? SLATE : ASH;
         poses.pushPose();
         poses.translate(0, -motion.collapse * 0.36F, 0);
@@ -191,6 +196,7 @@ final class BoneGuardianModel {
             draw("eye_" + side, poses, vertices, eyeLight, overlay, dim(0xFFFF850D, eyeFade));
             draw("eye_core_" + side, poses, vertices, eyeLight, overlay, dim(0xFFFFBC43, eyeFade));
         }
+        if (accessory != null) accessory.accept(poses);
         poses.popPose();
         legs("fore_", poses, vertices, light, overlay, palette, motion);
         poses.popPose();

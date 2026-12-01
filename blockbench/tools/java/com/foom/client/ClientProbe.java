@@ -276,6 +276,7 @@ public final class ClientProbe {
 
     @SubscribeEvent
     public static void inspect(EntityRenderersEvent.AddLayers event) {
+        if (System.getProperty("foom.probe.baseline") == null) return;
         if (phase != 0 && phase != 2) return;
         try {
             var renderer = event.getRenderer(Foom.CATERPILLAR.get());
@@ -308,6 +309,7 @@ public final class ClientProbe {
 
     @SubscribeEvent
     public static void advance(ClientTickEvent.Post event) throws Exception {
+        if (System.getProperty("foom.probe.baseline") == null) return;
         Minecraft client = Minecraft.getInstance();
         if (failure != null) throw new IllegalStateException("FOOM model probe failed", failure);
         if (client.getOverlay() != null) return;

@@ -81,6 +81,16 @@ public record CaterpillarMotion(float swim, float stroke, float scan, float heal
         squat += rest * 0.24F;
         antennaPose += run * 0.27F + prep * 0.42F + springAir * 0.21F + pant * 0.56F;
         roll += run * walk * Mth.sin(phase) * 0.042F;
+        var dancing = mount.dancePose();
+        float danceAmount = dancing.amount(mount,partialTick);
+        if (danceAmount > 0) {
+            float beat = dancing.beat(dancing.age(mount,partialTick),dancing.kind() == DanceKind.FIGURE_EIGHT ? 11 : 18);
+            phase = Mth.lerp(danceAmount,phase,beat);
+            walk = Math.max(walk,danceAmount * (dancing.kind() == DanceKind.FIGURE_EIGHT ? 1 : 0.78F));
+            if (dancing.articulated()) pitch = 0;
+            if (dancing.kind() == DanceKind.CONGA) roll += 0.13F*danceAmount*Mth.sin(beat);
+            if (dancing.kind() == DanceKind.THE_WORM) squat += 0.08F*danceAmount;
+        }
         return new CaterpillarMotion(swim, stroke, pulse(mount.scannerPulseAge(partialTick), 24),
                 pulse(mount.healingPulseAge(partialTick), 20), glow, petting, pettingWave, wings, pitch, roll,
                 squat, rest, antennaPose, actionYaw, claw, bomb, dig, shock, walk, phase, pebble,

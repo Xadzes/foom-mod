@@ -23,6 +23,11 @@ public record CaterpillarSegmentPose(Vec3 origin, float yaw, Vec3 offset, Vec3 p
         float width = height * mount.genome().body().width;
         float length = height * mount.genome().body().length;
         float petRoll = segment == 0 ? 0.024F * motion.pettingWave() : 0;
+        var dance = mount.dancePose();
+        if (dance.articulated()) {
+            float pitch = (float)-Mth.atan2(facing.y,facing.horizontalDistance());
+            return new CaterpillarSegmentPose(position,yaw,Vec3.ZERO,Vec3.ZERO,pitch,0,width,height,length);
+        }
         if (guardian) {
             return new CaterpillarSegmentPose(position, yaw, Vec3.ZERO, Vec3.ZERO, 0,
                     motion.petting() > 0 ? petRoll : 0, width, height, length);

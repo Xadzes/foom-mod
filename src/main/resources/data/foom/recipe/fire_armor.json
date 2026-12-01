@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": ["IFI", "FCF", " M "],
+  "key": {
+    "I": {"item": "minecraft:iron_ingot"},
+    "F": {"item": "foom:fire_core"},
+    "C": {"item": "foom:foom_crystal"},
+    "M": {"item": "minecraft:emerald"}
+  },
+  "result": {"id": "foom:fire_armor", "count": 1}
+}

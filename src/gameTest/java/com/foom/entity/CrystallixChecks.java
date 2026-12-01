@@ -65,14 +65,15 @@ public final class CrystallixChecks {
             var settings = biome.value().getMobSettings();
             var foom = settings.getMobs(MobCategory.CREATURE).unwrap().stream()
                     .filter(entry -> entry.type == Foom.CATERPILLAR.get()).findFirst();
-            helper.assertTrue(foom.isPresent() && foom.get().getWeight().asInt() == 8
+            helper.assertTrue(foom.isPresent() && foom.get().getWeight().asInt() == com.foom.world.WildlifeConfig.foomWeight()
                             && foom.get().minCount == 1 && foom.get().maxCount == 1,
                     "Missing foom spawn for " + biome.unwrapKey().orElseThrow().location());
             for (var type : List.of(Foom.CRYSTALLIX.get(), Foom.FLYING_CRYSTALLIX.get())) {
                 var spawn = settings.getMobs(MobCategory.MONSTER).unwrap().stream()
                         .filter(entry -> entry.type == type).findFirst();
-                helper.assertTrue(spawn.isPresent() && spawn.get().getWeight().asInt() == 12
-                                && spawn.get().minCount == 1 && spawn.get().maxCount == 3,
+                boolean ground = type == Foom.CRYSTALLIX.get();
+                helper.assertTrue(spawn.isPresent() && spawn.get().getWeight().asInt() == (ground ? 24 : com.foom.world.WildlifeConfig.flyingWeight())
+                                && spawn.get().minCount == 1 && spawn.get().maxCount == (ground ? 3 : 1),
                         "Missing Crystallix group spawn for " + biome.unwrapKey().orElseThrow().location());
             }
         }

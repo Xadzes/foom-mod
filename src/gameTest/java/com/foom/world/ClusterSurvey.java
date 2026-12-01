@@ -37,6 +37,22 @@ public final class ClusterSurvey {
     public static void onStarted(ServerStartedEvent event) throws IOException {
         String order = System.getProperty("foom.clusterSurvey");
         if (order == null) return;
+        if (order.equals("wildlife") || order.equals("wildlife-guard-route")) {
+            WildlifeSurvey.start(event.getServer());
+            return;
+        }
+        if (order.equals("wildlife-config")) {
+            WildlifeSurvey.checkConfig(event.getServer());
+            return;
+        }
+        if (order.equals("fire") || order.equals("fire-reload")) {
+            FireClusterSurvey.run(event.getServer(), order.equals("fire-reload"));
+            return;
+        }
+        if (order.equals("ecology") || order.equals("ecology-reload")) {
+            CrystalEcologySurvey.run(event.getServer(), order.equals("ecology-reload"));
+            return;
+        }
         var server = event.getServer();
         var level = server.overworld();
         var positions = new ArrayList<ChunkPos>();

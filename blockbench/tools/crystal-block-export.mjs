@@ -2,12 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {atomicWrite} from './art-files.mjs';
 import {faceNormal} from './crystal-preview.mjs';
+import {pulseTexture} from './crystal-pulse.mjs';
 import {readCube, readModelTextures, transformCube, visitProject} from './model-import.mjs';
 import {compose, localTransform, radians, subtract, transformPoint, zero} from './model-math.mjs';
 
 const [,,source, id, destination, ...flags] = process.argv;
-if (!source || !/^[a-z][a-z0-9_]*$/.test(id ?? '') || !destination || !flags.every(flag => flag === '--check')) {
-    throw new Error('Usage: node blockbench/tools/crystal-block-export.mjs input.bbmodel block_id assets/foom [--check]');
+if (!source || !/^[a-z][a-z0-9_]*$/.test(id ?? '') || !destination
+    || !flags.every(flag => ['--check','--facing'].includes(flag))) {
+    throw new Error('Usage: node blockbench/tools/crystal-block-export.mjs input.bbmodel block_id assets/foom [--check] [--facing]');
 }
 
 const project = JSON.parse(fs.readFileSync(source,'utf8'));
@@ -75,8 +77,17 @@ for (const [i,material] of materials.entries()) {
 }
 
 const json = value => JSON.stringify(value,null,2)+'\n';
+const model = 'foom:block/'+id;
+const variants = flags.includes('--facing') ? {
+    'facing=up': {model},
+    'facing=down': {model,x:180},
+    'facing=north': {model,x:90},
+    'facing=east': {model,x:90,y:90},
+    'facing=south': {model,x:90,y:180},
+    'facing=west': {model,x:90,y:270}
+} : {'':{model}};
 const resources = new Map([
-    ['blockstates/'+id+'.json',json({variants:{'':{model:'foom:block/'+id}}})],
+    ['blockstates/'+id+'.json',json({variants})],
     ['models/block/'+id+'.json',json({
         loader:'neoforge:obj', model:'foom:models/block/'+id+'.obj', automatic_culling:false, flip_v:true,
         emissive_ambient:true, render_type:'minecraft:cutout', ambientocclusion:false,
@@ -87,8 +98,12 @@ const resources = new Map([
     ['models/block/'+id+'.mtl',mtl.join('\n')]
 ]);
 for (let i = 0; i < materials.length; i++) {
-    resources.set('textures/block/'+id+'/'+materials[i]+'.png',fs.readFileSync(
-        path.resolve(path.dirname(source),textures[i].path)));
+    const {path: texturePath, width, height} = textures[i];
+    const target = 'textures/block/'+id+'/'+materials[i]+'.png';
+    const bytes = fs.readFileSync(path.resolve(path.dirname(source),texturePath));
+    const pulse = i >= 2 ? pulseTexture(id,bytes,width,height) : null;
+    resources.set(target,pulse?.png ?? bytes);
+    if (pulse) resources.set(target+'.mcmeta',json(pulse.metadata));
 }
 for (const [file,data] of resources) {
     const target = path.join(destination,file);

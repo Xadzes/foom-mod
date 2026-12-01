@@ -225,17 +225,15 @@ public final class CaterpillarDefenseChecks {
         buildGuardianPlatform(helper, Blocks.GRASS_BLOCK);
         Caterpillar leader = helper.spawn(Foom.CATERPILLAR.get(), 4, 10, 4);
         keepStill(leader);
-        helper.assertTrue(spawnGuardianPairInDaylight(leader, level), "No valid guardian position found by the herd");
-        var pair = level.getEntitiesOfClass(BoneGuardianFoom.class, leader.getBoundingBox().inflate(8),
+        helper.assertTrue(spawnGuardianInDaylight(leader, level), "No valid guardian position found by the herd");
+        var guardians = level.getEntitiesOfClass(BoneGuardianFoom.class, leader.getBoundingBox().inflate(16),
                 candidate -> candidate.leader() == leader);
-        helper.assertTrue(pair.size() == 2 && pair.get(0).getCoat() != pair.get(1).getCoat()
-                && !pair.get(0).getBoundingBox().intersects(pair.get(1).getBoundingBox()),
-                "Natural spawn did not produce two separate guards in different colors");
-        for (var member : pair) keepStill(member);
-        var guardian = pair.stream().filter(member -> member.getCoat() == BoneGuardianFoom.Coat.SLATE).findFirst().orElseThrow();
+        helper.assertTrue(guardians.size() == 1, "The herd did not spawn exactly one guardian");
+        var guardian = guardians.getFirst();
+        guardian.setCoat(BoneGuardianFoom.Coat.SLATE);
         var saved = guardian.saveWithoutId(new CompoundTag());
-        helper.assertTrue(saved.hasUUID("HerdPartner") && !saved.getBoolean("GuardianPending"),
-                "A pair link was lost or a child requested another spawn");
+        helper.assertTrue(saved.hasUUID("HerdLeader") && !saved.hasUUID("HerdPartner") && !saved.getBoolean("GuardianPending"),
+                "The single guardian has invalid herd links");
         var restored = Foom.BONE_GUARDIAN_FOOM.get().create(level);
         restored.load(saved);
         helper.assertTrue(restored.getCoat() == BoneGuardianFoom.Coat.SLATE && restored.leader() == leader,
@@ -246,7 +244,7 @@ public final class CaterpillarDefenseChecks {
         saved.remove("GuardianCoat");
         restored.load(saved);
         helper.assertTrue(restored.getCoat() == BoneGuardianFoom.Coat.ASH, "A pre-coat save did not use the default appearance");
-        helper.assertTrue(!GuardianHerd.spawnNear(leader, level), "The herd produced a duplicate pair");
+        helper.assertTrue(!spawnGuardianInDaylight(leader, level), "The herd produced a second guardian");
         helper.assertTrue(guardian.getSegmentCount() == 1, "Wrong wild guardian segment count");
         keepStill(guardian);
         var enemy = helper.spawn(Foom.CRYSTALLIX.get(), 4, 10, 4);
@@ -266,16 +264,15 @@ public final class CaterpillarDefenseChecks {
     }
 
     @GameTest(template = TEMPLATE)
-    public static void guardianPairRequiresTwoUnobstructedPositions(GameTestHelper helper) {
+    public static void guardianRequiresAnUnobstructedPosition(GameTestHelper helper) {
         buildGuardianPlatform(helper, Blocks.STONE);
-        helper.setBlock(10, 9, 4, Blocks.GRASS_BLOCK);
         helper.setBlock(4, 9, 10, Blocks.GRASS_BLOCK);
         helper.setBlock(4, 11, 10, Blocks.STONE);
         var leader = helper.spawn(Foom.CATERPILLAR.get(), 4, 10, 4);
         keepStill(leader);
-        helper.assertTrue(!spawnGuardianPairInDaylight(leader, helper.getLevel())
-                && helper.getLevel().getEntitiesOfClass(BoneGuardianFoom.class, leader.getBoundingBox().inflate(8)).isEmpty(),
-                "A restricted site allowed half a pair or a guard inside blocks");
+        helper.assertTrue(!spawnGuardianInDaylight(leader, helper.getLevel())
+                && helper.getLevel().getEntitiesOfClass(BoneGuardianFoom.class, leader.getBoundingBox().inflate(16)).isEmpty(),
+                "A restricted site let a guardian spawn inside blocks");
         helper.succeed();
     }
 
@@ -308,7 +305,7 @@ public final class CaterpillarDefenseChecks {
         mob.setNoGravity(true);
     }
 
-    private static boolean spawnGuardianPairInDaylight(Caterpillar leader, net.minecraft.server.level.ServerLevel level) {
+    private static boolean spawnGuardianInDaylight(Caterpillar leader, net.minecraft.server.level.ServerLevel level) {
         long previousTime = level.getDayTime();
         try {
             level.setDayTime(6000);

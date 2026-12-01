@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [" C ", "CIC"],
+  "key": {
+    "C": {"item": "foom:ether_crystal"},
+    "I": {"item": "minecraft:iron_ingot"}
+  },
+  "result": {"id": "foom:ether_core", "count": 1}
+}

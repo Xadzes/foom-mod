@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=up": {
+      "model": "foom:block/fire_cluster"
+    },
+    "facing=down": {
+      "model": "foom:block/fire_cluster",
+      "x": 180
+    },
+    "facing=north": {
+      "model": "foom:block/fire_cluster",
+      "x": 90
+    },
+    "facing=east": {
+      "model": "foom:block/fire_cluster",
+      "x": 90,
+      "y": 90
+    },
+    "facing=south": {
+      "model": "foom:block/fire_cluster",
+      "x": 90,
+      "y": 180
+    },
+    "facing=west": {
+      "model": "foom:block/fire_cluster",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

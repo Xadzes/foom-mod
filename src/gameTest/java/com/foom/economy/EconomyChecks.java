@@ -1,6 +1,7 @@
 package com.foom.economy;
 
 import com.foom.Foom;
+import com.foom.crystal.CrystalRegistry;
 import com.foom.menu.CrystalWorkbenchMenu;
 import com.mojang.authlib.GameProfile;
 import java.util.ArrayList;
@@ -9,24 +10,31 @@ import java.util.OptionalInt;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.ShapedRecipe;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
@@ -186,6 +194,84 @@ public final class EconomyChecks {
         }
         helper.assertTrue(increased, "Fortune never increased crystal drops");
         helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void etherClusterCanBePlacedAndHarvested(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var block = CrystalRegistry.ETHER_CLUSTER.get();
+        var clusterItem = CrystalRegistry.ETHER_CLUSTER_ITEM.get();
+        var crystal = CrystalRegistry.ETHER_CRYSTAL.get();
+        helper.assertTrue(block.asItem() == clusterItem && crystal.getDefaultMaxStackSize() == 64,
+                "Invalid ether item registration");
+        CreativeModeTabs.tryRebuildTabContents(level.enabledFeatures(), false, level.registryAccess());
+        var tab = BuiltInRegistries.CREATIVE_MODE_TAB.get(ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, "foom"));
+        var tabItems = tab.getDisplayItems().stream().map(ItemStack::getItem).toList();
+        int clusterIndex = tabItems.indexOf(clusterItem);
+        helper.assertTrue(clusterIndex >= 0 && tabItems.indexOf(crystal) == clusterIndex + 1,
+                "Ether items are missing or not adjacent in the FOOM tab");
+
+        var relative = new BlockPos(2, 2, 2);
+        var pos = helper.absolutePos(relative);
+        helper.setBlock(relative.below(), Blocks.STONE);
+        helper.setBlock(relative, Blocks.AIR);
+        var player = new TestPlayer(helper);
+        player.setGameMode(GameType.SURVIVAL);
+        player.setPos(pos.getX() + 2.5, pos.getY(), pos.getZ() + 0.5);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(clusterItem));
+        var hit = new BlockHitResult(Vec3.atBottomCenterOf(pos), Direction.UP, pos.below(), false);
+        var placement = player.getMainHandItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+        helper.assertTrue(placement.consumesAction() && level.getBlockState(pos).is(block),
+                "The ether cluster item failed to place its block");
+
+        var pickaxe = new ItemStack(Items.WOODEN_PICKAXE);
+        var state = level.getBlockState(pos);
+        helper.assertTrue(state.is(BlockTags.MINEABLE_WITH_PICKAXE) && pickaxe.isCorrectToolForDrops(state)
+                        && !new ItemStack(Items.WOODEN_AXE).isCorrectToolForDrops(state),
+                "The ether cluster should require a pickaxe of any tier");
+        var enchantments = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT);
+        var silk = new ItemStack(Items.WOODEN_PICKAXE);
+        silk.enchant(enchantments.getHolderOrThrow(Enchantments.SILK_TOUCH), 1);
+        var fortune = new ItemStack(Items.WOODEN_PICKAXE);
+        fortune.enchant(enchantments.getHolderOrThrow(Enchantments.FORTUNE), 3);
+        boolean fortuneIncreased = false;
+        for (int attempt = 0; attempt < 64 && !fortuneIncreased; attempt++) {
+            var drops = state.getDrops(new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(pos))
+                    .withParameter(LootContextParams.TOOL, fortune));
+            helper.assertTrue(drops.size() == 1 && drops.getFirst().is(crystal)
+                            && drops.getFirst().getCount() >= 1 && drops.getFirst().getCount() <= 12,
+                    "Unexpected Fortune III drops");
+            fortuneIncreased = drops.getFirst().getCount() > 3;
+        }
+        helper.assertTrue(fortuneIncreased, "Fortune III never exceeded the normal loot range");
+
+        var drops = mineEtherCluster(helper, player, relative, pickaxe);
+        helper.assertTrue(drops.size() == 1 && drops.getFirst().is(crystal)
+                        && drops.getFirst().getCount() >= 1 && drops.getFirst().getCount() <= 3,
+                "Unenchanted pickaxes should get 1 to 3 ether crystals");
+        helper.setBlock(relative, block);
+        drops = mineEtherCluster(helper, player, relative, silk);
+        helper.assertTrue(drops.size() == 1 && drops.getFirst().is(clusterItem) && drops.getFirst().getCount() == 1,
+                "Silk Touch should drop only the ether cluster");
+        helper.setBlock(relative, block);
+        helper.assertTrue(mineEtherCluster(helper, player, relative, new ItemStack(Items.WOODEN_AXE)).isEmpty(),
+                "An axe must not harvest ether cluster loot");
+        helper.setBlock(relative, block);
+        player.setGameMode(GameType.CREATIVE);
+        helper.assertTrue(mineEtherCluster(helper, player, relative, silk).isEmpty(),
+                "Creative breaking must not drop items");
+        helper.succeed();
+    }
+
+    private static List<ItemStack> mineEtherCluster(GameTestHelper helper, TestPlayer player, BlockPos relative, ItemStack tool) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, tool);
+        var pos = helper.absolutePos(relative);
+        helper.assertTrue(player.gameMode.destroyBlock(pos) && helper.getLevel().getBlockState(pos).isAir(),
+                "The ether cluster was not broken");
+        var itemEntities = helper.getEntities(EntityType.ITEM, relative, 1);
+        var drops = itemEntities.stream().map(ItemEntity::getItem).toList();
+        itemEntities.forEach(ItemEntity::discard);
+        return drops;
     }
 
     private static final class TestPlayer extends FakePlayer {

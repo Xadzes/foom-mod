@@ -1,0 +1,18 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "textures": {
+    "particle": "foom:item/fire_armor"
+  },
+  "base": {
+    "parent": "minecraft:item/generated",
+    "textures": {
+      "layer0": "foom:item/fire_armor"
+    }
+  },
+  "perspectives": {
+    "fixed": {
+      "parent": "foom:item/fire_armor_mounted"
+    }
+  }
+}

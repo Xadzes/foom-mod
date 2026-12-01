@@ -4,6 +4,7 @@ import com.foom.Foom;
 import com.foom.world.VillageStationPiece;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -23,9 +24,15 @@ public final class CrystalRegistry {
     private static final DeferredRegister<StructurePieceType> PIECES =
             DeferredRegister.create(Registries.STRUCTURE_PIECE, Foom.MOD_ID);
 
-    public static final DeferredBlock<Block> ETHER_CLUSTER = BLOCKS.register("ether_crystal_cluster",
-            () -> new CrystalClusterBlock(BlockBehaviour.Properties.of().strength(1.5F).noOcclusion()
-                    .noLootTable().sound(SoundType.AMETHYST_CLUSTER)));
+    public static final DeferredBlock<Block> ETHER_CLUSTER = BLOCKS.register("ether_crystal_cluster", CrystalClusterBlock::new);
+    public static final DeferredItem<BlockItem> ETHER_CLUSTER_ITEM = ITEMS.registerSimpleBlockItem(ETHER_CLUSTER);
+    public static final DeferredItem<Item> ETHER_CRYSTAL = ITEMS.registerSimpleItem("ether_crystal");
+    public static final DeferredItem<Item> ETHER_CORE = ITEMS.registerSimpleItem("ether_core");
+
+    public static final DeferredBlock<Block> FIRE_CLUSTER = BLOCKS.register("fire_cluster", FireClusterBlock::new);
+    public static final DeferredItem<BlockItem> FIRE_CLUSTER_ITEM = ITEMS.registerSimpleBlockItem(FIRE_CLUSTER);
+    public static final DeferredItem<Item> FIRE_CRYSTAL = ITEMS.registerSimpleItem("fire_crystal");
+    public static final DeferredItem<Item> FIRE_CORE = ITEMS.registerSimpleItem("fire_core");
 
     public static final DeferredBlock<CrystalBeaconBlock> BEACON = BLOCKS.register("crystal_beacon",
             () -> new CrystalBeaconBlock(BlockBehaviour.Properties.of().strength(3.0F).noOcclusion()

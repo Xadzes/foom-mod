@@ -1,0 +1,18 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "textures": {
+    "particle": "foom:item/ether_boots"
+  },
+  "base": {
+    "parent": "minecraft:item/generated",
+    "textures": {
+      "layer0": "foom:item/ether_boots"
+    }
+  },
+  "perspectives": {
+    "fixed": {
+      "parent": "foom:item/ether_boots_mounted"
+    }
+  }
+}

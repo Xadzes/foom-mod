@@ -188,6 +188,30 @@ final class CaterpillarFaceModel {
 
     private record Eyes(Eye left, Eye right) {}
 
+    void danceGlasses(PoseStack poses, CaterpillarEyeShape shape, ModelPart glasses,
+                      VertexConsumer output, int light, int overlay) {
+        var pair = eyes.get(shape);
+        lens(poses,pair.left(),glasses.getChild("left_lens"),output,light,overlay);
+        lens(poses,pair.right(),glasses.getChild("right_lens"),output,light,overlay);
+        poses.pushPose();
+        poses.translate((pair.left().anchor().x+pair.right().anchor().x)/32.0,
+                (pair.left().anchor().y+pair.right().anchor().y)/32.0,
+                (pair.left().anchor().z+pair.right().anchor().z)/32.0+3.4/16);
+        poses.scale((pair.right().anchor().x-pair.left().anchor().x)/12.9F,1,1);
+        glasses.getChild("bridge").render(poses,output,light,overlay);
+        poses.popPose();
+    }
+
+    private static void lens(PoseStack poses, Eye eye, ModelPart lens,
+                             VertexConsumer output, int light, int overlay) {
+        poses.pushPose();
+        eye.anchor().translateAndRotate(poses);
+        eye.geometry().getChild("socket").translateAndRotate(poses);
+        poses.translate(0, 0, 0.92 / 16);
+        lens.render(poses,output,light,overlay);
+        poses.popPose();
+    }
+
     private record Eye(ModelPart anchor, ModelPart geometry) {
         void render(PoseStack poses, VertexConsumer buffer, int light, int overlay, int eyeLight,
                     CaterpillarEyeShape shape, int shell, int iris, boolean eclipse, boolean bombardier,

@@ -48,11 +48,13 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
     private final CaterpillarMarkingsModel markings;
     private final ItemRenderer items;
     private final net.minecraft.world.item.ItemStack pebble = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE);
+    private final CaterpillarDanceAccessories danceAccessories;
 
     public CaterpillarRenderer(EntityRendererProvider.Context context) {
         super(context);
         var resources = context.getResourceManager();
         land = LandGeometry.load(resources);
+        danceAccessories = new CaterpillarDanceAccessories(resources);
         var equipmentParts = LandGeometry.studio(resources, "foom");
         var faceParts = LandGeometry.studio(resources, "face");
         var traitsParts = LandGeometry.studio(resources, "traits");
@@ -123,7 +125,9 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
             Vec3 head = caterpillar.getPosition(partialTick);
             Vec3 firstSegment = caterpillar.getSegmentPosition(0, partialTick);
             float bodyRotation = -Mth.rotLerp(partialTick, caterpillar.yBodyRotO, caterpillar.yBodyRot);
-            float neckRotation = trailRotation(head, firstSegment, bodyRotation);
+            var dance = caterpillar.dancePose();
+            float neckRotation = dance.kind() == com.foom.entity.DanceKind.DISCO
+                    ? bodyRotation : trailRotation(head, firstSegment, bodyRotation);
             float lookRotation = -Mth.rotLerp(partialTick, caterpillar.yHeadRotO, caterpillar.yHeadRot);
             float lookOffset = Mth.wrapDegrees(lookRotation - neckRotation);
             float headTurn = Mth.clamp(lookOffset, -MAX_HEAD_TURN, MAX_HEAD_TURN);
@@ -155,9 +159,12 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                     ? RenderType.outline(BoneGuardianModel.TEXTURE) : RenderType.entityCutout(BoneGuardianModel.TEXTURE);
             var guardianVertex = guardian == null ? null : new StudioRender(buffers, guardianType, outlined, 1, colors);
             var guardianVisual = guardian != null && guardian.getCoat() == BoneGuardianFoom.Coat.SLATE ? guardianSlate : guardianModel;
+            boolean smoking = CaterpillarDanceAccessories.showsCigarette(caterpillar, partialTick);
+            var smoke = smoking ? danceAccessories.smoke(caterpillar, poses, partialTick) : null;
 
             poses.pushPose();
             poses.mulPose(Axis.YP.rotationDegrees(headRotation + motion.actionYaw() * Mth.RAD_TO_DEG));
+            if (caterpillar.isDancing()) poses.mulPose(Axis.XP.rotation(dance.headPitch(caterpillar,partialTick)));
             if (guardian == null) poses.translate(sway * Mth.sin(motion.gaitPhase(-1)), 0.0, 0.0);
             float headScale = Caterpillar.MODEL_SCALE * caterpillar.bodyScale();
             if (guardian == null) {
@@ -176,8 +183,24 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                 poses.translate(0, -pivot, 0);
             }
             poses.scale(headScale * caterpillar.genome().body().width, headScale, headScale);
+            VertexConsumer hat = caterpillar.isDancing()
+                    ? new StudioRender(buffers,material(caterpillar,CaterpillarDanceAccessories.FEDORA_TEXTURE,camouflage),
+                            outlined,opacity,colors) : null;
+            VertexConsumer glasses = hat == null ? null
+                    : new StudioRender(buffers,material(caterpillar,CaterpillarDanceAccessories.GLASSES_TEXTURE,camouflage),
+                            outlined,opacity,colors);
+            VertexConsumer cigarette = smoking
+                    ? new StudioRender(buffers, material(caterpillar, CaterpillarDanceAccessories.CIGARETTE_TEXTURE, camouflage),
+                            outlined, opacity, colors) : null;
             if (guardian != null) {
-                guardianVisual.head(poses, guardianVertex, light, overlay, guardian.getCoat(), guardianMotion);
+                guardianVisual.head(poses, guardianVertex, light, overlay, guardian.getCoat(), guardianMotion,
+                        hat == null ? null : headPose -> {
+                            danceAccessories.hat(headPose,land.head(),true,hat,light,overlay);
+                            danceAccessories.guardianGlasses(headPose,glasses,light,overlay);
+                            if (cigarette != null) {
+                                danceAccessories.cigarette(headPose, land.head(), true, false, cigarette, light, overlay, smoke);
+                            }
+                        });
                 CaterpillarEquipmentRenderer.renderSegment(model, land, caterpillar, EquipmentLayout.HEAD, poses,
                         buffers, equipmentVertex, light, overlay, partialTick);
             } else {
@@ -188,6 +211,14 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                 float antennaPitch = motion.antennaPitch(caterpillar.mood(), antennaSway);
                 landHead.renderHead(poses, skin, details, light, overlay, variant, traits, caterpillar.getEyeShape(),
                         caterpillar.genome(), caterpillar.mood(), antennaSway, antennaPitch, caterpillar.areHornsCharged(), motion);
+                if (hat != null) {
+                    danceAccessories.hat(poses,land.head(),false,hat,light,overlay);
+                    landHead.danceGlasses(poses,caterpillar.getEyeShape(),danceAccessories.glasses,glasses,light,overlay);
+                }
+                if (cigarette != null) {
+                    danceAccessories.cigarette(poses, land.head(), false, caterpillar.genome().supports(CaterpillarAbility.BOMBARDIER),
+                            cigarette, light, overlay, smoke);
+                }
                 if (caterpillar.genome().supports(CaterpillarAbility.GILLS)) organs.gills(poses, details.get(), light, overlay);
                 if (caterpillar.genome().supports(CaterpillarAbility.SCANNER)) {
                     poses.pushPose();

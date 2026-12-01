@@ -131,9 +131,9 @@ public final class BoneGuardianFoom extends Caterpillar {
         return tail.add(forward.normalize().scale(tip.z() * scale)).add(0, tip.y() * scale, 0);
     }
 
-    void joinHerd(Caterpillar leader, BoneGuardianFoom partner) {
+    void joinHerd(Caterpillar leader) {
         herdLeader = leader.getUUID();
-        herdPartner = partner.getUUID();
+        herdPartner = null;
     }
 
     @Nullable

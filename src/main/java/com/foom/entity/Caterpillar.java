@@ -116,8 +116,15 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     private final CaterpillarAudio audio = new CaterpillarAudio();
     private CaterpillarHabits habits;
     private Vec3 autonomousFlightInput;
-    private boolean guardianPending;
+    private java.util.UUID naturalHerdLeader;
+    private int pendingHerdChecks;
+    private boolean pendingLocalHerd;
+    private long nextHerdCheck;
     private boolean applyingCheckedMovement;
+    private static final EntityDataAccessor<CompoundTag> DANCE =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.COMPOUND_TAG);
+    private CaterpillarDance dancer;
+    private CaterpillarDancePose dancePose = CaterpillarDancePose.NONE;
     private boolean appearanceInitialized;
     private CaterpillarGenome genome = CaterpillarGenome.LEGACY;
     private int pendingNaturalPackSize;
@@ -204,10 +211,11 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
         setSegmentCounts(MIN_BODY_SEGMENTS, maxSegments);
         if (variant != null) {
             setAppearance(variant, CaterpillarAppearance.randomTraits(getRandom()));
-            if (getType() == Foom.CATERPILLAR.get()
+            if (getType() == Foom.CATERPILLAR.get() && naturalHerdLeader == null
                     && (spawnType == MobSpawnType.NATURAL || spawnType == MobSpawnType.CHUNK_GENERATION)) {
-                guardianPending = getRandom().nextInt(20) == 0;
                 pendingNaturalPackSize = CaterpillarPack.roll(getRandom());
+                pendingHerdChecks = 3;
+                pendingLocalHerd = spawnType == MobSpawnType.CHUNK_GENERATION;
             }
             if (getType() == Foom.CATERPILLAR.get()) {
                 setEyeShape(CaterpillarEyeShape.random(getRandom()));
@@ -243,17 +251,18 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
         builder.define(HABIT_STARTED, 0L);
         builder.define(TEMPERAMENT, (byte) -1);
         builder.define(PEBBLE, BlockPos.ZERO);
+        builder.define(DANCE, new CompoundTag());
     }
 
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         CaterpillarSaveData.write(this, tag);
-        if (guardianPending) {
-            tag.putBoolean("GuardianPending", true);
-        }
-        if (pendingNaturalPackSize > 0) {
+        if (naturalHerdLeader != null && !isTame()) tag.putUUID("NaturalHerdLeader", naturalHerdLeader);
+        if (pendingHerdChecks > 0) {
             tag.putInt("NaturalPackSize", pendingNaturalPackSize);
+            tag.putInt("NaturalHerdChecks", pendingHerdChecks);
+            tag.putBoolean("NaturalLocalHerd", pendingLocalHerd);
         }
         defense.save(tag);
     }
@@ -265,8 +274,10 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
         if (tag.contains("Health", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC)) {
             setHealth(tag.getFloat("Health"));
         }
-        guardianPending = !(this instanceof BoneGuardianFoom) && tag.getBoolean("GuardianPending");
+        naturalHerdLeader = tag.hasUUID("NaturalHerdLeader") ? tag.getUUID("NaturalHerdLeader") : null;
         pendingNaturalPackSize = tag.getInt("NaturalPackSize");
+        pendingHerdChecks = net.minecraft.util.Mth.clamp(tag.getInt("NaturalHerdChecks"), 0, 3);
+        pendingLocalHerd = tag.getBoolean("NaturalLocalHerd") || tag.getBoolean("NaturalChunkHerd");
         defense.load(tag);
     }
 
@@ -338,6 +349,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
         float before = getHealth();
         boolean applied = super.hurt(source, amount);
         if (applied && level() instanceof ServerLevel level) {
+            dance().interrupt();
             habits().interrupt(false);
             abilities.onHurt(level, source);
         }
@@ -361,6 +373,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         super.onSyncedDataUpdated(accessor);
+        if (DANCE.equals(accessor)) dancePose = CaterpillarDancePose.read(entityData.get(DANCE));
         if (GENOME.equals(accessor)) {
             genome = CaterpillarGenome.load(entityData.get(GENOME));
             refreshDimensions();
@@ -483,11 +496,13 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(1, new CaterpillarDefense.Movement(this));
+        goalSelector.addGoal(1, dance());
         if (!(this instanceof BoneGuardianFoom)) {
             goalSelector.addGoal(2, new net.minecraft.world.entity.ai.goal.BreedGoal(this, 1));
             goalSelector.addGoal(2, habits());
             goalSelector.addGoal(2, new CaterpillarFlight.Wander(this));
             goalSelector.addGoal(3, new CaterpillarFollowOwner.GoalImpl(this));
+            goalSelector.addGoal(3, new GuardianHerd.Follow(this, this::naturalHerdAnchor));
         }
         if (this instanceof BoneGuardianFoom guardian) {
             goalSelector.addGoal(2, new GuardianHerd.Follow(guardian));
@@ -534,6 +549,12 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     @Override
     public boolean isFood(ItemStack stack) {
         return false;
+    }
+
+    @Override
+    protected boolean shouldDropLoot() {
+        // The crystal is present before adulthood, too.
+        return true;
     }
 
     @Override
@@ -654,6 +675,10 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
 
     @Override
     public void travel(Vec3 input) {
+        if (level() instanceof ServerLevel && dancer != null && dancer.travel()) {
+            calculateEntityAnimation(false);
+            return;
+        }
         if (autonomousFlightInput != null && !isVehicle() && CaterpillarFlight.eligible(this)) {
             CaterpillarFlight.move(this, autonomousFlightInput);
             calculateEntityAnimation(false);
@@ -797,6 +822,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
 
     @Override
     public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
+        if (dancer != null && dancer.consumesDanceFall()) return false;
         if (CaterpillarTraversalUpgrades.mountedFlight(this) && !abilities.springMotion()) {
             return false;
         }
@@ -859,17 +885,8 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
         // Sample after vanilla movement so server actions and client rendering see the updated body.
         body.tick();
         if (level() instanceof ServerLevel serverLevel) {
-            if (pendingNaturalPackSize > 0) {
-                int packSize = pendingNaturalPackSize;
-                pendingNaturalPackSize = 0;
-                CaterpillarNaturalHerd.trySpawn(this, serverLevel, packSize);
-            }
-            if (guardianPending) {
-                guardianPending = false;
-                if (!isTame() && isAlive() && serverLevel.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)) {
-                    GuardianHerd.tryNaturalPair(this, serverLevel);
-                }
-            }
+            if (dancer != null) dancer.afterTick();
+            if (pendingHerdChecks > 0 && serverLevel.getGameTime() >= nextHerdCheck) tickNaturalHerd(serverLevel);
             if (!isNoAi() && isAlive()) {
                 defense.tick(serverLevel);
             } else if (!isAlive() && areHornsCharged()) {
@@ -887,7 +904,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
                 stamina.tick(serverLevel);
                 equipment.tick(serverLevel);
             }
-            if (isAlive() && !isNoAi() && !(this instanceof BoneGuardianFoom)) habits().observe(serverLevel);
+            if (isAlive() && !isNoAi() && !isDancing() && !(this instanceof BoneGuardianFoom)) habits().observe(serverLevel);
             audio.tickAmbient(this, serverLevel.getGameTime());
             if (getControllingPassenger() instanceof Player rider) {
                 digging.tick(this, serverLevel, rider);
@@ -910,12 +927,54 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
         return body.segmentPosition(segment, partialTick);
     }
 
+    CaterpillarDance dance() {
+        if (dancer == null) dancer = new CaterpillarDance(this);
+        return dancer;
+    }
+
+    public CaterpillarDancePose dancePose() { return dancePose; }
+    public boolean isDancing() { return dancePose != null && dancePose.kind() != DanceKind.NONE; }
+    void setDancePose(CaterpillarDancePose pose) { entityData.set(DANCE,pose.write()); }
+
+    boolean inDanceCombat() {
+        return getTarget() != null && getTarget().isAlive() || defense.hasThreat() || areHornsCharged();
+    }
+
     void resetTrailHistory() {
         body.resetTrail();
     }
 
-    void clearPendingNaturalPack() {
-        pendingNaturalPackSize = 0;
-        guardianPending = false;
+    void initializeHerdPose() {
+        body.initializeSpawnPose();
+    }
+
+    void joinNaturalHerd(Caterpillar leader) {
+        if (!(this instanceof BoneGuardianFoom)) naturalHerdLeader = leader.getUUID();
+    }
+
+    void useLocalHerdBudget() {
+        pendingLocalHerd = true;
+    }
+
+    private LivingEntity naturalHerdAnchor() {
+        if (!isTame() && naturalHerdLeader != null && level() instanceof ServerLevel server
+                && server.getEntity(naturalHerdLeader) instanceof Caterpillar leader && !leader.isTame()) return leader;
+        return null;
+    }
+
+    private void tickNaturalHerd(ServerLevel level) {
+        if (isTame() || !isAlive() || !level.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING) || pendingNaturalPackSize < 1) {
+            pendingHerdChecks = 0;
+            return;
+        }
+        var result = CaterpillarNaturalHerd.trySpawn(this, level,
+                Math.min(com.foom.world.WildlifeConfig.maxHerd(), pendingNaturalPackSize),
+                pendingLocalHerd, --pendingHerdChecks == 0);
+        if (result == CaterpillarNaturalHerd.Result.SETTLED) pendingHerdChecks = 0;
+        if (result == CaterpillarNaturalHerd.Result.BLOCKED_LEADER && pendingHerdChecks == 0) {
+            com.foom.world.WildlifeSpawnDiagnostics.count("herd.discarded_leaders");
+            discard();
+        }
+        nextHerdCheck = level.getGameTime() + 30;
     }
 }

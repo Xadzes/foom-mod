@@ -2,6 +2,7 @@ package com.foom;
 
 import com.foom.contract.ContractNetwork;
 import com.foom.contract.SealedCargo;
+import com.foom.crystal.CrystalRegistry;
 import com.foom.economy.FoomEconomy;
 import com.foom.entity.BoneGuardianFoom;
 import com.foom.entity.Caterpillar;
@@ -16,13 +17,15 @@ import com.foom.menu.CargoMenu;
 import com.foom.menu.EquipmentMenu;
 import com.foom.menu.TurretMenu;
 import com.foom.world.ClusterWorldgenConfig;
+import com.foom.world.CrystalClusterWorldgen;
+import java.util.List;
+import java.util.Map;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.SpawnPlacementTypes;
-import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
@@ -57,9 +60,19 @@ public final class Foom {
             CREATIVE_TABS.register("foom", () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.foom"))
                     .icon(() -> new ItemStack(FoomEconomy.FOOM_CRYSTAL.get()))
-                    .displayItems((parameters, output) -> BuiltInRegistries.ITEM.entrySet().stream()
-                            .filter(entry -> MOD_ID.equals(entry.getKey().location().getNamespace()))
-                            .forEach(entry -> output.accept(entry.getValue())))
+                    .displayItems((parameters, output) -> {
+                        var legacyOre = FoomEconomy.FOOM_CRYSTAL_ORE_ITEM.get();
+                        var elementalItems = List.of(CrystalRegistry.ETHER_CLUSTER_ITEM.get(),
+                                CrystalRegistry.ETHER_CRYSTAL.get(), CrystalRegistry.ETHER_CORE.get(),
+                                CrystalRegistry.FIRE_CRYSTAL.get(), CrystalRegistry.FIRE_CORE.get(),
+                                CrystalRegistry.FIRE_CLUSTER_ITEM.get());
+                        BuiltInRegistries.ITEM.entrySet().stream()
+                                .filter(entry -> MOD_ID.equals(entry.getKey().location().getNamespace()))
+                                .map(Map.Entry::getValue)
+                                .filter(item -> item != legacyOre && !elementalItems.contains(item))
+                                .forEach(output::accept);
+                        elementalItems.forEach(output::accept);
+                    })
                     .build());
 
     public static final DeferredHolder<EntityType<?>, EntityType<Caterpillar>> CATERPILLAR =
@@ -137,7 +150,10 @@ public final class Foom {
     public Foom(IEventBus modBus, net.neoforged.fml.ModContainer container) {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, FoomClientConfig.SPEC);
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, FoomGeneticsConfig.SPEC);
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, com.foom.world.WildlifeConfig.SPEC, "foom-wildlife.toml");
+        com.foom.world.WildlifeBiomeSpawns.register(modBus);
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, ClusterWorldgenConfig.SPEC, "foom-clusters.toml");
+        CrystalClusterWorldgen.register(modBus);
         ENTITY_TYPES.register(modBus);
         com.foom.equipment.FoomEquipmentDefinitions.registerItems(ITEMS);
         ITEMS.register(modBus);
@@ -145,7 +161,7 @@ public final class Foom {
         CREATIVE_TABS.register(modBus);
         FoomSounds.register(modBus);
         FoomEconomy.register(modBus);
-        com.foom.crystal.CrystalRegistry.register(modBus);
+        CrystalRegistry.register(modBus);
         modBus.addListener(com.foom.contract.CrystalNetwork::register);
         modBus.addListener(Foom::registerAttributes);
         modBus.addListener(Foom::registerSpawnPlacements);
@@ -163,11 +179,11 @@ public final class Foom {
 
     private static void registerSpawnPlacements(RegisterSpawnPlacementsEvent event) {
         event.register(CATERPILLAR.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                Animal::checkAnimalSpawnRules, RegisterSpawnPlacementsEvent.Operation.REPLACE);
+                com.foom.entity.WildlifeSpawnRules::foom, RegisterSpawnPlacementsEvent.Operation.REPLACE);
         event.register(BONE_GUARDIAN_FOOM.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                Animal::checkAnimalSpawnRules, RegisterSpawnPlacementsEvent.Operation.REPLACE);
+                com.foom.entity.WildlifeSpawnRules::foom, RegisterSpawnPlacementsEvent.Operation.REPLACE);
         event.register(CRYSTALLIX.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                net.minecraft.world.entity.monster.Monster::checkMonsterSpawnRules, RegisterSpawnPlacementsEvent.Operation.REPLACE);
+                com.foom.entity.WildlifeSpawnRules::groundCrystallix, RegisterSpawnPlacementsEvent.Operation.REPLACE);
         event.register(FLYING_CRYSTALLIX.get(), SpawnPlacementTypes.ON_GROUND,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, FlyingCrystallix::checkSpawnRules,
                 RegisterSpawnPlacementsEvent.Operation.REPLACE);

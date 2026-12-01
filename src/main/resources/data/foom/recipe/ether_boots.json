@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": ["IEI", " C ", " E "],
+  "key": {
+    "I": {"item": "minecraft:iron_ingot"},
+    "E": {"item": "foom:ether_core"},
+    "C": {"item": "foom:foom_crystal"}
+  },
+  "result": {"id": "foom:ether_boots", "count": 1}
+}

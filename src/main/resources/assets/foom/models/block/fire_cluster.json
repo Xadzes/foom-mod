@@ -1,0 +1,16 @@
+{
+  "loader": "neoforge:obj",
+  "model": "foom:models/block/fire_cluster.obj",
+  "automatic_culling": false,
+  "flip_v": true,
+  "emissive_ambient": true,
+  "render_type": "minecraft:cutout",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "foom:block/fire_cluster/rock_base",
+    "crystal_base": "foom:block/fire_cluster/crystal_base",
+    "rock_base": "foom:block/fire_cluster/rock_base",
+    "crystal_emissive": "foom:block/fire_cluster/crystal_emissive",
+    "rock_emissive": "foom:block/fire_cluster/rock_emissive"
+  }
+}

@@ -14,6 +14,7 @@ final class CaterpillarBody {
     private final Caterpillar mount;
     private final CaterpillarTrail trail;
     private final CaterpillarPart[] parts;
+    private boolean dancing;
 
     CaterpillarBody(Caterpillar mount) {
         this.mount = mount;
@@ -49,7 +50,28 @@ final class CaterpillarBody {
     }
 
     void tick() {
+        var dance = mount.dancePose();
+        if (dance.articulated()) {
+            var joints = dance.joints(mount,0);
+            for (int segment = 0; segment < parts.length; segment++) {
+                Vec3 next = segment < joints.length ? mount.position().add(joints[segment]) : mount.position();
+                parts[segment].follow(parts[segment].position(),next);
+            }
+            dancing = true;
+            return;
+        }
+        if (dancing) trail.reset();
+        dancing = false;
         trail.update(mount.position(), mount.yBodyRot, mount.getSegmentCount(), this::initialTailClearance);
+        syncTrailParts();
+    }
+
+    void initializeSpawnPose() {
+        trail.update(mount.position(), mount.yBodyRot, mount.getSegmentCount(), () -> trail.length(mount.getSegmentCount()));
+        syncTrailParts();
+    }
+
+    private void syncTrailParts() {
         for (int segment = 0; segment < parts.length; segment++) {
             parts[segment].follow(trail.getPosition(segment, 0.0F), trail.getPosition(segment, 1.0F));
         }
@@ -86,6 +108,11 @@ final class CaterpillarBody {
     }
 
     Vec3 segmentPosition(int segment, float partialTick) {
+        if (dancing) {
+            var part = parts[segment];
+            return new Vec3(Mth.lerp(partialTick,part.xOld,part.getX()),
+                    Mth.lerp(partialTick,part.yOld,part.getY()),Mth.lerp(partialTick,part.zOld,part.getZ()));
+        }
         if (trail.isInitialized()) {
             return trail.getPosition(segment, partialTick);
         }

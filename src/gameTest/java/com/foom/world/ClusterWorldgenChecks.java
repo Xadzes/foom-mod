@@ -1,5 +1,6 @@
 package com.foom.world;
 
+import com.foom.crystal.CrystalRegistry;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -8,6 +9,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -15,8 +19,43 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class ClusterWorldgenChecks {
     private static final ClusterWorldgenConfig.Settings SETTINGS = new ClusterWorldgenConfig.Settings(
-            20, -48, 64, -32, 16, 3, 10, 2, 5,
+            20, 3, -48, 64, -32, 16, 3, 10, 2, 5,
             List.of(ResourceLocation.withDefaultNamespace("stone"), ResourceLocation.withDefaultNamespace("deepslate")));
+
+    @GameTest(template = "caterpillar_check")
+    public static void chunkLoadNeverGeneratesClusters(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var variant = CrystalClusterWorldgen.ETHER;
+        var settings = ClusterWorldgenConfig.settings(variant);
+        var layout = new ClusterLayout(level.getSeed(), variant.toString().hashCode(), settings);
+        for (int x = 0; x < 32; x++) {
+            var chunkPos = new ChunkPos(x, -32);
+            for (var site : layout.sites(chunkPos)) {
+                var probes = layout.probes(site);
+                if (probes.isEmpty()) continue;
+                var probe = probes.getFirst();
+                var target = new BlockPos(probe.x(), probe.top(), probe.z());
+                // The detached chunk has the only eligible floor directly below the first probe.
+                var chunk = new LevelChunk(level, chunkPos);
+                chunk.setBlockState(target.below(), Blocks.STONE.defaultBlockState(), false);
+                chunk.setBlockState(target.above(4), Blocks.STONE.defaultBlockState(), false);
+                helper.assertTrue(CrystalClusterWorldgen.canPlace(chunk, target, settings), "fixture has no eligible floor");
+
+                NeoForge.EVENT_BUS.post(new ChunkEvent.Load(chunk, false));
+                helper.assertTrue(chunk.getBlockState(target).isAir(), "cluster placed on reload");
+                NeoForge.EVENT_BUS.post(new ChunkEvent.Load(chunk, true));
+                helper.assertTrue(chunk.getBlockState(target).isAir(), "cluster placed on first load");
+
+                chunk.setBlockState(target, CrystalRegistry.ETHER_CLUSTER.get().defaultBlockState(), false);
+                NeoForge.EVENT_BUS.post(new ChunkEvent.Load(chunk, false));
+                helper.assertTrue(chunk.getBlockState(target).is(CrystalRegistry.ETHER_CLUSTER.get()),
+                        "existing cluster was lost on reload");
+                helper.succeed();
+                return;
+            }
+        }
+        helper.fail("no probe found for chunk-load regression fixture");
+    }
 
     @GameTest(template = "caterpillar_check")
     public static void requiresDryAirAndNaturalFullSupport(GameTestHelper helper) {

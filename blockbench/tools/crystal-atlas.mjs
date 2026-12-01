@@ -48,6 +48,16 @@ export function crystalPaint(face, x, y, seed, palette, settings) {
     const v = (y + 0.5) / height;
     const detail = noise(seed + grain, x, y);
     const streak = noise(seed + grain, x, Math.floor(y / 3));
+    if (settings.fireGradient) {
+        const variations = shade * 0.62 + (streak - 0.5) * 0.72 + (detail - 0.5) * 0.42;
+        const rim = x === 0 ? 0.48 : 0;
+        const level = style === 'tip' ? 5.2 + (1 - v) * 0.85 + variations * 0.58 + rim
+            : style === 'side' ? 0.68 + (1 - v) ** 1.18 * 3.8 + variations + rim : 0.45;
+        const glow = style === 'tip' ? settings.crystalEdges * (0.25 + 0.38 * (1 - v))
+            : style === 'side' ? settings.crystalCore * clamp((0.42 - v) * 0.7, 0, 1) : 0;
+        const color = samplePalette(palette, level);
+        return [color, [...color, Math.round(255 * glow)]];
+    }
     let level = 1 + shade;
     let light = 0;
     if (style === 'side') {

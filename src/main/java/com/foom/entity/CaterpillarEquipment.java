@@ -9,6 +9,7 @@ import com.foom.equipment.EquipmentLayout.Segment;
 import com.foom.equipment.FoomEquipmentDefinitions;
 import com.foom.equipment.FoomEquipmentItem;
 import com.foom.item.CargoModuleItem;
+import com.foom.item.ElementalArmorItem;
 import com.foom.item.FoomUpgradeItem.Upgrade;
 import com.foom.menu.EquipmentMenu;
 import com.foom.menu.TurretMenu;
@@ -181,6 +182,7 @@ public final class CaterpillarEquipment {
     }
 
     public boolean hasUpgrade(Upgrade upgrade) {
+        if (mount.level().isClientSide() ? mount.getEquipmentVisuals().isEmpty() : extra.isEmpty()) return false;
         if (mount instanceof BoneGuardianFoom) {
             return hasUpgrade(EquipmentLayout.HEAD, Point.LEFT, upgrade)
                     || hasUpgrade(BoneGuardianFoom.TAIL_SEGMENT, Point.LEFT, upgrade);
@@ -427,6 +429,8 @@ public final class CaterpillarEquipment {
     private void syncExtraVisuals() {
         CompoundTag visuals = new CompoundTag();
         extra.forEach((address, stack) -> {
+            // Equipment from older saves stays in the menu so the owner can recover it.
+            if (stack.getItem() instanceof ElementalArmorItem) return;
             String key = visualKey(address);
             visuals.putString(key, BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
             if (stack.is(com.foom.Foom.CRYSTAL_TURRET.get())) {

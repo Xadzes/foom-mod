@@ -22,5 +22,29 @@
   "entity.caterpillar.hurt": {
     "subtitle": "subtitles.foom.entity.caterpillar.hurt",
     "sounds": ["foom:entity/caterpillar/damage"]
+  },
+  "block.ether_cluster.ambient": {
+    "subtitle": "subtitles.foom.block.ether_cluster.ambient",
+    "sounds": [{"name": "foom:block/crystal/ether/ambient", "attenuation_distance": 10}]
+  },
+  "block.ether_cluster.hit": {
+    "subtitle": "subtitles.foom.block.ether_cluster.hit",
+    "sounds": [{"name": "foom:block/crystal/ether/hit", "attenuation_distance": 12}]
+  },
+  "block.ether_cluster.break": {
+    "subtitle": "subtitles.foom.block.ether_cluster.break",
+    "sounds": [{"name": "foom:block/crystal/ether/break", "attenuation_distance": 16}]
+  },
+  "block.fire_cluster.ambient": {
+    "subtitle": "subtitles.foom.block.fire_cluster.ambient",
+    "sounds": [{"name": "foom:block/crystal/fire/ambient", "attenuation_distance": 10}]
+  },
+  "block.fire_cluster.hit": {
+    "subtitle": "subtitles.foom.block.fire_cluster.hit",
+    "sounds": [{"name": "foom:block/crystal/fire/hit", "attenuation_distance": 12}]
+  },
+  "block.fire_cluster.break": {
+    "subtitle": "subtitles.foom.block.fire_cluster.break",
+    "sounds": [{"name": "foom:block/crystal/fire/break", "attenuation_distance": 16}]
   }
 }

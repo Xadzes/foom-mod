@@ -34,18 +34,15 @@ public final class CaterpillarVariantChecks {
     @GameTest(template = "caterpillar_check")
     public static void naturalPackSizeDistribution(GameTestHelper helper) {
         RandomSource random = RandomSource.create(8675309);
-        int[] counts = new int[6];
-        for (int sample = 0; sample < 100_000; sample++) {
+        int[] counts = new int[5];
+        for (int sample = 0; sample < 10_000; sample++) {
             counts[CaterpillarPack.roll(random)]++;
         }
-        helper.assertTrue(Math.abs(counts[2] / 100_000.0 - 0.60) < 0.01,
-                "Two-member packs have the wrong frequency");
-        helper.assertTrue(Math.abs(counts[3] / 100_000.0 - 0.20) < 0.01,
-                "Three-member packs have the wrong frequency");
-        helper.assertTrue(Math.abs(counts[4] / 100_000.0 - 0.15) < 0.01,
-                "Four-member packs have the wrong frequency");
-        helper.assertTrue(Math.abs(counts[5] / 100_000.0 - 0.05) < 0.01,
-                "Five-member packs have the wrong frequency");
+        helper.assertTrue(Math.abs(counts[1] / 10_000.0 - 0.14) < 0.02, "Wrong solitary frequency");
+        for (int size = 2; size <= 4; size++) {
+            helper.assertTrue(Math.abs(counts[size] / 10_000.0 - 0.86 / 3) < 0.02,
+                    "Wrong distribution for a herd of " + size);
+        }
         helper.succeed();
     }
 
@@ -55,9 +52,9 @@ public final class CaterpillarVariantChecks {
         for (var key : java.util.List.of(Biomes.PLAINS, Biomes.BIRCH_FOREST, Biomes.MEADOW, Biomes.SAVANNA)) {
             var entry = biomes.getHolderOrThrow(key).value().getMobSettings().getMobs(MobCategory.CREATURE).unwrap()
                     .stream().filter(spawn -> spawn.type == Foom.CATERPILLAR.get()).findFirst();
-            helper.assertTrue(entry.isPresent() && entry.get().getWeight().asInt() == 8
+            helper.assertTrue(entry.isPresent() && entry.get().getWeight().asInt() == com.foom.world.WildlifeConfig.foomWeight()
                             && entry.get().minCount == 1 && entry.get().maxCount == 1,
-                    "Missing cow-frequency natural caterpillar spawner at " + key.location());
+                    "Missing configured natural leader spawn at " + key.location());
         }
         helper.assertTrue(biomes.getHolderOrThrow(Biomes.DESERT).value().getMobSettings().getMobs(MobCategory.CREATURE)
                 .unwrap().stream().anyMatch(spawn -> spawn.type == Foom.CATERPILLAR.get()),

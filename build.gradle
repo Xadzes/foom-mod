@@ -93,7 +93,16 @@ neoForge {
             loadedMods.set([gameTestMod])
             programArgument '--nogui'
             systemProperty 'foom.clusterSurvey', project.findProperty('clusterSurveyOrder') ?: 'forward'
+
             jvmArgument '-Xmx2G'
+        }
+
+        danceNetServer {
+            server()
+            gameDirectory = layout.buildDirectory.dir("dance-net-server")
+            loadedMods.set([gameTestMod])
+            programArgument '--nogui'
+            systemProperty 'foom.danceNetProbe', 'true'
         }
 
         data {
@@ -255,6 +264,37 @@ def modelProbeMod = container(net.neoforged.moddevgradle.dsl.ModModel).create(mo
     sourceSet(sourceSets.modelTools)
 }
 neoForge.runs {
+    crystalEffectsClient {
+        client()
+        gameDirectory = layout.buildDirectory.dir('crystal-effects-client')
+        loadedMods.set([modelProbeMod])
+        systemProperty 'foom.crystalEffectsClient', 'true'
+        programArguments.addAll '--width', '960', '--height', '540'
+    }
+
+    elementalEquipmentClient {
+        client()
+        gameDirectory = layout.buildDirectory.dir('elemental-equipment-client')
+        loadedMods.set([modelProbeMod])
+        systemProperty 'foom.elementalEquipmentClient', 'true'
+        programArguments.addAll '--width', '960', '--height', '540'
+    }
+
+    fireCrystalClient {
+        client()
+        gameDirectory = layout.buildDirectory.dir('fire-crystal-client')
+        loadedMods.set([modelProbeMod])
+        systemProperty 'foom.fireCrystalClient', 'true'
+        programArguments.addAll '--width', '960', '--height', '540'
+    }
+
+    danceNetClient {
+        client()
+        gameDirectory = layout.buildDirectory.dir('dance-net-client')
+        loadedMods.set([modelProbeMod])
+        programArguments.addAll '--quickPlayMultiplayer', '127.0.0.1:25663', '--width', '1280', '--height', '720'
+        systemProperty 'foom.danceNetProbe', 'true'
+    }
     artClient {
         client()
         gameDirectory = layout.buildDirectory.dir('blockbench/art-client')

@@ -1,15 +1,14 @@
 package com.foom.entity;
 
+import com.foom.world.WildlifeConfig;
 import net.minecraft.util.RandomSource;
 
 final class CaterpillarPack {
     private CaterpillarPack() {}
 
     static int roll(RandomSource random) {
-        int roll = random.nextInt(100);
-        if (roll < 60) return 2;
-        if (roll < 80) return 3;
-        if (roll < 95) return 4;
-        return 5;
+        if (random.nextInt(100) < 14) return 1;
+        int min = WildlifeConfig.minHerd();
+        return min + random.nextInt(WildlifeConfig.maxHerd() - min + 1);
     }
 }

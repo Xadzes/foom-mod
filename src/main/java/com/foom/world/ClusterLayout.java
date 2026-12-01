@@ -9,7 +9,7 @@ import net.minecraft.world.level.ChunkPos;
 /** A seed-shifted grid of disjoint search areas, with one cluster per grid point. */
 final class ClusterLayout {
     static final int SEARCH = 4;
-    private static final int VERTICAL_SEARCH = 3;
+
     private static final List<BlockPos> COLUMNS = columns();
 
     record Site(int x, int z, long probeSeed, int budget, ChunkPos owner) {}
@@ -85,7 +85,7 @@ final class ClusterLayout {
             if (index < offsets.size()) offsets.set(index, last);
             int y = heights[random.nextInt(heights.length)];
             result.add(new Probe(site.x()+offset.getX(), site.z()+offset.getZ(),
-                    Math.min(settings.maxY(), y+VERTICAL_SEARCH), Math.max(settings.minY(), y-VERTICAL_SEARCH)));
+                    Math.min(settings.maxY(), y+settings.verticalSearchRadius()), Math.max(settings.minY(), y-settings.verticalSearchRadius())));
         }
         return result;
     }

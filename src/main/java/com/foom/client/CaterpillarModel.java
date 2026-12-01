@@ -221,6 +221,11 @@ final class CaterpillarModel {
                 antennaSway, antennaPitch, glowColor, charged);
     }
 
+    void danceGlasses(PoseStack poses, CaterpillarEyeShape shape, ModelPart glasses,
+                      VertexConsumer output, int light, int overlay) {
+        face.danceGlasses(poses,shape,glasses,output,light,overlay);
+    }
+
     void poseAntennae(PoseStack poses, float pitch, CaterpillarMotion motion) {
         var pivot = LandGeometry.anchor(root, "antenna_pivot");
         poses.translate(pivot.x, pivot.y, pivot.z);

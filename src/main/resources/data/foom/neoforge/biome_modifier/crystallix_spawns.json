@@ -3,7 +3,7 @@
   "biomes": "#minecraft:is_overworld",
   "spawners": {
     "type": "foom:crystallix",
-    "weight": 12,
+    "weight": 24,
     "minCount": 1,
     "maxCount": 3
   }

@@ -17,6 +17,13 @@ public final class FoomSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> HUNGRY = caterpillarSound("hungry");
     public static final DeferredHolder<SoundEvent, SoundEvent> HURT = caterpillarSound("hurt");
 
+    public static final DeferredHolder<SoundEvent, SoundEvent> ETHER_CLUSTER_AMBIENT = clusterSound("ether", "ambient");
+    public static final DeferredHolder<SoundEvent, SoundEvent> ETHER_CLUSTER_HIT = clusterSound("ether", "hit");
+    public static final DeferredHolder<SoundEvent, SoundEvent> ETHER_CLUSTER_BREAK = clusterSound("ether", "break");
+    public static final DeferredHolder<SoundEvent, SoundEvent> FIRE_CLUSTER_AMBIENT = clusterSound("fire", "ambient");
+    public static final DeferredHolder<SoundEvent, SoundEvent> FIRE_CLUSTER_HIT = clusterSound("fire", "hit");
+    public static final DeferredHolder<SoundEvent, SoundEvent> FIRE_CLUSTER_BREAK = clusterSound("fire", "break");
+
     private FoomSounds() {}
 
     static void register(IEventBus modBus) {
@@ -25,5 +32,9 @@ public final class FoomSounds {
 
     private static DeferredHolder<SoundEvent, SoundEvent> caterpillarSound(String name) {
         return SOUNDS.register(CATERPILLAR_PREFIX + name, SoundEvent::createVariableRangeEvent);
+    }
+
+    private static DeferredHolder<SoundEvent, SoundEvent> clusterSound(String element, String action) {
+        return SOUNDS.register("block." + element + "_cluster." + action, SoundEvent::createVariableRangeEvent);
     }
 }

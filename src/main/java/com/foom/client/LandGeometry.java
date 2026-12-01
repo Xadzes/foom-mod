@@ -72,6 +72,15 @@ record LandGeometry(ModelPart head, ModelPart segment, ResourceLocation texture)
         return readStudio(JsonParser.parseReader(reader).getAsJsonObject(), Map.of());
     }
 
+    static ModelPart component(ResourceManager resources, String name) {
+        var id = ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, "anatomy/components/" + name + ".json");
+        var model = StudioVisuals.read(resources,id);
+        if (!"foom:studio_component/1".equals(model.get("format").getAsString())) {
+            throw new IllegalArgumentException("Invalid Studio component " + id);
+        }
+        return root(model.getAsJsonObject("children"),16,16);
+    }
+
     private static ModelPart readStudio(JsonObject json, Map<String, StudioMaterial> materials) {
         return new ModelPart(List.of(), children(json.getAsJsonObject("children"),
                 json.get("width").getAsInt(), json.get("height").getAsInt(), "", materials, null));

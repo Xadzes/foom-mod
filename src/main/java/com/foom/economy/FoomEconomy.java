@@ -1,6 +1,7 @@
 package com.foom.economy;
 
 import com.foom.Foom;
+import com.foom.item.ElementalArmorItem;
 import com.foom.item.FoomUpgradeItem;
 import com.foom.item.FoomUpgradeItem.Upgrade;
 import com.foom.menu.CrystalWorkbenchMenu;
@@ -8,6 +9,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.crafting.CraftingRecipe;
@@ -25,6 +28,8 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class FoomEconomy {
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(Foom.MOD_ID);
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Foom.MOD_ID);
+    private static final DeferredRegister<ArmorMaterial> ARMOR_MATERIALS =
+            DeferredRegister.create(Registries.ARMOR_MATERIAL, Foom.MOD_ID);
     private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, Foom.MOD_ID);
     private static final DeferredRegister<RecipeType<?>> RECIPE_TYPES =
             DeferredRegister.create(Registries.RECIPE_TYPE, Foom.MOD_ID);
@@ -61,6 +66,14 @@ public final class FoomEconomy {
             ITEMS.register("lava_walkers", () -> new FoomUpgradeItem(Upgrade.LAVA_WALKERS));
     public static final DeferredItem<FoomUpgradeItem> ICARUS_WINGS =
             ITEMS.register("icarus_wings", () -> new FoomUpgradeItem(Upgrade.ICARUS_WINGS));
+    private static final DeferredHolder<ArmorMaterial, ArmorMaterial> ETHER_MATERIAL =
+            ARMOR_MATERIALS.register("ether_boots", () -> ElementalArmorItem.material("ether_boots", ArmorItem.Type.BOOTS, 0));
+    private static final DeferredHolder<ArmorMaterial, ArmorMaterial> FIRE_MATERIAL =
+            ARMOR_MATERIALS.register("fire_armor", () -> ElementalArmorItem.material("fire_armor", ArmorItem.Type.CHESTPLATE, 7));
+    public static final DeferredItem<ElementalArmorItem> ETHER_BOOTS =
+            ITEMS.register("ether_boots", () -> new ElementalArmorItem(ETHER_MATERIAL, ArmorItem.Type.BOOTS));
+    public static final DeferredItem<ElementalArmorItem> FIRE_ARMOR =
+            ITEMS.register("fire_armor", () -> new ElementalArmorItem(FIRE_MATERIAL, ArmorItem.Type.CHESTPLATE));
 
     public static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, path);
@@ -68,6 +81,7 @@ public final class FoomEconomy {
 
     public static void register(IEventBus bus) {
         BLOCKS.register(bus);
+        ARMOR_MATERIALS.register(bus);
         ITEMS.register(bus);
         MENUS.register(bus);
         RECIPE_TYPES.register(bus);

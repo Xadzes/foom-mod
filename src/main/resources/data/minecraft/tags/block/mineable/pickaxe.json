@@ -1,6 +1,8 @@
 {
   "replace": false,
   "values": [
-    "foom:foom_crystal_ore"
+    "foom:foom_crystal_ore",
+    "foom:ether_crystal_cluster",
+    "foom:fire_cluster"
   ]
 }

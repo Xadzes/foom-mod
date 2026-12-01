@@ -1,5 +1,9 @@
 {
   "items": [],
-  "components": [],
+  "components": [
+    {"file":"blockbench/cosmetics/dance/fedora.bbmodel","output":"foom:anatomy/components/dance_fedora.json"},
+    {"file":"blockbench/cosmetics/dance/sunglasses.bbmodel","output":"foom:anatomy/components/dance_sunglasses.json"},
+    {"file":"blockbench/cosmetics/dance/cigarette.bbmodel","output":"foom:anatomy/components/dance_cigarette.json"}
+  ],
   "animations": []
 }

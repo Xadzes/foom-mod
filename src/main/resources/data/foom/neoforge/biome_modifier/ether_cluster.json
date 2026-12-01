@@ -1,6 +1,6 @@
 {
   "type": "neoforge:add_features",
   "biomes": "#minecraft:is_overworld",
-  "features": "foom:foom_crystal_ore",
-  "step": "underground_ores"
+  "features": "foom:ether_cluster",
+  "step": "top_layer_modification"
 }
