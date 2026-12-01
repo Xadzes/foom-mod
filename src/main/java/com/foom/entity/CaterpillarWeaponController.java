@@ -5,7 +5,6 @@ import com.foom.economy.FoomEconomy;
 import com.foom.equipment.EquipmentLayout;
 import com.foom.equipment.EquipmentLayout.Address;
 import com.foom.model.TurretRig.ShotPose;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -50,6 +49,7 @@ final class CaterpillarWeaponController {
     private final Caterpillar mount;
     private final Function<Address, ItemStack> installedStack;
     private final Map<Address, Turret> turrets = new HashMap<>();
+    private Address[] topSlots;
 
     CaterpillarWeaponController(Caterpillar mount, Function<Address, ItemStack> installedStack) {
         this.mount = mount;
@@ -59,23 +59,35 @@ final class CaterpillarWeaponController {
     void tick(ServerLevel level) {
         Player operator = mount.getControllingPassenger() instanceof Player rider
                 && mount.isOwner(rider) ? rider : null;
-        List<Address> installed = new ArrayList<>();
-
-        for (int segment = 0; segment < mount.getSegmentCount(); segment++) {
-            Address address = new Address(segment, EquipmentLayout.Point.TOP);
+        if (topSlots == null) {
+            topSlots = new Address[mount.bodyCapacity()];
+            for (int segment = 0; segment < topSlots.length; segment++) {
+                topSlots[segment] = new Address(segment, EquipmentLayout.Point.TOP);
+            }
+        }
+        int segments = mount.getSegmentCount();
+        int activeTurrets = 0;
+        for (int segment = 0; segment < segments; segment++) {
+            Address address = topSlots[segment];
             ItemStack stack = installedStack.apply(address);
             if (!stack.is(Foom.CRYSTAL_TURRET.get())) {
                 continue;
             }
-            installed.add(address);
-            Turret turret = turrets.computeIfAbsent(address, ignored -> load(stack));
+            activeTurrets++;
+            Turret turret = turrets.get(address);
+            if (turret == null) {
+                turret = load(stack);
+                turrets.put(address, turret);
+            }
             tickTurret(level, address, turret, operator);
         }
 
+        if (turrets.size() == activeTurrets) return;
         Iterator<Map.Entry<Address, Turret>> iterator = turrets.entrySet().iterator();
         while (iterator.hasNext()) {
-            Map.Entry<Address, Turret> entry = iterator.next();
-            if (!installed.contains(entry.getKey())) {
+            Address address = iterator.next().getKey();
+            if (address.point() != EquipmentLayout.Point.TOP || address.segment() < 0
+                    || address.segment() >= segments || !installedStack.apply(address).is(Foom.CRYSTAL_TURRET.get())) {
                 iterator.remove();
             }
         }

@@ -261,7 +261,11 @@ final class CaterpillarDance extends Goal {
     }
 
     boolean canFollow(CaterpillarDance preceding) {
-        if (!grounded() || foom.distanceToSqr(preceding.foom) > 11*11) return false;
+        return canFollow(preceding, foom.distanceToSqr(preceding.foom));
+    }
+
+    boolean canFollow(CaterpillarDance preceding, double distanceSquared) {
+        if (!grounded() || distanceSquared > 11*11) return false;
         var guide = preceding.foom;
         double gap = (foom.getBbWidth() + guide.getBbWidth()) * 0.5 + 0.32;
         double length = guide.segmentSpacing(guide.getSegmentCount() - 1);

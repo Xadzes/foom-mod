@@ -1,0 +1,160 @@
+# FOOM · карта проекта
+
+Активная рабочая папка — `G:\FOOM MOD`.
+FOOM работает на Minecraft Java 1.21.1, NeoForge 21.1.266 и Java 21.
+ID мода — `foom`. Основной Java-пакет — `com.foom`.
+
+Для точечной задачи начните с нужной строки этой карты и её файлов.
+Игровые цели, ограничения и история замысла описаны в [ROADMAP.md](ROADMAP.md).
+Правила изменений и проверок находятся в [AGENTS.md](../AGENTS.md) и
+[CODEX_BUDGET_RULES.md](../CODEX_BUDGET_RULES.md).
+
+## Исходники и конфигурация
+
+| Путь | Содержимое |
+|---|---|
+| `src/main/java/com/foom/` | Игровой код, регистрация, сеть и клиент |
+| `src/main/templates/META-INF/` | Шаблон метаданных мода |
+| `src/main/resources/assets/foom/` | Визуальные ресурсы, звук и локализация |
+| `src/main/resources/data/foom/` | Рецепты, добыча, теги и данные мира |
+| `src/generated/resources/` | Дополнительный вход для datagen и сборки |
+| `src/gameTest/java/com/foom/` | Серверные проверки и диагностические прогоны |
+| `src/gameTest/resources/data/foom/structure/` | Структуры для GameTests |
+| `blockbench/` | Редактируемые модели, манифесты и инструменты |
+| `build.gradle`, `gradle.properties` | Gradle-задачи, запуски, версии |
+
+### Регистрация и загрузка
+
+- `Foom` регистрирует основные сущности, предметы, меню и сетевые обработчики.
+- `FoomEconomy` регистрирует предметы экономики, броню и рецептурные компоненты.
+- `CrystalRegistry` регистрирует друзы, ядра, маяк и его block entity.
+- `FoomSounds` регистрирует события звука. Их ресурсы описаны в `assets/foom/sounds.json`.
+- `foom.mixins.json` перечисляет mixins. Проверяйте его при поиске использования кода.
+- Проверяйте подписчиков NeoForge и JSON перед удалением методов, классов и ресурсов.
+
+## Фуумы
+
+| Подсистема | Начать здесь |
+|---|---|
+| Базовая сущность и связь систем | `entity/Caterpillar` |
+| Сегменты и физические части | `CaterpillarBody`, `CaterpillarPart`, `CaterpillarSegmentPose` |
+| История траектории и позы | `CaterpillarTrail`, `CaterpillarMotion` |
+| Езда и синхронизация | `CaterpillarMovement`, `CaterpillarRidingInput`, `CaterpillarVehicleSync` |
+| Лазание, полёт, плавание | `CaterpillarTraversalUpgrades`, `CaterpillarFlight`, `CaterpillarSwimming` |
+| Приручение и разведение | `CaterpillarTaming`, `CaterpillarInheritance` |
+| Геном, фенотип, варианты | `CaterpillarGenome`, `CaterpillarDefinitions`, `CaterpillarVariant` |
+| Поведение, настроение, выносливость | `CaterpillarHabits`, `CaterpillarMood`, `CaterpillarStamina` |
+| Монтаж и взаимодействие | `CaterpillarMounting`, `CaterpillarInteractions` |
+| Седло, груз и слоты | `CaterpillarEquipment`, `CaterpillarCargo`, `equipment/EquipmentLayout` |
+| Сохранение и возврат предметов | `CaterpillarSaveData`, `CaterpillarEquipmentReturn` |
+| Турель, выбор цели, геометрия | `CaterpillarWeaponController`, `CaterpillarTargets`, `TurretGeometryData`, `model/TurretRig` |
+| Защита и костяные стражи | `CaterpillarDefense`, `BoneGuardianFoom` |
+| Музыка и конга | `CaterpillarDanceParties`, `CaterpillarDance`, `CaterpillarDancePose` |
+| Озвучка | `CaterpillarAudio`, `FoomSounds`, `client/TurretSoundManager` |
+| Рендер, экипировка и косметика | `client/CaterpillarRenderer`, `CaterpillarEquipmentRenderer`, `CaterpillarDanceAccessories` |
+
+Привязки экипировки и именованные детали модели участвуют в позиционировании
+турели. При правке позиций проверяйте визуальную модель и координаты выстрела.
+Базовая линия баланса природных стад — 2–4 фуума, один страж в охраняемом стаде,
+целевая доля охраняемых стад 20 процентов.
+
+## Контракты и кристальная сеть
+
+- `contract/ContractManager` управляет приёмом, таймером, доставкой и выдачей наград.
+- `ContractSavedData` хранит прогресс, `crystal/CrystalNetworkData` описывает данные сети. Контрактный груз связан
+  с отдельным слотом в `CaterpillarCargo`.
+- `contract/CrystalNetwork` выбирает доступные точки сети и маршруты.
+- `crystal/CrystalBeacon` и `CrystalBeaconBlock` представляют маяк в мире.
+- `menu/` содержит серверные меню. Экраны и элементы HUD находятся в `client/`.
+- `data/foom/contract/` и `data/foom/worldgen/` содержат данные контрактов и мира.
+
+## Кристаллы, стихии и спавн
+
+- `world/WildlifeConfig` задаёт настройки дикой природы.
+- `entity/WildlifeReserveSpawner` отвечает за редкий поверхностный спавн.
+- `CaterpillarNaturalHerd` размещает стадо и стража в доступных чанках.
+- `Crystallix`, `FlyingCrystallix`, `CrystallixVariant` и `CrystallixShard`
+  определяют наземные, летающие варианты и снаряд.
+- `world/CrystalClusterWorldgen`, `ClusterWorldgenConfig` и
+  `FireClusterPlacement` задают генерацию и размещение кристальных друз.
+
+Для новой стихии начните с регистрации блока, осколка и ядра в `CrystalRegistry`.
+В `CrystalClusterEffects` задаются свет, звук и частицы. `ElementalClusterBlock`
+передаёт эти настройки общему клиентскому `CrystalClusterVisuals`.
+Отдельная реализация блока оправдана своей формой, ориентацией или размещением.
+Игровые ресурсы добавляйте в соответствующие папки `assets/foom`, добычу и рецепт
+в `data/foom/loot_table` и `data/foom/recipe`. Для новой генерации проверяйте
+загруженность чанков и запускайте проверку с Sable 2.0.5.
+
+Эфирные сапоги и огненная броня надеваются на игрока. Смотрите `ElementalArmorItem`,
+`ElementalArmorEffects` и `ElementalArmorDamageMixin`. Старые предметы в
+`MountedEquipment` загружаются в `CaterpillarEquipment` и доступны для извлечения.
+Сохраняйте IDs, NBT-ключи и доступ к таким предметам при рефакторинге.
+
+## Ресурсы
+
+| Путь относительно `src/main/resources` | Что искать |
+|---|---|
+| `assets/foom/anatomy/` | Запечённые детали и крепления существ и турели |
+| `assets/foom/models/`, `blockstates/` | Модели и состояния предметов и блоков |
+| `assets/foom/textures/` | Атласы существ, экипировки, брони, блоков, предметов |
+| `assets/foom/sounds/`, `sounds.json` | Аудиофайлы и словарь событий |
+| `assets/foom/lang/` | Русская и английская локализация |
+| `data/foom/recipe/` | Рецепты |
+| `data/foom/loot_table/` | Добыча блоков и сущностей |
+| `data/foom/tags/`, `advancement/` | Теги и открытия рецептов |
+| `data/foom/neoforge/`, `worldgen/` | Модификаторы биомов и записи генерации |
+
+### Blockbench
+
+- `blockbench/manifest.json` описывает общую голову, сегмент и связь с базовым атласом.
+- `blockbench/studio-catalog.json` перечисляет раздельные модели, атласы и предметы.
+- `blockbench/equipment/turret/` хранит исходник турели и связанный PNG.
+- `blockbench/blocks/crystals/` хранит исходные проекты друз и их материалы.
+- `blockbench/tools/*.mjs` импортируют, проверяют и собирают игровые ресурсы.
+- `blockbench/tools/java/` содержит ModelTools для захвата поз и геометрии.
+- Обычная сборка использует готовые игровые ресурсы. Явный импорт — `importFoomArt`.
+- Готовые предпросмотры находятся в `blockbench/previews/`.
+  Для обновления используйте команды из руководства Blockbench.
+- Маркеры и художественный workflow описаны в [руководстве Blockbench](BLOCKBENCH_GUIDE_RU.md).
+
+## Сборка и проверки
+
+Команды выполняются из корня проекта в PowerShell.
+
+```powershell
+.\gradlew.bat build
+.\gradlew.bat compileGameTestJava
+.\gradlew.bat runGameTestServer
+.\gradlew.bat checkFoomModelImport
+.\gradlew.bat validateFoomModels
+.\gradlew.bat previewFoomStudio checkFoomStudioPreviews
+.\gradlew.bat validateTurretModel
+.\gradlew.bat runClient
+```
+
+- `build/libs/foom-<версия>.jar` содержит основной мод.
+- `runGameTestServer` запускает все обязательные проверки FOOM. Для турели
+  смотрите `CaterpillarEquipmentChecks`, для танцев — `CaterpillarDanceChecks`,
+  для дикой природы и генерации — классы проверок в `entity/` и `world/`.
+- `compileGameTestJava` проверяет компиляцию тестов. Результат поведения даёт серверный прогон.
+- `runModelProbe` запускает отдельную клиентскую проверку геометрии и анимаций.
+- `-PfoomLogLevel=DEBUG -PfoomLogMarkers=REGISTRIES` включает подробную диагностику.
+- `-PfoomIdeaDocumentation=true` включает загрузку sources и javadoc при IDEA sync.
+
+## Каталоги запусков и ограничения
+
+- `run/` — постоянная рабочая среда. Используйте её повторно для обычной разработки.
+- `build/dev-runs/` — GameTests, пробы и стандартный каталог survey.
+  `-PclusterSurveyDir=dev-runs/<имя>` задаёт изолированный каталог относительно `build/`.
+- `build/blockbench/` — промежуточные стадии импорта и специальные художественные клиенты.
+- `build/diagnostics/` — сохранённые отчёты, эталонные артефакты и замеры.
+  Перенесите нужные материалы за пределы `build/` перед полным Gradle `clean`.
+- `tools/cleanup-dev.ps1` сначала показывает размер и разрешённые пути.
+  Используйте `-Apply` после проверки списка и завершения Minecraft.
+  `-Legacy` включает разрешённые исторические артефакты.
+  `-ManifestPath build/diagnostics/cleanup.csv` сохраняет список удалённых файлов.
+- Диагностика спавна зависит от seed, конфигурации и набора модов.
+  GameTests проверяют сервер. Плавность, свет, звук и композицию проверяют в клиенте.
+- При правке движения сохраняйте частоту обновления сегментов и сверяйте коллизии.
+  Сервер управляет состоянием экипировки, учётом груза, боем и наградами.

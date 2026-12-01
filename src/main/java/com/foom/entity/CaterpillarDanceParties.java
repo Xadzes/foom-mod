@@ -2,6 +2,7 @@ package com.foom.entity;
 
 import com.foom.Foom;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -101,9 +102,12 @@ public final class CaterpillarDanceParties {
         }
 
         void tick(ServerLevel level, long now) {
-            if (!train.isEmpty() && train.stream().anyMatch(dancer -> !dancer.inConga() || !dancer.attending(pos))) {
-                train.forEach(CaterpillarDance::leaveConga);
-                train.clear();
+            for (var dancer : train) {
+                if (!dancer.inConga() || !dancer.attending(pos)) {
+                    train.forEach(CaterpillarDance::leaveConga);
+                    train.clear();
+                    break;
+                }
             }
             if (now < nextConga) return;
             nextConga = now+300;
@@ -111,23 +115,41 @@ public final class CaterpillarDanceParties {
         }
 
         void formTrain(ServerLevel level, long now) {
-            var available = new ArrayList<>(members.stream().map(Caterpillar::dance)
-                    .filter(dancer -> dancer.attending(pos) && dancer.grounded()).toList());
+            var available = new ArrayList<CaterpillarDance>();
+            for (var member : members) {
+                var dancer = member.dance();
+                if (dancer.attending(pos) && dancer.grounded()) available.add(dancer);
+            }
             if (available.size() < 3) return;
             available.sort(Comparator.comparing(dancer -> dancer.foom().getUUID()));
             int start = level.random.nextInt(available.size());
+            var line = new ArrayList<CaterpillarDance>();
+            var used = new boolean[available.size()];
             for (int offset = 0; offset < available.size(); offset++) {
-                var leader = available.get((start+offset)%available.size());
+                int leaderIndex = (start + offset) % available.size();
+                var leader = available.get(leaderIndex);
                 if (!leader.canLead(pos)) continue;
-                var line = new ArrayList<CaterpillarDance>();
+                line.clear();
+                Arrays.fill(used, false);
                 line.add(leader);
+                used[leaderIndex] = true;
                 while (line.size() < available.size()) {
                     var previous = line.getLast();
-                    var next = available.stream().filter(dancer -> !line.contains(dancer) && dancer.canFollow(previous))
-                            .min(Comparator.<CaterpillarDance>comparingDouble(dancer -> dancer.foom().distanceToSqr(previous.foom()))
-                                    .thenComparing(dancer -> dancer.foom().getUUID())).orElse(null);
-                    if (next == null) break;
-                    line.add(next);
+                    int next = -1;
+                    double nearest = Double.POSITIVE_INFINITY;
+                    for (int i = 0; i < available.size(); i++) {
+                        if (used[i]) continue;
+                        var candidate = available.get(i);
+                        double distance = candidate.foom().distanceToSqr(previous.foom());
+                        // UUID order already settles ties. Check terrain only for a better candidate.
+                        if (distance < nearest && candidate.canFollow(previous, distance)) {
+                            next = i;
+                            nearest = distance;
+                        }
+                    }
+                    if (next < 0) break;
+                    used[next] = true;
+                    line.add(available.get(next));
                 }
                 if (line.size() < 3) continue;
                 long end = now+200+level.random.nextInt(101);

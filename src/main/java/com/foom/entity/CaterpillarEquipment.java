@@ -44,6 +44,7 @@ public final class CaterpillarEquipment {
     }
 
     void tick(ServerLevel level) {
+        if (extra.isEmpty()) return;
         weapons.tick(level);
         syncExtraVisuals();
     }
