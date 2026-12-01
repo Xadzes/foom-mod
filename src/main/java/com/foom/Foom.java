@@ -64,6 +64,8 @@ public final class Foom {
                         var legacyOre = FoomEconomy.FOOM_CRYSTAL_ORE_ITEM.get();
                         var elementalItems = List.of(CrystalRegistry.ETHER_CLUSTER_ITEM.get(),
                                 CrystalRegistry.ETHER_CRYSTAL.get(), CrystalRegistry.ETHER_CORE.get(),
+                                CrystalRegistry.ASCENDED_ETHER_CLUSTER_ITEM.get(), CrystalRegistry.ASCENDED_ETHER_CRYSTAL.get(),
+                                CrystalRegistry.ASCENDED_ETHER_CORE.get(),
                                 CrystalRegistry.FIRE_CRYSTAL.get(), CrystalRegistry.FIRE_CORE.get(),
                                 CrystalRegistry.FIRE_CLUSTER_ITEM.get());
                         BuiltInRegistries.ITEM.entrySet().stream()

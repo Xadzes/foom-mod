@@ -36,7 +36,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class GuideScreen extends Screen {
-    private enum Page { HOME, FOOMS, DELIVERY, WORLD, HELP, UPGRADES, UPGRADES_2, MATERIALS, MINE, ANATOMY }
+    private enum Page { HOME, FOOMS, DELIVERY, WORLD, HELP, UPGRADES, UPGRADES_2, MATERIALS, MINE, ANATOMY, ASCENDED_ETHER }
 
     private final Deque<Page> previous = new ArrayDeque<>();
     private Page page = Page.HOME;
@@ -81,6 +81,7 @@ public final class GuideScreen extends Screen {
             case UPGRADES -> recipes("upgrades", "tree_eater", "water_walkers", "feather_glider");
             case UPGRADES_2 -> recipes("upgrades_2", "lava_walkers", "icarus_wings", "crystal_core");
             case MATERIALS -> recipes("materials", "small_magic_crystal", "saturated_magic_crystal", "concentrated_magic_crystal");
+            case ASCENDED_ETHER -> recipes("ascended_ether", "ascended_ether_core");
             default -> List.of();
         };
         starterItems = page == Page.HOME ? GuideGear.starterItems() : List.of();
@@ -104,6 +105,9 @@ public final class GuideScreen extends Screen {
         if (page == Page.MINE) deliveryButtons();
         if (page == Page.FOOMS) {
             button(label("anatomy"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.ANATOMY));
+        }
+        if (page == Page.WORLD || page == Page.UPGRADES_2) {
+            button(label("ascended_ether"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.ASCENDED_ETHER));
         }
         var contract = active();
         displayedContract = contract == null ? null : contract.contract();
@@ -189,6 +193,10 @@ public final class GuideScreen extends Screen {
             }
         } else if (page == Page.MINE) {
             renderDelivery(graphics, y);
+        } else if (page == Page.ASCENDED_ETHER) {
+            renderUpgradeRecipes(graphics, mouseX, mouseY);
+            y = paragraph(graphics, label("ascended_ether.cluster"), top + 117);
+            paragraph(graphics, label("ascended_ether.crystal"), y + 6);
         } else if (page == Page.UPGRADES || page == Page.UPGRADES_2 || page == Page.MATERIALS) {
             renderUpgradeRecipes(graphics, mouseX, mouseY);
         } else {
@@ -208,7 +216,8 @@ public final class GuideScreen extends Screen {
 
     private void renderUpgradeRecipes(GuiGraphics graphics, int mouseX, int mouseY) {
         hoveredRecipeItem = ItemStack.EMPTY;
-        String station = page == Page.MATERIALS ? "crafting_station.vanilla" : "crafting_station.crystal";
+        String station = page == Page.MATERIALS || page == Page.ASCENDED_ETHER
+                ? "crafting_station.vanilla" : "crafting_station.crystal";
         graphics.drawString(font, label(station), contentX, top + 52, GOLD, false);
         int firstY = top + 62;
         if (displayedRecipes.isEmpty()) paragraph(graphics, label("recipes_unavailable"), firstY + 5);

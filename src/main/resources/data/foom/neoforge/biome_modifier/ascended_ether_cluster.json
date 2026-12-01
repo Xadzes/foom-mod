@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#foom:outer_end_islands",
+  "features": "foom:ascended_ether_cluster",
+  "step": "top_layer_modification"
+}

@@ -25,6 +25,7 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -34,6 +35,7 @@ import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -198,10 +200,56 @@ public final class EconomyChecks {
 
     @GameTest(template = TEMPLATE)
     public static void etherClusterCanBePlacedAndHarvested(GameTestHelper helper) {
+        checkEtherHarvest(helper, CrystalRegistry.ETHER_CLUSTER.get(), CrystalRegistry.ETHER_CLUSTER_ITEM.get(),
+                CrystalRegistry.ETHER_CRYSTAL.get());
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void ascendedEtherClusterCanBePlacedAndHarvested(GameTestHelper helper) {
+        checkEtherHarvest(helper, CrystalRegistry.ASCENDED_ETHER_CLUSTER.get(), CrystalRegistry.ASCENDED_ETHER_CLUSTER_ITEM.get(),
+                CrystalRegistry.ASCENDED_ETHER_CRYSTAL.get());
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void ascendedEtherAndIcarusRecipesMatchOnlyTheNewIngredients(GameTestHelper helper) {
         var level = helper.getLevel();
-        var block = CrystalRegistry.ETHER_CLUSTER.get();
-        var clusterItem = CrystalRegistry.ETHER_CLUSTER_ITEM.get();
-        var crystal = CrystalRegistry.ETHER_CRYSTAL.get();
+        var manager = level.getRecipeManager();
+        var empty = ItemStack.EMPTY;
+        var crystal = new ItemStack(CrystalRegistry.ASCENDED_ETHER_CRYSTAL.get());
+        var etherCore = new ItemStack(CrystalRegistry.ETHER_CORE.get());
+        var ascendedCore = new ItemStack(CrystalRegistry.ASCENDED_ETHER_CORE.get());
+        var coreInput = CraftingInput.of(3, 2, List.of(empty, crystal, empty, crystal, etherCore, crystal));
+        var coreRecipe = manager.getRecipeFor(RecipeType.CRAFTING, coreInput, level).orElseThrow();
+        helper.assertTrue(coreRecipe.id().equals(FoomEconomy.id("ascended_ether_core"))
+                && ItemStack.matches(coreRecipe.value().assemble(coreInput, level.registryAccess()), ascendedCore),
+                "The standard bench did not craft one ascended ether core");
+        var ironInput = CraftingInput.of(3, 2, List.of(empty, crystal, empty, crystal, new ItemStack(Items.IRON_INGOT), crystal));
+        helper.assertTrue(manager.getRecipeFor(RecipeType.CRAFTING, ironInput, level).isEmpty(), "Iron substituted for the ether core");
+        var ordinaryCrystal = new ItemStack(CrystalRegistry.ETHER_CRYSTAL.get());
+        var ordinaryInput = CraftingInput.of(3, 2, List.of(empty, ordinaryCrystal, empty, ordinaryCrystal, etherCore, ordinaryCrystal));
+        helper.assertTrue(manager.getRecipeFor(RecipeType.CRAFTING, ordinaryInput, level).isEmpty(), "Ordinary ether crystals crafted an ascended core");
+
+        var membrane = new ItemStack(Items.PHANTOM_MEMBRANE);
+        var wingsInput = CraftingInput.of(3, 3, List.of(crystal, new ItemStack(FoomEconomy.FEATHER_GLIDER.get()), crystal,
+                ascendedCore, new ItemStack(FoomEconomy.FOOM_CRYSTAL.get()), ascendedCore, membrane, empty, membrane));
+        var crystalCrafting = FoomEconomy.CRYSTAL_CRAFTING.get();
+        var wingsRecipe = manager.getRecipeFor(crystalCrafting, wingsInput, level).orElseThrow();
+        helper.assertTrue(wingsRecipe.id().equals(FoomEconomy.id("icarus_wings"))
+                && ItemStack.matches(wingsRecipe.value().assemble(wingsInput, level.registryAccess()),
+                        new ItemStack(FoomEconomy.ICARUS_WINGS.get())), "The crystal bench did not craft one set of Icarus Wings");
+        var elytra = new ItemStack(Items.ELYTRA);
+        var netherite = new ItemStack(Items.NETHERITE_INGOT);
+        var feather = new ItemStack(FoomEconomy.AETHER_FEATHER.get());
+        var oldCore = new ItemStack(FoomEconomy.CRYSTAL_CORE.get());
+        var oldWings = CraftingInput.of(3, 3, List.of(elytra, feather, elytra, netherite,
+                new ItemStack(Items.NETHER_STAR), netherite, oldCore, feather, oldCore));
+        helper.assertTrue(manager.getRecipeFor(crystalCrafting, oldWings, level).isEmpty(),
+                "The old Icarus Wings recipe still matches");
+        helper.succeed();
+    }
+
+    private static void checkEtherHarvest(GameTestHelper helper, Block block, Item clusterItem, Item crystal) {
+        var level = helper.getLevel();
         helper.assertTrue(block.asItem() == clusterItem && crystal.getDefaultMaxStackSize() == 64,
                 "Invalid ether item registration");
         CreativeModeTabs.tryRebuildTabContents(level.enabledFeatures(), false, level.registryAccess());

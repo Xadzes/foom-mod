@@ -3,9 +3,11 @@ package com.foom.entity;
 import com.foom.item.CargoModuleItem.Type;
 import java.util.EnumSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 final class CaterpillarFlight {
@@ -57,11 +59,24 @@ final class CaterpillarFlight {
                 && !mount.level().getBlockCollisions(mount, swept).iterator().hasNext();
     }
 
+    // The End flight stays within two blocks of launch. The extra margin covers drift while braking.
+    static boolean hasEndLandingArea(Level level, BlockPos launch) {
+        int radius = 4;
+        if (!level.hasChunksAt(launch.offset(-radius, -2, -radius), launch.offset(radius, 0, radius))) return false;
+        for (BlockPos column : BlockPos.betweenClosed(launch.offset(-radius, 0, -radius), launch.offset(radius, 0, radius))) {
+            BlockPos floor = column.below();
+            if (level.isEmptyBlock(floor)) floor = floor.below();
+            if (!level.getBlockState(floor).isFaceSturdy(level, floor, Direction.UP)) return false;
+        }
+        return true;
+    }
+
     static final class Wander extends Goal {
         private final Caterpillar mount;
         private Vec3 launch;
         private Vec3 waypoint;
         private int ticks;
+        private boolean endFlight;
 
         Wander(Caterpillar mount) {
             this.mount = mount;
@@ -72,7 +87,8 @@ final class CaterpillarFlight {
         public boolean canUse() {
             return eligible(mount) && mount.onGround() && available()
                     && mount.getRandom().nextInt(reducedTickDelay(420)) == 0
-                    && room(mount, new Vec3(0, 2.5, 0));
+                    && room(mount, new Vec3(0, 2.5, 0))
+                    && (!mount.level().dimension().equals(Level.END) || hasEndLandingArea(mount.level(), mount.blockPosition()));
         }
 
         private boolean available() {
@@ -91,7 +107,8 @@ final class CaterpillarFlight {
         @Override
         public void start() {
             launch = mount.position();
-            waypoint = launch.add(0, 3, 0);
+            endFlight = mount.level().dimension().equals(Level.END);
+            waypoint = launch.add(0, endFlight ? 2 : 3, 0);
             ticks = 0;
             mount.getNavigation().stop();
             mount.setAutonomousFlightInput(new Vec3(0, 0.23, 0));
@@ -130,9 +147,11 @@ final class CaterpillarFlight {
         }
 
         private void chooseWaypoint() {
+            int range = endFlight ? 2 : 6;
             for (int attempt = 0; attempt < 5; attempt++) {
-                Vec3 candidate = launch.add(mount.getRandom().nextInt(13) - 6, 2.5 + mount.getRandom().nextDouble() * 3,
-                        mount.getRandom().nextInt(13) - 6);
+                Vec3 candidate = launch.add(mount.getRandom().nextInt(2 * range + 1) - range,
+                        endFlight ? 2 : 2.5 + mount.getRandom().nextDouble() * 3,
+                        mount.getRandom().nextInt(2 * range + 1) - range);
                 if (room(mount, candidate.subtract(mount.position()))) {
                     waypoint = candidate;
                     return;

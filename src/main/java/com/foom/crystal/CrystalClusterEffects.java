@@ -15,6 +15,8 @@ import org.joml.Vector3f;
 public enum CrystalClusterEffects {
     ETHER(9, FoomSounds.ETHER_CLUSTER_AMBIENT, FoomSounds.ETHER_CLUSTER_HIT, FoomSounds.ETHER_CLUSTER_BREAK,
             0.32F, 10, new DustParticleOptions(new Vector3f(0.71F, 0.33F, 1.0F), 0.64F), null),
+    ASCENDED_ETHER(0, FoomSounds.ETHER_CLUSTER_AMBIENT, FoomSounds.ETHER_CLUSTER_HIT, FoomSounds.ETHER_CLUSTER_BREAK,
+            0.32F, 10, new DustParticleOptions(new Vector3f(0.25F, 0.66F, 1.0F), 0.64F), null),
     FIRE(12, FoomSounds.FIRE_CLUSTER_AMBIENT, FoomSounds.FIRE_CLUSTER_HIT, FoomSounds.FIRE_CLUSTER_BREAK,
             0.30F, 13, ParticleTypes.SMALL_FLAME, ParticleTypes.SMOKE);
 

@@ -24,10 +24,17 @@ public final class CrystalRegistry {
     private static final DeferredRegister<StructurePieceType> PIECES =
             DeferredRegister.create(Registries.STRUCTURE_PIECE, Foom.MOD_ID);
 
-    public static final DeferredBlock<Block> ETHER_CLUSTER = BLOCKS.register("ether_crystal_cluster", CrystalClusterBlock::new);
+    public static final DeferredBlock<Block> ETHER_CLUSTER = BLOCKS.register("ether_crystal_cluster",
+            () -> new CrystalClusterBlock(CrystalClusterEffects.ETHER));
     public static final DeferredItem<BlockItem> ETHER_CLUSTER_ITEM = ITEMS.registerSimpleBlockItem(ETHER_CLUSTER);
     public static final DeferredItem<Item> ETHER_CRYSTAL = ITEMS.registerSimpleItem("ether_crystal");
     public static final DeferredItem<Item> ETHER_CORE = ITEMS.registerSimpleItem("ether_core");
+
+    public static final DeferredBlock<Block> ASCENDED_ETHER_CLUSTER = BLOCKS.register("ascended_ether_cluster",
+            () -> new CrystalClusterBlock(CrystalClusterEffects.ASCENDED_ETHER));
+    public static final DeferredItem<BlockItem> ASCENDED_ETHER_CLUSTER_ITEM = ITEMS.registerSimpleBlockItem(ASCENDED_ETHER_CLUSTER);
+    public static final DeferredItem<Item> ASCENDED_ETHER_CRYSTAL = ITEMS.registerSimpleItem("ascended_ether_crystal");
+    public static final DeferredItem<Item> ASCENDED_ETHER_CORE = ITEMS.registerSimpleItem("ascended_ether_core");
 
     public static final DeferredBlock<Block> FIRE_CLUSTER = BLOCKS.register("fire_cluster", FireClusterBlock::new);
     public static final DeferredItem<BlockItem> FIRE_CLUSTER_ITEM = ITEMS.registerSimpleBlockItem(FIRE_CLUSTER);

@@ -42,6 +42,7 @@ public final class CrystalClusterWorldgen extends Feature<NoneFeatureConfigurati
     static {
         FEATURES.register("ether_cluster", () -> new CrystalClusterWorldgen(false));
         FEATURES.register("fire_cluster", () -> new CrystalClusterWorldgen(true));
+        FEATURES.register("ascended_ether_cluster", AscendedEtherClusterFeature::new);
     }
 
     public static void register(IEventBus modBus) {

@@ -1,0 +1,5 @@
+{
+  "type": "foom:wildlife_spawns",
+  "biomes": "#foom:outer_end_islands",
+  "species": "foom"
+}

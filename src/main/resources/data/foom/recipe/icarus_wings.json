@@ -1,25 +1,25 @@
 {
   "type": "foom:crystal_shaped",
   "pattern": [
+    "CGC",
     "EFE",
-    "NSN",
-    "CFC"
+    "P P"
   ],
   "key": {
+    "C": {
+      "item": "foom:ascended_ether_crystal"
+    },
+    "G": {
+      "item": "foom:feather_glider"
+    },
     "E": {
-      "item": "minecraft:elytra"
+      "item": "foom:ascended_ether_core"
     },
     "F": {
-      "item": "foom:aether_feather"
+      "item": "foom:foom_crystal"
     },
-    "N": {
-      "item": "minecraft:netherite_ingot"
-    },
-    "S": {
-      "item": "minecraft:nether_star"
-    },
-    "C": {
-      "item": "foom:crystal_core"
+    "P": {
+      "item": "minecraft:phantom_membrane"
     }
   },
   "result": {

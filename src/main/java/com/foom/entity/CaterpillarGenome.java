@@ -169,8 +169,16 @@ public record CaterpillarGenome(Body body, Form form, Organ mutation, float scal
     }
 
     static CaterpillarGenome random(RandomSource random) {
+        return random(random, false, false);
+    }
+
+    static CaterpillarGenome randomNatural(RandomSource random, boolean outerEnd) {
+        return random(random, outerEnd, !outerEnd);
+    }
+
+    private static CaterpillarGenome random(RandomSource random, boolean winged, boolean excludeWings) {
         int category = random.nextInt(100);
-        Form form = category < 75 ? Form.LAND : randomSpecialForm(random);
+        Form form = winged ? Form.FLYING : category < 75 ? Form.LAND : randomSpecialForm(random, excludeWings);
         Organ mutation = category >= 50 && category < 75 || category >= 95 ? randomMutation(form, random) : null;
         return new CaterpillarGenome(randomBody(random), form, mutation, (85 + random.nextInt(31)) / 100F,
                 Pattern.random(random), Color.random(random), random.nextInt(3) == 0 ? Color.random(random) : Color.NATURAL);
@@ -182,10 +190,17 @@ public record CaterpillarGenome(Body body, Form form, Organ mutation, float scal
     }
 
     static Form randomSpecialForm(RandomSource random) {
+        return randomSpecialForm(random, false);
+    }
+
+    private static Form randomSpecialForm(RandomSource random, boolean excludeWings) {
         int total = 0;
-        for (Form form : SPECIAL_FORMS) total += FoomGeneticsConfig.weight(form);
+        for (Form form : SPECIAL_FORMS) {
+            if (!excludeWings || !form.abilities.contains(CaterpillarAbility.WINGS)) total += FoomGeneticsConfig.weight(form);
+        }
         int roll = random.nextInt(total);
         for (Form form : SPECIAL_FORMS) {
+            if (excludeWings && form.abilities.contains(CaterpillarAbility.WINGS)) continue;
             roll -= FoomGeneticsConfig.weight(form);
             if (roll < 0) return form;
         }

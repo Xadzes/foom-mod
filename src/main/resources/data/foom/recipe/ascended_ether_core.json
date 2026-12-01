@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [" C ", "CEC"],
+  "key": {
+    "C": {"item": "foom:ascended_ether_crystal"},
+    "E": {"item": "foom:ether_core"}
+  },
+  "result": {"id": "foom:ascended_ether_core", "count": 1}
+}
