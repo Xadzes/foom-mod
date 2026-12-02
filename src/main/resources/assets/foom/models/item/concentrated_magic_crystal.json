@@ -1,3 +1,6 @@
 {
-  "parent": "minecraft:item/echo_shard"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "foom:item/concentrated_magic_crystal"
+  }
 }

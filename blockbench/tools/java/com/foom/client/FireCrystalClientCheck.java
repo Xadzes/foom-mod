@@ -11,6 +11,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -21,6 +22,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.model.data.ModelData;
 
 @EventBusSubscriber(modid = Foom.MOD_ID, value = Dist.CLIENT)
 public final class FireCrystalClientCheck {
@@ -30,19 +32,41 @@ public final class FireCrystalClientCheck {
 
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
-        if (!Boolean.getBoolean("foom.fireCrystalClient")) return;
+        boolean water = Boolean.getBoolean("foom.waterClusterClient");
+        if (!water && !Boolean.getBoolean("foom.fireCrystalClient")) return;
         var client = Minecraft.getInstance();
         if (client.getOverlay() != null) return;
         if (client.screen instanceof TitleScreen) {
-            checkModels(client);
-            client.setScreen(new Preview());
+            if (water) checkWaterModel(client);
+            else checkModels(client);
+            client.setScreen(new Preview(water));
         } else if (client.screen instanceof Preview preview && preview.frames >= 5 && !preview.saved) {
             preview.saved = true;
-            Screenshot.grab(client.gameDirectory, "fire-crystal-inventory.png", client.getMainRenderTarget(), result -> {
-                System.out.println("FOOM fire client: " + result.getString());
+            String name = water ? "water-cluster-inventory.png" : "fire-crystal-inventory.png";
+            Screenshot.grab(client.gameDirectory, name, client.getMainRenderTarget(), result -> {
+                System.out.println("FOOM crystal client: " + result.getString());
                 client.execute(client::stop);
             });
         }
+    }
+
+    private static void checkWaterModel(Minecraft client) {
+        var state = CrystalRegistry.WATER_CLUSTER.get().defaultBlockState();
+        var random = RandomSource.create(0);
+        for (Direction facing : Direction.values()) {
+            var oriented = state.setValue(FireClusterBlock.FACING, facing);
+            var model = client.getBlockRenderer().getBlockModel(oriented);
+            var crown = model.getQuads(oriented, null, random, ModelData.EMPTY, RenderType.translucent());
+            var base = model.getQuads(oriented, null, random, ModelData.EMPTY, RenderType.cutout());
+            if (crown.isEmpty() || base.isEmpty() || crown.size() + base.size() != 428
+                    || crown.stream().anyMatch(quad -> !quad.getSprite().contents().name().getPath().contains("/crystal_"))) {
+                throw new AssertionError("Unexpected water crown layers for " + facing);
+            }
+        }
+        var stack = new ItemStack(CrystalRegistry.WATER_CLUSTER_ITEM.get());
+        var model = client.getItemRenderer().getModel(stack, null, null, 0);
+        if (model.getRenderPasses(stack, false).size() != 2) throw new AssertionError("Missing water crown item pass");
+        System.out.println("FOOM water client: six orientations and both inventory render passes verified");
     }
 
     private static void checkModels(Minecraft client) {
@@ -85,18 +109,25 @@ public final class FireCrystalClientCheck {
     }
 
     private static final class Preview extends Screen {
+        private final boolean water;
         private int frames;
         private boolean saved;
 
-        private Preview() {
-            super(Component.literal("FOOM 0.7.11"));
+        private Preview(boolean water) {
+            super(Component.literal("FOOM crystal preview"));
+            this.water = water;
         }
 
         @Override
         public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
             graphics.fill(0, 0, width, height, 0xff21191e);
-            drawItem(graphics, new ItemStack(CrystalRegistry.FIRE_CLUSTER_ITEM.get()), width * 3 / 10);
-            drawItem(graphics, new ItemStack(CrystalRegistry.FIRE_CRYSTAL.get()), width * 7 / 10);
+            if (water) {
+                graphics.fill(width / 2, 0, width, height, 0xff9ed5e4);
+                drawItem(graphics, new ItemStack(CrystalRegistry.WATER_CLUSTER_ITEM.get()), width / 2);
+            } else {
+                drawItem(graphics, new ItemStack(CrystalRegistry.FIRE_CLUSTER_ITEM.get()), width * 3 / 10);
+                drawItem(graphics, new ItemStack(CrystalRegistry.FIRE_CRYSTAL.get()), width * 7 / 10);
+            }
             graphics.flush();
             frames++;
         }

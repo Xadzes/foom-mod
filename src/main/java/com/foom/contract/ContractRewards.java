@@ -6,7 +6,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 final class ContractRewards {
     private ContractRewards() {}
@@ -16,7 +15,7 @@ final class ContractRewards {
             return;
         }
         if (!contract.emeraldPaid) {
-            if (!give(player, new ItemStack(Items.EMERALD, contract.reward))) {
+            if (!give(player, new ItemStack(FoomEconomy.FOOM_COIN.get(), contract.reward))) {
                 return;
             }
             contract.emeraldPaid = true;

@@ -52,6 +52,7 @@ public final class FoomClient {
     @SubscribeEvent
     public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(FoomEconomy.CRYSTAL_MENU.get(), CrystalWorkbenchScreen::new);
+        event.register(FoomEconomy.TRADE_MENU.get(), TradeScreen::new);
         event.register(Foom.CARGO_MENU.get(), CargoScreen::new);
         event.register(Foom.EQUIPMENT_MENU.get(), EquipmentScreen::new);
         event.register(Foom.TURRET_MENU.get(), TurretScreen::new);

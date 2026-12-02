@@ -32,11 +32,11 @@ import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import org.joml.Matrix4f;
 
 @GameTestHolder(Foom.MOD_ID)
@@ -222,8 +222,7 @@ public final class CaterpillarEquipmentChecks {
     @GameTest(template = TEMPLATE)
     public static void syncedTurretSlotLetsTheOwnerOpenAndRefuel(GameTestHelper helper) {
         Caterpillar foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
-        var owner = helper.makeMockServerPlayerInLevel();
-        NetworkRegistry.configureMockConnection(owner.connection.getConnection());
+        var owner = GameTestPlayers.join(helper, GameType.CREATIVE);
         owner.setPos(foom.position());
         foom.tame(owner);
         foom.setSaddle(new ItemStack(Items.SADDLE));

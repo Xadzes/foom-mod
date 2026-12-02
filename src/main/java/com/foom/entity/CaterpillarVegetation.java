@@ -1,5 +1,6 @@
 package com.foom.entity;
 
+import com.mojang.authlib.GameProfile;
 import com.foom.Foom;
 import com.foom.FoomSounds;
 import com.foom.economy.FoomEconomy;
@@ -7,12 +8,14 @@ import com.foom.economy.PlacedLogs;
 import com.foom.item.FoomUpgradeItem.Upgrade;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoublePlantBlock;
@@ -21,9 +24,11 @@ import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.level.BlockEvent;
 
@@ -32,6 +37,9 @@ final class CaterpillarVegetation {
     private static final int MAX_BREAKS_PER_SCAN = 6;
     private static final int EAT_SOUND_INTERVAL = 30;
     private static final double REACH = 0.4;
+    private static final double BERRY_REACH = 2;
+    private static final GameProfile FORAGER =
+            new GameProfile(UUID.fromString("bec264a3-4f90-42cf-89e1-461a1f604aa8"), "[FOOM]");
     private static final double EPSILON = 1.0E-6;
     private static final float LIVING_FOLIAGE_CHANCE = 0.02F;
     private static final int TREE_SCAN_HEIGHT = 12;
@@ -39,19 +47,75 @@ final class CaterpillarVegetation {
 
     void tick(Caterpillar caterpillar, ServerLevel level, Player rider) {
         long now = level.getGameTime();
-        if ((now + caterpillar.getId()) % SCAN_INTERVAL == 0 && clearInFront(caterpillar, level, rider)
-                && now >= nextEatSound) {
+        if ((now + caterpillar.getId()) % SCAN_INTERVAL == 0 && clearInFront(caterpillar, level, rider)) {
+            playEatSound(caterpillar, level);
+        }
+    }
+
+    void eatBerries(Caterpillar foom, ServerLevel level, Vec3 movement) {
+        Vec3 facing = Vec3.directionFromRotation(0, foom.getYHeadRot());
+        Vec3 horizontal = movement.multiply(1, 0, 1);
+        boolean moving = horizontal.horizontalDistanceSqr() > EPSILON;
+        if (!moving && (level.getGameTime() + foom.getId()) % SCAN_INTERVAL != 0) return;
+        Vec3 forward = moving ? horizontal.normalize() : facing;
+        if (forward.dot(facing) <= 0 || !allowsGriefing(foom, level)) return;
+
+        AABB head = foom.getBoundingBox();
+        Vec3 mouth = foom.position().add(0, Math.min(0.35, head.getYsize() * 0.4), 0);
+        Vec3 front = mouth.add(forward.scale(head.getXsize() * 0.5));
+        Vec3 reach = forward.scale(BERRY_REACH);
+        double halfWidth = Math.min(0.45, head.getXsize() * 0.35);
+        Vec3 side = new Vec3(-forward.z, 0, forward.x).scale(halfWidth);
+        int broken = 0;
+        for (Vec3 offset : new Vec3[] {Vec3.ZERO, side, side.scale(-1)}) {
+            Vec3 start = mouth.add(offset);
+            Vec3 end = front.add(offset).add(reach);
+            if (!level.hasChunksAt(BlockPos.containing(start), BlockPos.containing(end))) continue;
+            var hit = level.clip(new ClipContext(start, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, foom));
+            if (hit.getType() != HitResult.Type.BLOCK) continue;
+            BlockPos pos = hit.getBlockPos();
+            BlockState state = loadedState(level, pos);
+            if (state == null || !state.is(Blocks.SWEET_BERRY_BUSH)
+                    || Vec3.atCenterOf(pos).subtract(mouth).dot(facing) <= 0) continue;
+            var obstruction = level.clip(new ClipContext(start, hit.getLocation(),
+                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, foom));
+            if (obstruction.getType() != HitResult.Type.MISS) continue;
+            Player actor = foom.getControllingPassenger() instanceof Player rider ? rider
+                    : foom.getOwner() instanceof Player owner ? owner : FakePlayerFactory.get(level, FORAGER);
+            if (mayBreak(level, actor, pos, state) && level.destroyBlock(pos, false, foom)) broken++;
+        }
+        if (broken > 0) playEatSound(foom, level);
+    }
+
+    private void playEatSound(Caterpillar caterpillar, ServerLevel level) {
+        long now = level.getGameTime();
+        if (now >= nextEatSound) {
             nextEatSound = now + EAT_SOUND_INTERVAL;
             caterpillar.playCaterpillarSound(FoomSounds.EAT.get(), 0.45F);
         }
     }
 
+    private static boolean allowsGriefing(Caterpillar caterpillar, ServerLevel level) {
+        return level.getGameRules().getBoolean(Foom.CATERPILLAR_CLEARS_VEGETATION)
+                && level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)
+                && EventHooks.canEntityGrief(level, caterpillar);
+    }
+
+    private static boolean mayBreak(ServerLevel level, Player player, BlockPos pos, BlockState state) {
+        return player.getAbilities().mayBuild && level.getWorldBorder().isWithinBounds(pos) && level.mayInteract(player, pos)
+                && !NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, state, player)).isCanceled()
+                && loadedState(level, pos) == state;
+    }
+
+    private static BlockState loadedState(ServerLevel level, BlockPos pos) {
+        var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        return chunk == null ? null : chunk.getBlockState(pos);
+    }
+
     static boolean clearInFront(Caterpillar caterpillar, ServerLevel level, Player rider) {
         Vec3 input = caterpillar.getRiddenInput(rider, Vec3.ZERO);
         if (input.horizontalDistanceSqr() <= EPSILON || !rider.getAbilities().mayBuild
-                || !level.getGameRules().getBoolean(Foom.CATERPILLAR_CLEARS_VEGETATION)
-                || !level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)
-                || !EventHooks.canEntityGrief(level, caterpillar)) {
+                || !allowsGriefing(caterpillar, level)) {
             return false;
         }
 
@@ -184,14 +248,11 @@ final class CaterpillarVegetation {
         }
 
         private boolean mayBreak(BlockPos pos, BlockState state) {
-            return level.getWorldBorder().isWithinBounds(pos) && level.mayInteract(rider, pos)
-                    && !NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, state, rider)).isCanceled()
-                    && loadedState(pos) == state;
+            return CaterpillarVegetation.mayBreak(level, rider, pos, state);
         }
 
         private BlockState loadedState(BlockPos pos) {
-            var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
-            return chunk == null ? null : chunk.getBlockState(pos);
+            return CaterpillarVegetation.loadedState(level, pos);
         }
     }
 

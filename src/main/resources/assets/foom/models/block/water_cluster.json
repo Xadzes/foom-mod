@@ -1,16 +1,41 @@
 {
-  "loader": "neoforge:obj",
-  "model": "foom:models/block/water_cluster.obj",
-  "automatic_culling": false,
-  "flip_v": true,
-  "emissive_ambient": true,
-  "render_type": "minecraft:cutout",
+  "loader": "neoforge:composite",
   "ambientocclusion": false,
   "textures": {
-    "particle": "foom:block/water_cluster/rock_base",
-    "crystal_base": "foom:block/water_cluster/crystal_base",
-    "rock_base": "foom:block/water_cluster/rock_base",
-    "crystal_emissive": "foom:block/water_cluster/crystal_emissive",
-    "rock_emissive": "foom:block/water_cluster/rock_emissive"
+    "particle": "foom:block/water_cluster/rock_base"
+  },
+  "children": {
+    "base": {
+      "loader": "neoforge:obj",
+      "model": "foom:models/block/water_cluster.obj",
+      "automatic_culling": false,
+      "flip_v": true,
+      "emissive_ambient": true,
+      "render_type": "minecraft:cutout",
+      "ambientocclusion": false,
+      "textures": {
+        "particle": "foom:block/water_cluster/rock_base",
+        "crystal_base": "foom:block/water_cluster/crystal_base",
+        "rock_base": "foom:block/water_cluster/rock_base",
+        "crystal_emissive": "foom:block/water_cluster/crystal_emissive",
+        "rock_emissive": "foom:block/water_cluster/rock_emissive"
+      }
+    },
+    "crown": {
+      "loader": "neoforge:obj",
+      "model": "foom:models/block/water_cluster_crown.obj",
+      "automatic_culling": false,
+      "flip_v": true,
+      "emissive_ambient": true,
+      "render_type": "minecraft:translucent",
+      "ambientocclusion": false,
+      "textures": {
+        "particle": "foom:block/water_cluster/rock_base",
+        "crystal_base": "foom:block/water_cluster/crystal_base",
+        "rock_base": "foom:block/water_cluster/rock_base",
+        "crystal_emissive": "foom:block/water_cluster/crystal_emissive",
+        "rock_emissive": "foom:block/water_cluster/rock_emissive"
+      }
+    }
   }
 }

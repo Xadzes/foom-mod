@@ -1,23 +1,22 @@
 package com.foom.economy;
 
 import com.foom.Foom;
+import com.foom.menu.TradeMenu;
 import com.google.common.collect.ImmutableSet;
-import java.util.Optional;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerProfession;
-import net.minecraft.world.entity.npc.VillagerTrades;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.trading.ItemCost;
-import net.minecraft.world.item.trading.MerchantOffer;
-import net.minecraft.world.level.ItemLike;
-import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.village.VillagerTradesEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -40,45 +39,32 @@ public final class FoomMaster {
     static void register(IEventBus bus) {
         POIS.register(bus);
         PROFESSIONS.register(bus);
-        NeoForge.EVENT_BUS.addListener(FoomMaster::registerTrades);
+        NeoForge.EVENT_BUS.addListener(FoomMaster::interact);
     }
 
-    private static void registerTrades(VillagerTradesEvent event) {
-        if (event.getType() != PROFESSION.get()) {
+    private static void interact(PlayerInteractEvent.EntityInteract event) {
+        if (!(event.getTarget() instanceof Villager villager) || !isMaster(villager)) return;
+        if (event.getItemStack().is(Items.VILLAGER_SPAWN_EGG) || event.getEntity().isSecondaryUseActive()) return;
+        if (event.getItemStack().is(Items.NAME_TAG) && event.getItemStack().has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) {
+            if (!event.getLevel().isClientSide()) villager.getOffers().clear();
             return;
         }
-        var trades = event.getTrades();
-        var shard = Foom.SMALL_MAGIC_CRYSTAL.get();
-        var crystal = FoomEconomy.FOOM_CRYSTAL.get();
-        var core = FoomEconomy.CRYSTAL_CORE.get();
-        var feather = FoomEconomy.AETHER_FEATHER.get();
-        var emerald = Items.EMERALD;
-        trades.get(1).add(trade(Blocks.OAK_LOG, 8, emerald, 1, 16, 2));
-        trades.get(1).add(trade(shard, 4, emerald, 2, 12, 2));
-        trades.get(1).add(trade(emerald, 8, crystal, 1, FoomEconomy.TREE_EATER.get(), 2, 6));
-        trades.get(2).add(trade(FoomEconomy.LIVING_FOLIAGE.get(), 2, emerald, 3, 8, 10));
-        trades.get(2).add(trade(emerald, 6, crystal, 1, 8, 5));
-        trades.get(2).add(trade(emerald, 12, Items.PRISMARINE_SHARD, 2, FoomEconomy.WATER_WALKERS.get(), 2, 10));
-        trades.get(3).add(trade(Items.PHANTOM_MEMBRANE, 4, emerald, 3, 12, 20));
-        trades.get(3).add(trade(emerald, 16, shard, 2, FoomEconomy.FEATHER_GLIDER.get(), 2, 15));
-        trades.get(3).add(trade(emerald, 12, crystal, 1, core, 4, 15));
-        trades.get(4).add(trade(Items.BLAZE_ROD, 4, emerald, 4, 8, 30));
-        trades.get(4).add(trade(emerald, 24, core, 1, FoomEconomy.LAVA_WALKERS.get(), 2, 30));
-        trades.get(4).add(trade(emerald, 32, feather, 1, 2, 30));
-        trades.get(5).add(trade(emerald, 24, feather, 1, 2, 30));
-        trades.get(5).add(trade(shard, 8, crystal, 1, 8, 30));
-        trades.get(5).add(trade(emerald, 32, core, 1, Items.NETHERITE_SCRAP, 1, 30));
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.sidedSuccess(event.getLevel().isClientSide()));
+        if (event.getHand() == InteractionHand.MAIN_HAND && event.getEntity() instanceof ServerPlayer player
+                && canTrade(player, villager)) {
+            villager.getOffers().clear();
+            TradeMenu.open(player, TradeCatalog.Shop.MASTER, buyer -> canTrade(buyer, villager));
+        }
     }
 
-    private static VillagerTrades.ItemListing trade(ItemLike input, int count, ItemLike output, int resultCount,
-                                                   int uses, int xp) {
-        return (villager, random) -> new MerchantOffer(new ItemCost(input, count), new ItemStack(output, resultCount),
-                uses, xp, 0.05F);
+    private static boolean isMaster(Villager villager) {
+        return villager.getVillagerData().getProfession() == PROFESSION.get();
     }
 
-    private static VillagerTrades.ItemListing trade(ItemLike input, int count, ItemLike second, int secondCount,
-                                                   ItemLike output, int uses, int xp) {
-        return (villager, random) -> new MerchantOffer(new ItemCost(input, count), Optional.of(new ItemCost(second, secondCount)),
-                new ItemStack(output), uses, xp, 0.05F);
+    private static boolean canTrade(Player player, Villager villager) {
+        return isMaster(villager) && villager.isAlive() && !villager.isBaby() && !villager.isSleeping()
+                && villager.level() == player.level()
+                && villager.getBoundingBox().distanceToSqr(player.getEyePosition()) <= 25 && player.hasLineOfSight(villager);
     }
 }

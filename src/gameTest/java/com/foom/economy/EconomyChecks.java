@@ -111,7 +111,7 @@ public final class EconomyChecks {
     }
 
     @GameTest(template = TEMPLATE, timeoutTicks = 500)
-    public static void villagerClaimsWorkbenchAndTradesAllLevels(GameTestHelper helper) {
+    public static void villagerClaimsWorkbenchAndKeepsProfession(GameTestHelper helper) {
         for (int x = 2; x < 7; x++) {
             for (int z = 2; z < 7; z++) {
                 helper.setBlock(x, 0, z, Blocks.STONE);
@@ -127,27 +127,12 @@ public final class EconomyChecks {
             helper.assertTrue(villager.getVillagerData().getProfession() == FoomMaster.PROFESSION.get()
                     && villager.getBrain().getMemory(MemoryModuleType.JOB_SITE).filter(site -> site.pos().equals(pos)).isPresent(),
                     "Villager did not claim the Crystal Workbench");
-            helper.assertTrue(villager.getOffers().size() == 3, "Novice is missing offers");
-            for (int rank = 1; rank <= 5; rank++) {
-                Villager merchant = EntityType.VILLAGER.create(level);
-                merchant.setVillagerData(merchant.getVillagerData().setProfession(FoomMaster.PROFESSION.get()).setLevel(rank));
-                var offers = merchant.getOffers();
-                helper.assertTrue(offers.size() == 3 && offers.stream().noneMatch(
-                        offer -> offer.getResult().is(FoomEconomy.ICARUS_WINGS.get())), "Wrong trade set at rank " + rank);
-                if (rank >= 4) {
-                    int price = rank == 4 ? 32 : 24;
-                    helper.assertTrue(offers.stream().anyMatch(offer -> offer.getResult().is(FoomEconomy.AETHER_FEATHER.get())
-                            && offer.getBaseCostA().is(Items.EMERALD) && offer.getBaseCostA().getCount() == price
-                            && offer.getMaxUses() == 2), "Missing feather trade at rank " + rank);
-                }
-            }
-            villager.getOffers().getFirst().increaseUses();
+            helper.assertTrue(villager.getOffers().isEmpty(), "New master still generated emerald trades");
             villager.setVillagerXp(2);
             Villager restored = EntityType.VILLAGER.create(level);
             restored.load(villager.saveWithoutId(new CompoundTag()));
             helper.assertTrue(restored.getVillagerData().getProfession() == FoomMaster.PROFESSION.get()
-                    && restored.getVillagerXp() == 2 && restored.getOffers().getFirst().getUses() == 1,
-                    "Villager profession, XP or offer uses did not persist");
+                    && restored.getVillagerXp() == 2, "Villager profession or XP did not persist");
         });
     }
 

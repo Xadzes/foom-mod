@@ -91,7 +91,7 @@ public final class CaterpillarEvolutionChecks {
         foom.setGenome(new CaterpillarGenome(Body.STANDARD, Form.AQUATIC, Organ.ARMOR.bit(), 1));
         foom.setSegmentCounts(5, 5);
         helper.assertTrue(foom.getSegmentCount() == 1 && !foom.genome().has(Organ.ARMOR), "Invalid aquatic anatomy");
-        near(helper, foom.getAttributeValue(NeoForgeMod.SWIM_SPEED), 1.35, "Fins swim speed");
+        near(helper, foom.getAttributeValue(NeoForgeMod.SWIM_SPEED), 4.05, "Aquatic swim speed");
 
         foom.setGenome(new CaterpillarGenome(Body.STANDARD, Form.FLYING, 0, 1));
         foom.setSegmentCounts(4, 5);

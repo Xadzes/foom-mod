@@ -1,9 +1,9 @@
 package com.foom.contract;
 
 public enum ContractDifficulty {
-    EASY(200, 600, 15, new Reward(5, 10), new Ambush(0, 0, 0, 0), 0),
-    MEDIUM(600, 1500, 25, new Reward(15, 28), new Ambush(12, 1, 3, 2), 15),
-    HARD(1500, 3000, 40, new Reward(35, 60), new Ambush(30, 2, 5, 4), 35);
+    EASY(200, 600, 15, new Reward(10, 15), new Ambush(0, 0, 0, 0), 0),
+    MEDIUM(600, 1500, 25, new Reward(20, 35), new Ambush(12, 1, 3, 2), 15),
+    HARD(1500, 3000, 40, new Reward(40, 55), new Ambush(30, 2, 5, 4), 35);
 
     final int minDistance;
     final int maxDistance;

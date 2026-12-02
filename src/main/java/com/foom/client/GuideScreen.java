@@ -36,7 +36,10 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class GuideScreen extends Screen {
-    private enum Page { HOME, FOOMS, DELIVERY, WORLD, HELP, UPGRADES, UPGRADES_2, MATERIALS, MINE, ANATOMY, ASCENDED_ETHER, TURRETS }
+    private enum Page {
+        HOME, FOOMS, DELIVERY, WORLD, HELP, UPGRADES, UPGRADES_2, MATERIALS, MINE, ANATOMY,
+        ASCENDED_ETHER, TURRETS, TURRET_COMPONENTS, TRADING
+    }
 
     private final Deque<Page> previous = new ArrayDeque<>();
     private Page page = Page.HOME;
@@ -83,6 +86,9 @@ public final class GuideScreen extends Screen {
             case MATERIALS -> recipes("materials", "small_magic_crystal", "saturated_magic_crystal", "concentrated_magic_crystal");
             case ASCENDED_ETHER -> recipes("ascended_ether", "ascended_ether_core");
             case TURRETS -> recipes("turrets", "crystal_turret", "fire_turret", "water_turret");
+            case TURRET_COMPONENTS -> recipes("turret_components", "crystal_turret_from_components",
+                    "fire_turret_from_components", "water_turret_from_components");
+            case TRADING -> recipes("trading", "crystal_trade_terminal");
             default -> List.of();
         };
         starterItems = page == Page.HOME ? GuideGear.starterItems() : List.of();
@@ -112,6 +118,13 @@ public final class GuideScreen extends Screen {
         }
         if (page == Page.UPGRADES) {
             button(label("turrets"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.TURRETS));
+        }
+        if (page == Page.TURRETS) {
+            button(label("turret_components"), contentX, footer, Math.min(innerWidth - 78, 160),
+                    () -> go(Page.TURRET_COMPONENTS));
+        }
+        if (page == Page.DELIVERY) {
+            button(label("trading"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.TRADING));
         }
         var contract = active();
         displayedContract = contract == null ? null : contract.contract();
@@ -201,7 +214,12 @@ public final class GuideScreen extends Screen {
             renderUpgradeRecipes(graphics, mouseX, mouseY);
             y = paragraph(graphics, label("ascended_ether.cluster"), top + 117);
             paragraph(graphics, label("ascended_ether.crystal"), y + 6);
-        } else if (page == Page.UPGRADES || page == Page.UPGRADES_2 || page == Page.MATERIALS || page == Page.TURRETS) {
+        } else if (page == Page.TRADING) {
+            renderUpgradeRecipes(graphics, mouseX, mouseY);
+            y = paragraph(graphics, label("trading.master"), top + 117);
+            paragraph(graphics, label("trading.coins"), y + 6);
+        } else if (page == Page.UPGRADES || page == Page.UPGRADES_2 || page == Page.MATERIALS
+                || page == Page.TURRETS || page == Page.TURRET_COMPONENTS) {
             renderUpgradeRecipes(graphics, mouseX, mouseY);
         } else {
             for (int section = 1; section <= 3; section++) {
@@ -220,7 +238,7 @@ public final class GuideScreen extends Screen {
 
     private void renderUpgradeRecipes(GuiGraphics graphics, int mouseX, int mouseY) {
         hoveredRecipeItem = ItemStack.EMPTY;
-        String station = page == Page.MATERIALS || page == Page.ASCENDED_ETHER
+        String station = page == Page.MATERIALS || page == Page.ASCENDED_ETHER || page == Page.TRADING
                 ? "crafting_station.vanilla" : "crafting_station.crystal";
         graphics.drawString(font, label(station), contentX, top + 52, GOLD, false);
         int firstY = top + 62;

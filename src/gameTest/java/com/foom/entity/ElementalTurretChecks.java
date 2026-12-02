@@ -3,6 +3,8 @@ package com.foom.entity;
 import com.foom.Foom;
 import com.foom.crystal.CrystalRegistry;
 import com.foom.economy.FoomEconomy;
+import com.foom.economy.TradeCatalog;
+import com.foom.economy.TradePurchase;
 import com.foom.equipment.EquipmentLayout.Address;
 import com.foom.equipment.EquipmentLayout.Point;
 import com.foom.equipment.TurretWeapon;
@@ -28,6 +30,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -64,7 +67,7 @@ public final class ElementalTurretChecks {
 
     @GameTest(template = TEMPLATE, batch = BATCH)
     public static void elementalTurretsCraftOnlyAtTheCrystalWorkbench(GameTestHelper helper) {
-        var player = helper.makeMockServerPlayerInLevel();
+        var player = GameTestPlayers.join(helper, GameType.CREATIVE);
         BlockPos table = new BlockPos(4, 1, 4);
         player.setPos(Vec3.atCenterOf(helper.absolutePos(table.above())));
         var access = ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(table));
@@ -92,6 +95,46 @@ public final class ElementalTurretChecks {
             for (int i = 1; i <= 9; i++) helper.assertTrue(!menu.getSlot(i).hasItem(), "Ingredient was not consumed");
         }
         helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, batch = BATCH)
+    public static void purchasedTurretPartsAssembleExistingWeapons(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var offers = TradeCatalog.offers(level.getServer(), TradeCatalog.Shop.MASTER);
+        var inventory = player(helper).getInventory();
+        var mountOffer = offers.get(FoomEconomy.id("master/turret_mount"));
+        helper.assertTrue(mountOffer != null && mountOffer.price() == 45, "Missing mount offer");
+        List<Item> cannons = List.of(FoomEconomy.ETHER_CANNON.get(), FoomEconomy.FIRE_CANNON.get(),
+                FoomEconomy.WATER_CANNON.get());
+        List<Item> turrets = List.of(Foom.CRYSTAL_TURRET.get(), Foom.FIRE_TURRET.get(), Foom.WATER_TURRET.get());
+        for (int i = 0; i < cannons.size(); i++) {
+            var cannon = cannons.get(i);
+            var offerId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(cannon).withPrefix("master/");
+            var cannonOffer = offers.get(offerId);
+            helper.assertTrue(cannonOffer != null && cannonOffer.price() == 80, "Missing cannon offer " + offerId);
+            inventory.clearContent();
+            inventory.setItem(0, new ItemStack(FoomEconomy.FOOM_COIN.get(), 64));
+            inventory.setItem(1, new ItemStack(FoomEconomy.FOOM_COIN.get(), 61));
+            helper.assertTrue(TradePurchase.buy(inventory, mountOffer) == TradePurchase.Result.SUCCESS
+                    && TradePurchase.buy(inventory, cannonOffer) == TradePurchase.Result.SUCCESS
+                    && TradePurchase.balance(inventory) == 0, "Both parts must cost exactly 125 FC");
+            var input = CraftingInput.of(1, 2, List.of(
+                    inventory.items.stream().filter(stack -> stack.is(cannon)).findFirst().orElseThrow(),
+                    inventory.items.stream().filter(stack -> stack.is(FoomEconomy.TURRET_MOUNT.get())).findFirst().orElseThrow()));
+            var recipes = level.getRecipeManager();
+            var result = recipes.getRecipeFor(FoomEconomy.CRYSTAL_CRAFTING.get(), input, level)
+                    .map(recipe -> recipe.value().assemble(input, level.registryAccess())).orElse(ItemStack.EMPTY);
+            helper.assertTrue(result.is(turrets.get(i)) && result.getCount() == 1
+                    && recipes.getRecipeFor(RecipeType.CRAFTING, input, level).isEmpty(), "Wrong part assembly result");
+            var foom = mount(helper);
+            var owner = (Player) foom.getControllingPassenger();
+            helper.assertTrue(foom.equipment().install(owner, TOP, result) && foom.equipment().hasTurret(TOP)
+                    && foom.equipment().refuelTurret(owner, TOP, new ItemStack(TurretWeapon.of(turrets.get(i)).ammo())),
+                    "Assembled turret could not be installed and fueled");
+            owner.stopRiding();
+            foom.discard();
+        }
         helper.succeed();
     }
 

@@ -5,20 +5,14 @@ import com.foom.crystal.CrystalRegistry;
 import com.foom.economy.FoomEconomy;
 import com.foom.equipment.EquipmentLayout.Address;
 import com.foom.equipment.EquipmentLayout.Point;
-import com.mojang.authlib.GameProfile;
-import io.netty.channel.embedded.EmbeddedChannel;
-import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.network.Connection;
-import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.CombatRules;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -38,7 +32,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 @GameTestHolder(Foom.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -261,15 +254,7 @@ public final class ElementalArmorChecks {
     }
 
     private static ServerPlayer survivalPlayer(GameTestHelper helper) {
-        var level = helper.getLevel();
-        var profile = new GameProfile(UUID.randomUUID(), "elemental-test");
-        var cookie = CommonListenerCookie.createInitial(profile, false);
-        var player = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
-        var connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
-        level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
-        NetworkRegistry.configureMockConnection(connection);
-        player.setGameMode(GameType.SURVIVAL);
+        var player = GameTestPlayers.join(helper, GameType.SURVIVAL);
         player.setPos(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(4, 1, 3))));
         return player;
     }

@@ -93,7 +93,7 @@ public final class CaterpillarAbilityChecks {
                     && mount.getAirSupply() >= 2, "Aquatic check failed: water=" + mount.isInWater()
                     + ", mounted=" + (owner.getVehicle() == mount) + ", air=" + mount.getAirSupply());
             helper.assertTrue(!mount.hurt(mount.damageSources().drown(), 2), "The gills did not prevent drowning damage");
-            helper.assertTrue(Math.abs(mount.getAttributeValue(NeoForgeMod.SWIM_SPEED) - 1.35) < 0.001,
+            helper.assertTrue(Math.abs(mount.getAttributeValue(NeoForgeMod.SWIM_SPEED) - 4.05) < 0.001,
                     "Incorrect fin swimming speed");
             owner.zza = 1;
             owner.setXRot(-45);
@@ -121,6 +121,62 @@ public final class CaterpillarAbilityChecks {
         owner.setXRot(45);
         helper.assertTrue(!mount.canStandOnFluid(water), "Water Walkers prevented intentional diving");
         helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void aquaticTravelTriplesWaterDisplacementOnly(GameTestHelper helper) {
+        for (int x = 1; x <= 8; x++) {
+            for (int z = 2; z <= 6; z++) {
+                for (int y = 1; y <= 4; y++) helper.setBlock(x, y, z, Blocks.WATER);
+            }
+        }
+        var mount = foom(helper, 2, 2, 4, Form.AQUATIC, 0);
+        helper.runAfterDelay(3, () -> {
+            helper.assertTrue(mount.isInWater(), "Foom did not enter the test pool");
+            mount.setNoAi(false);
+            Vec3 start = mount.position();
+            var swim = mount.getAttribute(NeoForgeMod.SWIM_SPEED);
+            swim.setBaseValue(1.0 / 3.0);
+            double before = swimDistance(mount, start);
+            swim.setBaseValue(1);
+            double after = swimDistance(mount, start);
+            helper.assertTrue(before > 0.1 && Math.abs(after / before - 3) < 0.02,
+                    "Water displacement before/after: " + before + "/" + after);
+            helper.assertTrue(Math.abs(mount.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED)
+                    - 0.22) < 0.001, "Aquatic ground speed changed");
+            helper.getLevel().getServer().sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                    "FOOM aquatic displacement over 8 travel steps: " + before + " -> " + after));
+            mount.setPos(start);
+            mount.setDeltaMovement(Vec3.ZERO);
+            mount.setYRot(-90);
+            mount.yBodyRot = -90;
+            mount.setYHeadRot(-90);
+            mount.setSaddle(new ItemStack(Items.SADDLE));
+            mount.resetTrailHistory();
+            mount.initializeHerdPose();
+            var tail = mount.getParts()[0];
+            int tailId = tail.getId();
+            double oldTailX = tail.getX();
+            for (int step = 0; step < 8; step++) {
+                mount.setNoAi(false);
+                mount.travel(new Vec3(0, 0, 1));
+                mount.setNoAi(true);
+                mount.tick();
+            }
+            helper.assertTrue(tail.getX() - oldTailX > 1 && tail.getId() == tailId && mount.isSaddled()
+                    && Math.abs(tail.position().distanceTo(mount.position()) - mount.segmentSpacing(0)) < 0.1
+                    && tail.position().distanceToSqr(mount.getSegmentPosition(0, 1)) < 0.0001
+                    && tail.getBoundingBox().contains(tail.position().add(0, 0.1, 0)),
+                    "Fast swimming detached the trailing pose, collider or saddle");
+            helper.succeed();
+        });
+    }
+
+    private static double swimDistance(Caterpillar mount, Vec3 start) {
+        mount.setPos(start);
+        mount.setDeltaMovement(Vec3.ZERO);
+        for (int step = 0; step < 8; step++) mount.travel(new Vec3(1, 0, 0));
+        return mount.position().subtract(start).horizontalDistance();
     }
 
     @GameTest(template = TEMPLATE, timeoutTicks = 235)

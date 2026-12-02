@@ -1,0 +1,14 @@
+{
+  "price": 50,
+  "category": "books",
+  "result": {
+    "id": "minecraft:enchanted_book",
+    "components": {
+      "minecraft:stored_enchantments": {
+        "levels": {
+          "minecraft:unbreaking": 3
+        }
+      }
+    }
+  }
+}

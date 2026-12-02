@@ -114,7 +114,8 @@ function ovalPaint(face, u, v, detail, streak, seed, palette, settings) {
         if (distance < radius) color = mix(color, palette[6], outline*highlight*0.46);
         glow = Math.max(glow, outline*highlight*0.75);
     }
-    return [color, [...mix(palette[4],palette[6],0.5),Math.round(255*clamp(glow,0,1))]];
+    const alpha = Math.round(255 * clamp((belly ? 0.47 : 0.60) + rim * 0.30 + reflection * 0.14, 0, 0.95));
+    return [[...color, alpha], [...mix(palette[4],palette[6],0.5),Math.round(alpha*clamp(glow,0,1))]];
 }
 
 function closestCrack(point, cracks) {
@@ -190,7 +191,7 @@ export function packAtlas(faces, size, paint, label) {
                 const index = (v + y) * size + u + x;
                 occupied[index] = 1;
                 const [color, glow] = paint(face, clamp(x, 0, width - 1), clamp(y, 0, height - 1));
-                base.pixels.set([...color, 255], index * 4);
+                base.pixels.set([color[0], color[1], color[2], color[3] ?? 255], index * 4);
                 mask.pixels.set(glow[3] ? glow : [0, 0, 0, 0], index * 4);
             }
         }

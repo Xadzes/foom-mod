@@ -15,9 +15,10 @@ public record CaterpillarStats(double health, double land, double swim, double d
         boolean large = genome.body() == CaterpillarGenome.Body.LARGE;
         boolean sprint = genome.form().sprinter();
         boolean armor = genome.supports(CaterpillarAbility.ARMOR);
+        double swim = 1 - (armor ? 0.15 : 0) + (genome.supports(CaterpillarAbility.FINS) ? 0.35 : 0);
         return new CaterpillarStats(1 + (large ? 0.10 : 0) + (armor ? 0.40 : 0) - (sprint ? 0.10 : 0),
                 1 - (large ? 0.05 : 0) - (armor ? 0.20 : 0) + (sprint ? 0.20 : 0),
-                1 - (armor ? 0.15 : 0) + (genome.supports(CaterpillarAbility.FINS) ? 0.35 : 0),
+                genome.form() == CaterpillarGenome.Form.AQUATIC ? swim * 3 : swim,
                 large ? 1.05 : 1);
     }
 

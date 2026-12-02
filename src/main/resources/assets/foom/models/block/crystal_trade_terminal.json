@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "foom:block/crystal_trade_terminal_side",
+    "top": "foom:block/crystal_trade_terminal_top",
+    "bottom": "minecraft:block/deepslate_tiles"
+  }
+}

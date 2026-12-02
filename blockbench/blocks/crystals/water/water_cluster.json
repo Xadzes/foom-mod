@@ -13,7 +13,7 @@
   },
   "emissive": {"crystalCore": 0.94, "crystalEdges": 0.95, "rockCracks": 0.5, "crackWidth": 0.12},
   "crystals": [
-    {"id": "oval_crown", "shape": "oval", "center": [8, 11.1, 8], "radii": [7.6, 3.75, 6.05], "sides": 12},
+    {"id": "oval_crown", "shape": "oval", "center": [8, 10.1, 8], "radii": [5.0666667, 2.5, 4.0333333], "sides": 12},
     {"id": "front_left_support", "growth": [3.65, 0.75, 11.1], "radii": [1.32, 1.24], "height": 8.6,
       "tipFraction": 0.31, "upperScale": 0.83, "apexOffset": [0.08, 0.05], "tilt": [-10,-10], "phase": 15},
     {"id": "front_right_support", "growth": [12.4, 0.8, 10.8], "radii": [1.33, 1.21], "height": 8.5,

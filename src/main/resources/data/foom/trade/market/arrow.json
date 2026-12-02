@@ -1,0 +1,8 @@
+{
+  "price": 8,
+  "category": "consumables",
+  "result": {
+    "id": "minecraft:arrow",
+    "count": 64
+  }
+}

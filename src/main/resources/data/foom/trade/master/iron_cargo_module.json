@@ -1,0 +1,8 @@
+{
+  "price": 25,
+  "category": "cargo",
+  "result": {
+    "id": "foom:iron_cargo_module",
+    "count": 1
+  }
+}

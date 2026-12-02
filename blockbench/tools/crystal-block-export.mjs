@@ -22,13 +22,15 @@ for (let i = 0; i < 2; i++) {
 }
 const materials = ['crystal_base','rock_base','crystal_emissive','rock_emissive'];
 const faces = [[],[]];
+const crownFaces = [[],[]];
+let exportingCrown = false;
 function add(texture, points, uv, context) {
     if (!faces[texture] || ![3,4].includes(points.length) || points.some(point =>
         point.some(value => !Number.isFinite(value) || value < -1e-6 || value > 16+1e-6))
         || uv.some(point => point.some(value => !Number.isFinite(value) || value < 0 || value > 1))) {
         throw new Error(context+': expected a triangle or quad within the block and its base atlas');
     }
-    faces[texture].push({points,uv,normal:faceNormal(points)});
+    (exportingCrown ? crownFaces : faces)[texture].push({points,uv,normal:faceNormal(points)});
 }
 
 visitProject(project,source,{
@@ -38,6 +40,7 @@ visitProject(project,source,{
         return {origin,matrix:parent ? compose(parent.matrix,local) : local};
     },
     element(element,parent,context) {
+        exportingCrown = id === 'water_cluster' && element.name === 'oval_crown';
         if (element.type === 'mesh') {
             const local = localTransform(subtract(element.origin,parent?.origin ?? zero),radians(element.rotation ?? zero));
             const matrix = parent ? compose(parent.matrix,local) : local;
@@ -58,22 +61,28 @@ visitProject(project,source,{
 if (faces.some(list => !list.length)) throw new Error('Missing crystal or rock geometry');
 
 const rounded = value => Math.round(value*1e7)/1e7;
-const obj = ['mtllib '+id+'.mtl'];
 const mtl = [];
-let index = 1;
 for (const [i,material] of materials.entries()) {
-    const overlay = i >= 2;
-    obj.push('o '+material,'usemtl '+material);
-    mtl.push('newmtl '+material,'Ka '+(overlay ? '1 1 1' : '0 0 0'),'Kd 1 1 1','map_Kd #'+material,'');
-    for (const {points,uv,normal} of faces[i%2]) {
-        for (let vertex = 0; vertex < points.length; vertex++) {
-            const point = points[vertex].map((value,axis) => rounded(value/16+(overlay ? normal[axis]/4096 : 0)));
-            obj.push('v '+point.join(' '),'vt '+rounded(uv[vertex][0])+' '+rounded(1-uv[vertex][1]),
-                'vn '+normal.map(rounded).join(' '));
+    mtl.push('newmtl '+material,'Ka '+(i >= 2 ? '1 1 1' : '0 0 0'),'Kd 1 1 1','map_Kd #'+material,'');
+}
+function objFor(geometry) {
+    const obj = ['mtllib '+id+'.mtl'];
+    let index = 1;
+    for (const [i,material] of materials.entries()) {
+        const overlay = i >= 2;
+        if (!geometry[i%2].length) continue;
+        obj.push('o '+material,'usemtl '+material);
+        for (const {points,uv,normal} of geometry[i%2]) {
+            for (let vertex = 0; vertex < points.length; vertex++) {
+                const point = points[vertex].map((value,axis) => rounded(value/16+(overlay ? normal[axis]/4096 : 0)));
+                obj.push('v '+point.join(' '),'vt '+rounded(uv[vertex][0])+' '+rounded(1-uv[vertex][1]),
+                    'vn '+normal.map(rounded).join(' '));
+            }
+            obj.push('f '+points.map((_,i) => [index+i,index+i,index+i].join('/')).join(' '));
+            index += points.length;
         }
-        obj.push('f '+points.map((_,i) => [index+i,index+i,index+i].join('/')).join(' '));
-        index += points.length;
     }
+    return obj.join('\n')+'\n';
 }
 
 const json = value => JSON.stringify(value,null,2)+'\n';
@@ -86,17 +95,24 @@ const variants = flags.includes('--facing') ? {
     'facing=south': {model,x:90,y:180},
     'facing=west': {model,x:90,y:270}
 } : {'':{model}};
+const texturesByMaterial = {particle:'foom:block/'+id+'/rock_base',
+    ...Object.fromEntries(materials.map(material => [material,'foom:block/'+id+'/'+material]))};
+const objModel = (file, renderType) => ({
+    loader:'neoforge:obj', model:'foom:models/block/'+file+'.obj', automatic_culling:false, flip_v:true,
+    emissive_ambient:true, render_type:'minecraft:'+renderType, ambientocclusion:false, textures:texturesByMaterial
+});
+const baseModel = objModel(id,'cutout');
+const modelJson = crownFaces[0].length ? {
+    loader:'neoforge:composite', ambientocclusion:false, textures:{particle:texturesByMaterial.particle},
+    children:{base:baseModel, crown:objModel(id+'_crown','translucent')}
+} : baseModel;
 const resources = new Map([
     ['blockstates/'+id+'.json',json({variants})],
-    ['models/block/'+id+'.json',json({
-        loader:'neoforge:obj', model:'foom:models/block/'+id+'.obj', automatic_culling:false, flip_v:true,
-        emissive_ambient:true, render_type:'minecraft:cutout', ambientocclusion:false,
-        textures:{particle:'foom:block/'+id+'/rock_base',
-            ...Object.fromEntries(materials.map(material => [material,'foom:block/'+id+'/'+material]))}
-    })],
-    ['models/block/'+id+'.obj',obj.join('\n')+'\n'],
+    ['models/block/'+id+'.json',json(modelJson)],
+    ['models/block/'+id+'.obj',objFor(faces)],
     ['models/block/'+id+'.mtl',mtl.join('\n')]
 ]);
+if (crownFaces[0].length) resources.set('models/block/'+id+'_crown.obj',objFor(crownFaces));
 for (let i = 0; i < materials.length; i++) {
     const {path: texturePath, width, height} = textures[i];
     const target = 'textures/block/'+id+'/'+materials[i]+'.png';
@@ -113,4 +129,4 @@ for (const [file,data] of resources) {
         atomicWrite(target,data);
     }
 }
-console.log(id+': '+faces.flat().length+' base faces plus emissive overlays');
+console.log(id+': '+(faces.flat().length+crownFaces[0].length)+' base faces plus emissive overlays');

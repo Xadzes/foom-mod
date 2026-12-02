@@ -1,0 +1,8 @@
+{
+  "price": 12,
+  "category": "resources",
+  "result": {
+    "id": "minecraft:iron_ingot",
+    "count": 16
+  }
+}

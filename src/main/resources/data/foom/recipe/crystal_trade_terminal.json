@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IGI",
+    "RXR",
+    "ICI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "X": {
+      "item": "foom:crystal_core"
+    },
+    "C": {
+      "item": "foom:small_magic_crystal"
+    }
+  },
+  "result": {
+    "id": "foom:crystal_trade_terminal"
+  }
+}

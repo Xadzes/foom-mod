@@ -862,6 +862,9 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
             super.move(type, requested);
             return;
         }
+        if (isAlive() && level() instanceof ServerLevel serverLevel) {
+            vegetation.eatBerries(this, serverLevel, requested);
+        }
         Vec3 checked = movement.check(type, requested);
         vehicleSync.rememberRejectedMove(this, type, requested, checked);
         applyingCheckedMovement = true;

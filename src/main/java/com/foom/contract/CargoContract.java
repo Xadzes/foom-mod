@@ -74,7 +74,7 @@ public final class CargoContract {
     Status status = Status.OFFERED;
     Berth berth;
     boolean rewardPaid;
-    boolean emeraldPaid;
+    boolean emeraldPaid; // Legacy save flag for the main reward, now paid in Foom Coin.
     boolean featherPending;
     ContractDifficulty difficulty;
     String cargoId = "";
@@ -185,12 +185,17 @@ public final class CargoContract {
     static CargoContract load(CompoundTag tag) {
         boolean villageDestination = tag.getBoolean("VillageDestination");
         UUID recipient = villageDestination && !tag.hasUUID("Recipient") ? null : tag.getUUID("Recipient");
+        BlockPos origin = BlockPos.of(tag.getLong("Origin"));
+        BlockPos destination = BlockPos.of(tag.getLong("Destination"));
+        Status status = Status.valueOf(tag.getString("Status"));
+        ContractDifficulty difficulty = ContractDifficulty.read(tag.getString("Difficulty"));
+        int reward = status == Status.OFFERED && difficulty != null
+                ? difficulty.rewardAt(Math.sqrt(VillageSearch.distanceSquared(origin, destination)))
+                : Mth.clamp(tag.getInt("Reward"), 1, 64);
         CargoContract contract = new CargoContract(tag.getUUID("Id"), tag.getUUID("Owner"),
-                tag.getUUID("Sender"), recipient, BlockPos.of(tag.getLong("Origin")),
-                BlockPos.of(tag.getLong("Destination")), Goods.valueOf(tag.getString("Goods")),
-                tag.getString("Profession"), Mth.clamp(tag.getInt("Volume"), 5, 30),
-                Mth.clamp(tag.getInt("Reward"), 1, 64));
-        contract.difficulty = ContractDifficulty.read(tag.getString("Difficulty"));
+                tag.getUUID("Sender"), recipient, origin, destination, Goods.valueOf(tag.getString("Goods")),
+                tag.getString("Profession"), Mth.clamp(tag.getInt("Volume"), 5, 30), reward);
+        contract.difficulty = difficulty;
         if (villageDestination && contract.difficulty == null) {
             throw new IllegalArgumentException("A village delivery requires a difficulty");
         }
@@ -214,7 +219,7 @@ public final class CargoContract {
         }
         contract.remaining = Mth.clamp(tag.getInt("Remaining"), 0,
                 contract.difficulty == null ? DELIVERY_TICKS : contract.difficulty.deliveryTicks());
-        contract.status = Status.valueOf(tag.getString("Status"));
+        contract.status = status;
         contract.rewardPaid = tag.getBoolean("RewardPaid");
         contract.emeraldPaid = contract.rewardPaid || tag.getBoolean("EmeraldPaid");
         contract.featherPending = !contract.rewardPaid && tag.getBoolean("FeatherPending");

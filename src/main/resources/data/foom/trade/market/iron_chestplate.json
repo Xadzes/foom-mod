@@ -1,0 +1,8 @@
+{
+  "price": 20,
+  "category": "armor",
+  "result": {
+    "id": "minecraft:iron_chestplate",
+    "count": 1
+  }
+}

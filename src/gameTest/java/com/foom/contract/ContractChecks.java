@@ -248,9 +248,10 @@ public final class ContractChecks {
                     && !ContractManager.deliver(setup.player, setup.recipient, setup.data, setup.progress),
                     "Delivery failed or was accepted twice");
             helper.assertTrue(setup.contract.rewardPaid && setup.contract.status == Status.COMPLETED
-                    && setup.player.getInventory().countItem(Items.EMERALD) == setup.contract.reward
+                    && setup.player.getInventory().countItem(FoomEconomy.FOOM_COIN.get()) == setup.contract.reward
+                    && setup.player.getInventory().countItem(Items.EMERALD) == 0
                     && setup.player.getInventory().countItem(FoomEconomy.AETHER_FEATHER.get()) == 0,
-                    "An incorrect emerald reward was issued");
+                    "An incorrect Foom Coin reward was issued");
             helper.assertTrue(setup.mount.getContractCargo(1).isEmpty() && second.getSlot(0).getItem().getCount() == 7
                     && ContractNetwork.view(setup.contract, false).marker() == Marker.NONE,
                     "Delivery kept the marker or changed ordinary cargo");
@@ -285,11 +286,48 @@ public final class ContractChecks {
                     "Hard contract could not be delivered exactly once");
             var restored = reload(helper, setup.data).players.get(setup.player.getUUID()).contract;
             helper.assertTrue(restored.emeraldPaid && restored.rewardPaid && !restored.featherPending
-                    && setup.player.getInventory().countItem(Items.EMERALD) == 46
+                    && setup.player.getInventory().countItem(FoomEconomy.FOOM_COIN.get()) == 46
                     && setup.player.getInventory().countItem(FoomEconomy.AETHER_FEATHER.get()) == 1,
                     "Feather reward or persisted payout state is incorrect");
             helper.succeed();
         });
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void legacyContractPaysCoinsOnceWhenInventoryIsFull(GameTestHelper helper) {
+        Setup setup = setup(helper);
+        setup.contract.difficulty = ContractDifficulty.EASY;
+        var saved = setup.contract.save();
+        saved.putString("Status", Status.OFFERED.name());
+        var offer = CargoContract.load(saved);
+        helper.assertTrue(offer.reward == ContractDifficulty.EASY.rewardAt(offer.distance()),
+                "A saved offer kept the old reward schedule");
+
+        saved.putString("Status", Status.ACTIVE.name());
+        var accepted = CargoContract.load(saved);
+        helper.assertTrue(accepted.reward == 19, "A previously accepted contract lost its fixed reward");
+        accepted.status = Status.COMPLETED;
+
+        var inventory = setup.player.getInventory();
+        for (int slot = 0; slot < inventory.items.size(); slot++) {
+            inventory.setItem(slot, new ItemStack(Items.STONE, 64));
+        }
+        inventory.setItem(0, new ItemStack(Items.EMERALD, 5));
+
+        var alreadyPaid = accepted.save();
+        alreadyPaid.putBoolean("EmeraldPaid", true);
+        var legacyPaid = CargoContract.load(alreadyPaid);
+        ContractRewards.pay(setup.player, setup.data, legacyPaid);
+        ContractRewards.pay(setup.player, setup.data, accepted);
+        ContractRewards.pay(setup.player, setup.data, CargoContract.load(accepted.save()));
+
+        var coins = helper.getLevel().getEntitiesOfClass(ItemEntity.class, setup.player.getBoundingBox().inflate(2),
+                entity -> entity.getItem().is(FoomEconomy.FOOM_COIN.get()));
+        helper.assertTrue(coins.size() == 1 && coins.getFirst().getItem().getCount() == 19
+                && accepted.rewardPaid && accepted.emeraldPaid && legacyPaid.rewardPaid
+                && inventory.countItem(Items.EMERALD) == 5,
+                "The old payout flag, overflow drop, or existing emeralds were not preserved");
+        helper.succeed();
     }
 
     @GameTest(template = TEMPLATE)
@@ -422,8 +460,8 @@ public final class ContractChecks {
 
     @GameTest(template = TEMPLATE)
     public static void difficultyUsesConfiguredTicksAndDistanceRewards(GameTestHelper helper) {
-        int[][] expected = {{200, 600, 18_000, 5, 10, 0, 0, 0}, {600, 1500, 30_000, 15, 28, 15, 12, 2},
-                {1500, 3000, 48_000, 35, 60, 35, 30, 4}};
+        int[][] expected = {{200, 600, 18_000, 10, 15, 0, 0, 0}, {600, 1500, 30_000, 20, 35, 15, 12, 2},
+                {1500, 3000, 48_000, 40, 55, 35, 30, 4}};
         for (ContractDifficulty difficulty : ContractDifficulty.values()) {
             int[] row = expected[difficulty.ordinal()];
             helper.assertTrue(difficulty.minDistance == row[0] && difficulty.maxDistance == row[1]
@@ -817,7 +855,7 @@ public final class ContractChecks {
                     && SealedCargo.matches(setup.mount.getContractCargo(0), setup.contract), "A different node took the shipment");
             helper.assertTrue(ContractManager.deliverAtStation(setup.player, station, setup.data, setup.progress)
                     && !ContractManager.deliverAtStation(setup.player, station, setup.data, setup.progress)
-                    && setup.player.getInventory().countItem(Items.EMERALD) == setup.contract.reward,
+                    && setup.player.getInventory().countItem(FoomEconomy.FOOM_COIN.get()) == setup.contract.reward,
                     "Station delivery did not pay exactly once");
             helper.succeed();
         });

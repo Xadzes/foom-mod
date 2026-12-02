@@ -71,6 +71,15 @@ ID мода — `foom`. Основной Java-пакет — `com.foom`.
 - `crystal/CrystalBeacon` и `CrystalBeaconBlock` представляют маяк в мире.
 - `menu/` содержит серверные меню. Экраны и элементы HUD находятся в `client/`.
 - `data/foom/contract/` и `data/foom/worldgen/` содержат данные контрактов и мира.
+- `economy/TradeCatalog` загружает предложения из `data/<namespace>/trade/master/` и
+  `data/<namespace>/trade/market/`. Путь файла без расширения задаёт идентификатор предложения.
+  Поля `category`, `price` и `result` задают категорию, цену в FC и стек предмета
+  в формате Minecraft (`id`, `count`, `components`). `"enabled": false` отключает предложение
+  при переопределении файла датапаком. `economy/TradePurchase` рассчитывает списание и выдачу
+  в основном инвентаре игрока и применяет их только целиком.
+- `menu/TradeMenu` связывает покупку с текущим меню, его торговой точкой и одноразовым
+  номером запроса. `TradeNetwork` передаёт серверные предложения и результат покупки.
+  `FoomMaster` открывает каталог мастера, а `CrystalTradeTerminalBlock` открывает маркет.
 
 ## Кристаллы, стихии и спавн
 
@@ -171,6 +180,9 @@ node blockbench/tools/crystal-block-export.mjs blockbench/blocks/crystals/water/
 - `runGameTestServer` запускает все обязательные проверки FOOM. Для турели
   смотрите `CaterpillarEquipmentChecks` и `ElementalTurretChecks`, для танцев — `CaterpillarDanceChecks`,
   для дикой природы и генерации — классы проверок в `entity/` и `world/`.
+- Для прогона с Sable 2.0.5 положите его JAR в `build/dev-runs/game-test/mods/`.
+  `GameTestPlayers` настраивает каналы мок-клиента до входа игрока в мир, чтобы
+  обработчики синхронизации датапаков могли отправить свои пакеты уже при входе.
 - `compileGameTestJava` проверяет компиляцию тестов. Результат поведения даёт серверный прогон.
 - `runModelProbe` запускает отдельную клиентскую проверку геометрии и анимаций.
 - `-PfoomLogLevel=DEBUG -PfoomLogMarkers=REGISTRIES` включает подробную диагностику.
