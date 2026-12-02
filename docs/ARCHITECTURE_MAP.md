@@ -93,7 +93,28 @@ ID мода — `foom`. Основной Java-пакет — `com.foom`.
 в `data/foom/loot_table` и `data/foom/recipe`. Для новой генерации проверяйте
 загруженность чанков и запускайте проверку с Sable 2.0.5.
 
-Эфирные сапоги и огненная броня надеваются на игрока. Смотрите `ElementalArmorItem`,
+Водяная друза (`foom:water_cluster`) сохраняет крепление и заполнение водой
+как у аметистовой друзы. `WaterClusterFeature` после огненных и эфирных друз
+пробует разместить водяную друзу в новом чанке Верхнего мира. На океанском
+дне нужны два слоя воды. В пещере подходит затопленный пол или каменный берег
+рядом с источником под естественным сводом. Чанки со структурами пропускаются.
+Частоты, количество проб и диапазон высоты пещер заданы в секции `[water]`
+серверного `foom-clusters.toml`.
+
+Правьте [water_cluster.bbmodel](../blockbench/blocks/crystals/water/water_cluster.bbmodel)
+и связанный атлас в Blockbench. Чтобы экспортировать правки, выполните из корня проекта:
+
+```powershell
+node blockbench/tools/crystal-block-export.mjs blockbench/blocks/crystals/water/water_cluster.bbmodel water_cluster src/main/resources/assets/foom --facing
+```
+
+Для пересоздания исходной модели из параметров `water_cluster.json` используйте
+`crystal-generator.mjs` с `--no-previews`. Это заменяет ручные правки модели
+при явном `--force`. Кристалл, ядро и шлем пока используют модели Minecraft.
+Для проверки естественного ландшафта на выделенном сервере используйте
+`runClusterSurvey -PclusterSurveyOrder=water` с новым тестовым миром.
+
+Эфирные сапоги, огненная броня и водяной шлем надеваются на игрока. Смотрите `ElementalArmorItem`,
 `ElementalArmorEffects` и `ElementalArmorDamageMixin`. Старые предметы в
 `MountedEquipment` загружаются в `CaterpillarEquipment` и доступны для извлечения.
 Сохраняйте IDs, NBT-ключи и доступ к таким предметам при рефакторинге.

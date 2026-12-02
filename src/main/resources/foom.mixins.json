@@ -4,6 +4,6 @@
   "package": "com.foom.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": ["NaturalSpawnerMixin", "VillagerTradesMixin", "VillageStationMixin", "ChunkStatusTasksMixin", "ElementalArmorDamageMixin"],
-  "client": ["ModelPartVisualPoseMixin"],
+  "client": ["ModelPartVisualPoseMixin", "WaterHelmetNightVisionMixin"],
   "injectors": { "defaultRequire": 1 }
 }

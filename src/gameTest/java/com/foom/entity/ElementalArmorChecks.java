@@ -60,6 +60,8 @@ public final class ElementalArmorChecks {
         var fire = CrystalRegistry.FIRE_CRYSTAL.get();
         var etherCore = CrystalRegistry.ETHER_CORE.get();
         var fireCore = CrystalRegistry.FIRE_CORE.get();
+        var water = CrystalRegistry.WATER_CRYSTAL.get();
+        var waterCore = CrystalRegistry.WATER_CORE.get();
         craft(helper, menu, player, etherCore,
                 null, ether, null, ether, iron, ether, null, null, null);
         craft(helper, menu, player, fireCore,
@@ -68,11 +70,16 @@ public final class ElementalArmorChecks {
                 iron, etherCore, iron, null, crystal, null, null, etherCore, null);
         craft(helper, menu, player, FoomEconomy.FIRE_ARMOR.get(),
                 iron, fireCore, iron, fireCore, crystal, fireCore, null, Items.EMERALD, null);
+        craft(helper, menu, player, waterCore,
+                null, water, null, water, iron, water, null, null, null);
+        craft(helper, menu, player, FoomEconomy.WATER_HELMET.get(),
+                iron, Items.EMERALD, iron, waterCore, null, waterCore, null, null, null);
         reject(helper, menu, iron, ether, iron, null, crystal, null, null, Items.EMERALD, null);
         reject(helper, menu, iron, fire, iron, iron, crystal, iron, null, Items.EMERALD, null);
         reject(helper, menu, null, ether, null, ether, iron, fire, null, null, null);
         reject(helper, menu, iron, etherCore, iron, null, crystal, null, null, null, null);
         reject(helper, menu, iron, fireCore, iron, fireCore, crystal, null, null, Items.EMERALD, null);
+        reject(helper, menu, iron, Items.EMERALD, iron, water, null, water, null, null, null);
 
         var level = helper.getLevel();
         CreativeModeTabs.tryRebuildTabContents(level.enabledFeatures(), false, level.registryAccess());
@@ -85,6 +92,44 @@ public final class ElementalArmorChecks {
         fill(menu, 1, new Item[9]);
         disconnect(player);
         helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 130)
+    public static void waterHelmetUsesFractionalArmorAndPreservesPotionEffects(GameTestHelper helper) {
+        var player = survivalPlayer(helper);
+        var level = helper.getLevel();
+        helper.onEachTick(player::doTick);
+        equip(helper, player, savedGear(helper, "foom:water_helmet"), EquipmentSlot.HEAD);
+        helper.runAfterDelay(65, () -> {
+            helper.assertTrue(player.hasEffect(MobEffects.NIGHT_VISION) && player.hasEffect(MobEffects.WATER_BREATHING),
+                    "Helmet did not grant both effects or keep them active");
+            helper.assertTrue(Math.abs(player.getAttributeValue(Attributes.ARMOR) - 2.5) < 1e-6,
+                    "Helmet must provide exactly 2.5 armor points");
+            float health = player.getHealth();
+            var hit = level.damageSources().mobAttack(EntityType.ZOMBIE.create(level));
+            float expected = CombatRules.getDamageAfterAbsorb(player, 4, hit, 2.5F, 0);
+            helper.assertTrue(player.hurt(hit, 4) && Math.abs(health - player.getHealth() - expected) < 1e-5,
+                    "Helmet combat damage: expected " + expected + ", got " + (health - player.getHealth()));
+            player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+        });
+        helper.runAfterDelay(68, () -> {
+            helper.assertTrue(!player.hasEffect(MobEffects.NIGHT_VISION) && !player.hasEffect(MobEffects.WATER_BREATHING)
+                    && player.getAttributeValue(Attributes.ARMOR) == 0,
+                    "Removing the helmet must promptly clear both granted effects and its armor");
+            player.setItemSlot(EquipmentSlot.HEAD, savedGear(helper, "foom:water_helmet"));
+        });
+        helper.runAfterDelay(72, () -> {
+            helper.assertTrue(player.hasEffect(MobEffects.WATER_BREATHING), "Re-equipped helmet must restore breathing");
+            player.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 160));
+            player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+        });
+        helper.runAfterDelay(75, () -> {
+            var breathing = player.getEffect(MobEffects.WATER_BREATHING);
+            helper.assertTrue(breathing != null && breathing.getDuration() > 145,
+                    "Removing the helmet must preserve an independent potion");
+            disconnect(player);
+            helper.succeed();
+        });
     }
 
     @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 130)

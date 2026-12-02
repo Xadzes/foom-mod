@@ -70,10 +70,15 @@ public final class FoomEconomy {
             ARMOR_MATERIALS.register("ether_boots", () -> ElementalArmorItem.material("ether_boots", ArmorItem.Type.BOOTS, 0));
     private static final DeferredHolder<ArmorMaterial, ArmorMaterial> FIRE_MATERIAL =
             ARMOR_MATERIALS.register("fire_armor", () -> ElementalArmorItem.material("fire_armor", ArmorItem.Type.CHESTPLATE, 7));
+    private static final DeferredHolder<ArmorMaterial, ArmorMaterial> WATER_MATERIAL =
+            ARMOR_MATERIALS.register("water_helmet", () -> ElementalArmorItem.material(
+                    ResourceLocation.withDefaultNamespace("iron"), ArmorItem.Type.HELMET, 2));
     public static final DeferredItem<ElementalArmorItem> ETHER_BOOTS =
             ITEMS.register("ether_boots", () -> new ElementalArmorItem(ETHER_MATERIAL, ArmorItem.Type.BOOTS));
     public static final DeferredItem<ElementalArmorItem> FIRE_ARMOR =
             ITEMS.register("fire_armor", () -> new ElementalArmorItem(FIRE_MATERIAL, ArmorItem.Type.CHESTPLATE));
+    public static final DeferredItem<ElementalArmorItem> WATER_HELMET =
+            ITEMS.register("water_helmet", () -> new ElementalArmorItem(WATER_MATERIAL, ArmorItem.Type.HELMET));
 
     public static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, path);

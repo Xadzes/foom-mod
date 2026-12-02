@@ -18,10 +18,16 @@ import net.minecraft.world.item.component.ItemAttributeModifiers;
 
 public final class ElementalArmorItem extends ArmorItem {
     public static final double FIRE_DEFENSE = 7.2;
+    public static final double WATER_DEFENSE = 2.5;
     public static final ResourceLocation FIRE_ARMOR_PROTECTION = FoomEconomy.id("fire_armor");
+    public static final ResourceLocation WATER_HELMET_PROTECTION = FoomEconomy.id("water_helmet");
     private static final ItemAttributeModifiers FIRE_MODIFIERS = ItemAttributeModifiers.builder()
             .add(Attributes.ARMOR, new AttributeModifier(FIRE_ARMOR_PROTECTION, FIRE_DEFENSE,
                     AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.CHEST)
+            .build();
+    private static final ItemAttributeModifiers WATER_MODIFIERS = ItemAttributeModifiers.builder()
+            .add(Attributes.ARMOR, new AttributeModifier(WATER_HELMET_PROTECTION, WATER_DEFENSE,
+                    AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.HEAD)
             .build();
 
     public ElementalArmorItem(Holder<ArmorMaterial> material, Type type) {
@@ -29,15 +35,23 @@ public final class ElementalArmorItem extends ArmorItem {
     }
 
     public static ArmorMaterial material(String texture, Type type, int defense) {
+        return material(FoomEconomy.id(texture), type, defense);
+    }
+
+    public static ArmorMaterial material(ResourceLocation texture, Type type, int defense) {
         var iron = ArmorMaterials.IRON.value();
         return new ArmorMaterial(Map.of(type, defense), iron.enchantmentValue(), iron.equipSound(),
-                iron.repairIngredient(), List.of(new ArmorMaterial.Layer(FoomEconomy.id(texture))),
+                iron.repairIngredient(), List.of(new ArmorMaterial.Layer(texture)),
                 iron.toughness(), iron.knockbackResistance());
     }
 
     @Override
     public ItemAttributeModifiers getDefaultAttributeModifiers() {
-        return type == Type.CHESTPLATE ? FIRE_MODIFIERS : super.getDefaultAttributeModifiers();
+        return switch (type) {
+            case CHESTPLATE -> FIRE_MODIFIERS;
+            case HELMET -> WATER_MODIFIERS;
+            default -> super.getDefaultAttributeModifiers();
+        };
     }
 
     @Override

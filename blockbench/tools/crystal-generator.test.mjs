@@ -149,3 +149,46 @@ test('default CLI preserves every existing artistic output', t => {
     assert.equal(fs.readFileSync(model,'utf8'),'artist edit');
     assert.deepEqual(fs.readdirSync(output),[config.file+'.bbmodel']);
 });
+
+test('water crown is a closed oval resting on three inward-leaning supports', () => {
+    const root = 'blockbench/blocks/crystals/water';
+    const config = JSON.parse(fs.readFileSync(root+'/water_cluster.json'));
+    const {products,bounds} = generate(config,{includePreviews:false});
+    assert.equal(products.size,5);
+    for (const [file,bytes] of products) assert.deepEqual(bytes,fs.readFileSync(path.join(root,file)),file);
+    assert.ok(bounds.every(([low,high]) => low >= 0 && high < 16));
+
+    const {elements} = JSON.parse(products.get('water_cluster.bbmodel'));
+    const crown = elements.find(element => element.name === 'oval_crown');
+    const edges = new Map();
+    const planes = [];
+    for (const face of Object.values(crown.faces)) {
+        const points = face.vertices.map(vertex => crown.vertices[vertex]);
+        const normal = faceNormal(points);
+        assert.ok(dot(normal,pointMean(points)) > 0);
+        planes.push([normal,points[0]]);
+        for (let i=0; i<face.vertices.length; i++) {
+            const from = face.vertices[i];
+            const to = face.vertices[(i+1)%face.vertices.length];
+            const edge = [from,to].sort().join(':');
+            const uses = edges.get(edge) ?? [];
+            uses.push(from < to ? 1 : -1);
+            edges.set(edge,uses);
+        }
+    }
+    assert.ok([...edges.values()].every(uses => uses.length === 2 && uses[0]+uses[1] === 0));
+    const spans = [0,1,2].map(axis => {
+        const coordinates = Object.values(crown.vertices).map(point => point[axis]);
+        return Math.max(...coordinates)-Math.min(...coordinates);
+    });
+    assert.ok(spans[0] > spans[2] && spans[2] > spans[1]);
+    const supports = elements.filter(element => element.name.endsWith('_support'));
+    assert.equal(supports.length,3);
+    for (const support of supports) {
+        const tip = Object.values(support.vertices).reduce((a,b) => a[1] > b[1] ? a : b);
+        const origin = subtract(support.origin,crown.origin);
+        const relativeTip = origin.map((value,axis) => value+tip[axis]);
+        assert.ok(Math.hypot(relativeTip[0],relativeTip[2]) < Math.hypot(origin[0],origin[2]),support.name);
+        assert.ok(planes.every(([normal,point]) => dot(normal,subtract(relativeTip,point)) <= 1e-5),support.name);
+    }
+});

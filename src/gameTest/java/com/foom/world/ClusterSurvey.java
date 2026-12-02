@@ -18,10 +18,15 @@ import java.util.TreeMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.AmethystClusterBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
@@ -53,6 +58,11 @@ public final class ClusterSurvey {
             CrystalEcologySurvey.run(event.getServer(), order.equals("ecology-reload"));
             return;
         }
+        if (order.equals("water")) {
+            checkWater(event.getServer().overworld());
+            event.getServer().halt(false);
+            return;
+        }
         var server = event.getServer();
         var level = server.overworld();
         var positions = new ArrayList<ChunkPos>();
@@ -72,6 +82,50 @@ public final class ClusterSurvey {
         Files.writeString(output, new GsonBuilder().setPrettyPrinting().create().toJson(report));
         System.out.println("FOOM cluster survey wrote "+output.toAbsolutePath());
         server.halt(false);
+    }
+
+    private static void checkWater(ServerLevel level) {
+        BlockPos origin = new BlockPos(0, 40, 0);
+        var ocean = level.findClosestBiome3d(biome -> biome.is(BiomeTags.IS_OCEAN), origin, 4096, 32, 16);
+        var caves = level.findClosestBiome3d(biome -> biome.is(Biomes.LUSH_CAVES), origin, 4096, 32, 16);
+        if (ocean == null || caves == null) throw new IllegalStateException("Water survey requires an ocean and lush caves");
+        var matches = new HashSet<BlockPos>();
+        var sampled = new HashSet<ChunkPos>();
+        for (var anchor : List.of(ocean.getFirst(), caves.getFirst())) {
+            var center = new ChunkPos(anchor);
+            for (int dz = -2; dz <= 2; dz++) {
+                for (int dx = -2; dx <= 2; dx++) {
+                    var pos = new ChunkPos(center.x + dx, center.z + dz);
+                    if (!sampled.add(pos)) continue;
+                    var chunk = level.getChunkSource().getChunk(pos.x, pos.z, ChunkStatus.FULL, true);
+                    chunk.findBlocks(state -> state.is(CrystalRegistry.WATER_CLUSTER.get()),
+                            (point, state) -> matches.add(point.immutable()));
+                }
+            }
+        }
+        int oceanCount = 0, caveCount = 0;
+        for (var pos : matches) {
+            var chunk = level.getChunkAt(pos);
+            if (chunk.hasAnyStructureReferences() || !chunk.getAllStarts().isEmpty()) {
+                throw new IllegalStateException("Water cluster in a structure chunk at " + pos);
+            }
+            boolean flooded = chunk.getBlockState(pos).getValue(AmethystClusterBlock.WATERLOGGED);
+            int floor = level.getHeight(Heightmap.Types.OCEAN_FLOOR, pos.getX(), pos.getZ());
+            if (pos.getY() + 1 == floor && flooded && level.getBiome(pos).is(BiomeTags.IS_OCEAN)) {
+                if (!chunk.getFluidState(pos.above()).is(Fluids.WATER)) {
+                    throw new IllegalStateException("Ocean cluster is not fully submerged at " + pos);
+                }
+                oceanCount++;
+            } else if (pos.getY() <= floor - 6) {
+                caveCount++;
+            }
+        }
+        if (oceanCount == 0 || caveCount == 0 || oceanCount + caveCount != matches.size()) {
+            throw new IllegalStateException("Unexpected water placements in " + sampled.size() + " natural chunks: "
+                    + oceanCount + " ocean, " + caveCount + " cave, " + matches.size() + " total");
+        }
+        System.out.println("FOOM water survey passed: " + sampled.size() + " natural chunks, " + oceanCount
+                + " ocean clusters, " + caveCount + " cave clusters");
     }
 
     private static Map<String,Object> survey(ServerLevel level, Map<ChunkPos, ChunkAccess> chunks) {

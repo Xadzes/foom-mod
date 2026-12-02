@@ -4,6 +4,7 @@
     "foom:foom_crystal_ore",
     "foom:ether_crystal_cluster",
     "foom:ascended_ether_cluster",
-    "foom:fire_cluster"
+    "foom:fire_cluster",
+    "foom:water_cluster"
   ]
 }

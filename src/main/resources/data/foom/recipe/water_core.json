@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [" C ", "CIC"],
+  "key": {
+    "C": {"item": "foom:water_crystal"},
+    "I": {"item": "minecraft:iron_ingot"}
+  },
+  "result": {"id": "foom:water_core", "count": 1}
+}

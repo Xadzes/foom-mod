@@ -37,12 +37,15 @@ public final class CrystalClusterWorldgen extends Feature<NoneFeatureConfigurati
             () -> AttachmentType.builder(() -> false).serialize(Codec.BOOL).build());
     private static final Supplier<AttachmentType<Boolean>> PENDING_FIRE = ATTACHMENTS.register("pending_fire_clusters",
             () -> AttachmentType.builder(() -> false).serialize(Codec.BOOL).build());
+    static final Supplier<AttachmentType<Boolean>> PENDING_WATER = ATTACHMENTS.register("pending_water_clusters",
+            () -> AttachmentType.builder(() -> false).serialize(Codec.BOOL).build());
     private final boolean fire;
 
     static {
         FEATURES.register("ether_cluster", () -> new CrystalClusterWorldgen(false));
         FEATURES.register("fire_cluster", () -> new CrystalClusterWorldgen(true));
         FEATURES.register("ascended_ether_cluster", AscendedEtherClusterFeature::new);
+        FEATURES.register("water_cluster", WaterClusterFeature::new);
     }
 
     public static void register(IEventBus modBus) {
@@ -72,7 +75,7 @@ public final class CrystalClusterWorldgen extends Feature<NoneFeatureConfigurati
     // The chunk is still a ProtoChunk, so placement can update heightmaps and queue lighting in place.
     public static void finishDecoration(ServerLevel level, StaticCache2D<GenerationChunkHolder> cache, ChunkAccess access) {
         if (!(access instanceof ProtoChunk chunk) || chunk.getPersistedStatus() != ChunkStatus.INITIALIZE_LIGHT
-                || !(chunk.hasData(PENDING) || chunk.hasData(PENDING_FIRE))) return;
+                || !(chunk.hasData(PENDING) || chunk.hasData(PENDING_FIRE) || chunk.hasData(PENDING_WATER))) return;
         if (!level.dimension().equals(Level.OVERWORLD) || chunk.isUpgrading()) return;
         if (Boolean.TRUE.equals(chunk.removeData(PENDING))) placeEther(level, chunk);
         if (Boolean.TRUE.equals(chunk.removeData(PENDING_FIRE))) {
@@ -81,6 +84,9 @@ public final class CrystalClusterWorldgen extends Feature<NoneFeatureConfigurati
                 FireClusterPlacement.place(level.getSeed(), chunk, settings, (x, z) ->
                         cache.contains(x, z) ? cache.get(x, z).getChunkIfPresentUnchecked(ChunkStatus.INITIALIZE_LIGHT) : null);
             }
+        }
+        if (Boolean.TRUE.equals(chunk.removeData(PENDING_WATER))) {
+            WaterClusterFeature.decorate(level.getSeed(), level.getSeaLevel(), chunk, ClusterWorldgenConfig.waterSettings());
         }
     }
 

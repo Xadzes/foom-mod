@@ -12,10 +12,11 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 abstract class ElementalArmorDamageMixin {
     @ModifyArg(method = "getDamageAfterArmorAbsorb", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/damagesource/CombatRules;getDamageAfterAbsorb(Lnet/minecraft/world/entity/LivingEntity;FLnet/minecraft/world/damagesource/DamageSource;FF)F"), index = 3)
-    private float foom$useFractionalFireArmor(float vanillaArmor) {
+    private float foom$useFractionalElementalArmor(float vanillaArmor) {
         if ((Object) this instanceof Player player) {
             var armor = player.getAttribute(Attributes.ARMOR);
-            if (armor != null && armor.hasModifier(ElementalArmorItem.FIRE_ARMOR_PROTECTION)) {
+            if (armor != null && (armor.hasModifier(ElementalArmorItem.FIRE_ARMOR_PROTECTION)
+                    || armor.hasModifier(ElementalArmorItem.WATER_HELMET_PROTECTION))) {
                 return (float) armor.getValue();
             }
         }

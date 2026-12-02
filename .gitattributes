@@ -6,3 +6,6 @@ src/generated/**/*.json text eol=lf
 blockbench/blocks/crystals/**/*.bbmodel text eol=lf
 src/main/resources/assets/foom/blockstates/ether_crystal_cluster.json text eol=lf
 src/main/resources/assets/foom/models/block/ether_crystal_cluster.* text eol=lf
+src/main/resources/assets/foom/blockstates/water_cluster.json text eol=lf
+src/main/resources/assets/foom/models/block/water_cluster.* text eol=lf
+src/main/resources/assets/foom/textures/block/water_cluster/*.mcmeta text eol=lf

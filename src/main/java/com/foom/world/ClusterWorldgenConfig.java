@@ -15,6 +15,8 @@ public final class ClusterWorldgenConfig {
             FIRE_DENSITY_RADIUS, FIRE_DENSITY, FIRE_SPACING, FIRE_LAVA_RADIUS;
     private static final ModConfigSpec.DoubleValue FIRE_CHANCE, FIRE_LAVA_MULTIPLIER;
     private static final ModConfigSpec.ConfigValue<List<? extends String>> FIRE_SUPPORTS;
+    private static final ModConfigSpec.DoubleValue WATER_OCEAN_CHANCE, WATER_CAVE_CHANCE;
+    private static final ModConfigSpec.IntValue WATER_OCEAN_COLUMNS, WATER_CAVE_COLUMNS, WATER_CAVE_MIN_Y, WATER_CAVE_MAX_Y;
 
     static {
         var builder = new ModConfigSpec.Builder();
@@ -59,6 +61,15 @@ public final class ClusterWorldgenConfig {
                                 "minecraft:calcite", "minecraft:dripstone_block"),
                         () -> "minecraft:stone", value -> value instanceof String id && ResourceLocation.tryParse(id) != null);
         builder.pop();
+        builder.comment("Water clusters in newly decorated Overworld chunks. Zero chance disables that habitat.")
+                .push("water");
+        WATER_OCEAN_CHANCE = builder.defineInRange("oceanChancePerChunk", 0.26, 0.0, 1.0);
+        WATER_CAVE_CHANCE = builder.defineInRange("caveChancePerChunk", 0.045, 0.0, 1.0);
+        WATER_OCEAN_COLUMNS = builder.defineInRange("oceanColumnsPerChunk", 8, 1, 32);
+        WATER_CAVE_COLUMNS = builder.defineInRange("caveColumnsPerChunk", 8, 1, 32);
+        WATER_CAVE_MIN_Y = builder.defineInRange("caveMinY", -54, -63, 319);
+        WATER_CAVE_MAX_Y = builder.defineInRange("caveMaxY", 48, -63, 319);
+        builder.pop();
         SPEC = builder.build();
     }
 
@@ -89,6 +100,14 @@ public final class ClusterWorldgenConfig {
                 FIRE_DENSITY_RADIUS.get(), FIRE_DENSITY.get(), FIRE_SPACING.get(),
                 FIRE_SUPPORTS.get().stream().map(ResourceLocation::parse).toList());
         return new FireSettings(layout, FIRE_CHANCE.get(), FIRE_LAVA_RADIUS.get(), FIRE_LAVA_MULTIPLIER.get());
+    }
+
+    record WaterSettings(double oceanChance, double caveChance, int oceanColumns, int caveColumns,
+                         int caveMinY, int caveMaxY) {}
+
+    static WaterSettings waterSettings() {
+        return new WaterSettings(WATER_OCEAN_CHANCE.get(), WATER_CAVE_CHANCE.get(), WATER_OCEAN_COLUMNS.get(),
+                WATER_CAVE_COLUMNS.get(), WATER_CAVE_MIN_Y.get(), WATER_CAVE_MAX_Y.get());
     }
 
     private ClusterWorldgenConfig() {}

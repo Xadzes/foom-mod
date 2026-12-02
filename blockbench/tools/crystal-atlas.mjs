@@ -48,6 +48,9 @@ export function crystalPaint(face, x, y, seed, palette, settings) {
     const v = (y + 0.5) / height;
     const detail = noise(seed + grain, x, y);
     const streak = noise(seed + grain, x, Math.floor(y / 3));
+    if (style === 'oval_belly' || style === 'oval_bevel') {
+        return ovalPaint(face, u, v, detail, streak, seed, palette, settings);
+    }
     if (settings.fireGradient) {
         const variations = shade * 0.62 + (streak - 0.5) * 0.72 + (detail - 0.5) * 0.42;
         const rim = x === 0 ? 0.48 : 0;
@@ -85,6 +88,33 @@ export function crystalPaint(face, x, y, seed, palette, settings) {
     }
     const color = samplePalette(palette, level);
     return [color, [...mix(palette[3], palette[6], clamp((level - 2) / 4, 0, 1)), Math.round(255 * light)]];
+}
+
+function ovalPaint(face, u, v, detail, streak, seed, palette, settings) {
+    const belly = face.style === 'oval_belly';
+    const edge = Math.min(u,1-u,v,1-v);
+    const facet = face.shade * (belly ? 0.6 : 1.15);
+    const rim = edge < 0.15 ? (0.15-edge)*6 : 0;
+    const reflection = Math.max(0, 0.57 - Math.abs(u+v*0.42-0.68)*2.5);
+    const level = (belly ? 1.7 : 3.75) + facet + rim + reflection
+        + (detail-0.5)*0.65 + (streak-0.5)*0.4;
+    let color = samplePalette(palette, level);
+    let glow = settings.crystalEdges * (belly ? rim*0.46 : 0.36+rim*0.62);
+    if (belly) {
+        // Paint refracted bubble rims in the darker faces beneath the bright bevels.
+        const phase = noise(seed+face.grain,2,7);
+        const cx = 0.24+phase*0.49;
+        const cy = 0.27+noise(seed+face.grain,3,2)*0.46;
+        const radius = 1.2+phase*0.95;
+        const dx = (u-cx)*face.width, dy = (v-cy)*face.height;
+        const distance = Math.hypot(dx,dy);
+        const outline = Math.max(0,1-Math.abs(distance-radius)/0.82);
+        const highlight = dx < 0 && dy < 0 ? 1 : 0.56;
+        color = mix(color, palette[5], outline*highlight);
+        if (distance < radius) color = mix(color, palette[6], outline*highlight*0.46);
+        glow = Math.max(glow, outline*highlight*0.75);
+    }
+    return [color, [...mix(palette[4],palette[6],0.5),Math.round(255*clamp(glow,0,1))]];
 }
 
 function closestCrack(point, cracks) {

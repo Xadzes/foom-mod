@@ -1,0 +1,51 @@
+{
+  "id": "water_cluster",
+  "file": "water_cluster",
+  "name": "FOOM - Water Crystal Cluster",
+  "seed": 825481,
+  "palette": {
+    "crystal": ["#06163b", "#09265b", "#104494", "#185fc0", "#1a9ce2", "#2dd9ed", "#b2f6ff"],
+    "rock": ["#070e23", "#0c1935", "#12244a", "#213768", "#304d7d", "#125878", "#2893b1"]
+  },
+  "textures": {
+    "crystal": {"size": 256, "pixelsPerUnit": 4.5, "base": "water_crystal", "emissive": "water_crystal_emissive"},
+    "rock": {"size": 64, "pixelsPerUnit": 2, "base": "water_rock", "emissive": "water_rock_emissive"}
+  },
+  "emissive": {"crystalCore": 0.94, "crystalEdges": 0.95, "rockCracks": 0.5, "crackWidth": 0.12},
+  "crystals": [
+    {"id": "oval_crown", "shape": "oval", "center": [8, 11.1, 8], "radii": [7.6, 3.75, 6.05], "sides": 12},
+    {"id": "front_left_support", "growth": [3.65, 0.75, 11.1], "radii": [1.32, 1.24], "height": 8.6,
+      "tipFraction": 0.31, "upperScale": 0.83, "apexOffset": [0.08, 0.05], "tilt": [-10,-10], "phase": 15},
+    {"id": "front_right_support", "growth": [12.4, 0.8, 10.8], "radii": [1.33, 1.21], "height": 8.5,
+      "tipFraction": 0.30, "upperScale": 0.85, "apexOffset": [-0.08,-0.05], "tilt": [-10,10], "phase": 28},
+    {"id": "rear_support", "growth": [7.9, 0.7, 3.5], "radii": [1.23, 1.34], "height": 8.35,
+      "tipFraction": 0.30, "upperScale": 0.88, "apexOffset": [0.02,0.12], "tilt": [13,-1], "phase": 8},
+    {"id": "left_outcrop", "growth": [2.4, 0.62, 10.8], "radii": [0.5, 0.42], "height": 2.8,
+      "tipFraction": 0.36, "upperScale": 0.85, "apexOffset": [0,0], "tilt": [-6,18], "sides": 5},
+    {"id": "front_outcrop", "growth": [6.8, 0.62, 12.25], "radii": [0.43, 0.38], "height": 2.1,
+      "tipFraction": 0.34, "upperScale": 0.8, "apexOffset": [0,0], "tilt": [17,-17], "sides": 5},
+    {"id": "right_outcrop", "growth": [13.35, 0.45, 10.7], "radii": [0.49, 0.42], "height": 2.5,
+      "tipFraction": 0.33, "upperScale": 0.79, "apexOffset": [0,0], "tilt": [6,-13], "sides": 5},
+    {"id": "rear_outcrop", "growth": [8.98, 0.55, 3.2], "radii": [0.44, 0.45], "height": 2.65,
+      "tipFraction": 0.31, "upperScale": 0.88, "apexOffset": [0,0], "tilt": [-14,-18], "sides": 5}
+  ],
+  "rock": {
+    "core": [
+      {"id": "left_footing", "from": [1.7,0,9.2], "to": [5.65,1.05,13.2]},
+      {"id": "right_footing", "from": [10.35,0,8.9], "to": [14.2,1.12,12.9]},
+      {"id": "rear_footing", "from": [6.1,0,1.8], "to": [9.9,1.02,5.55]},
+      {"id": "low_base", "from": [4.1,0,4.55], "to": [11.8,0.46,12.2]}
+    ],
+    "fragments": [
+      {"id": "front_ledge", "from": [5.8,0,11.4], "to": [8.65,0.76,13.2]},
+      {"id": "rear_ledge", "from": [8.8,0,2.4], "to": [10.55,0.77,4.95]},
+      {"id": "right_ledge", "from": [12.85,0,10.05], "to": [14.8,0.72,12.28]}
+    ],
+    "debris": [
+      {"id": "left_chip", "from": [1.3,0,11.85], "to": [2.32,0.42,13.15]},
+      {"id": "front_chip", "from": [8.95,0,12.05], "to": [10.4,0.5,13.4]}
+    ],
+    "cracks": [[[2.2,10.6],[3.5,10.5],[4.9,11.9]], [[11.3,8.95],[12.15,10.55],[13.8,11.7]],
+      [[6.2,2.4],[7.7,3.55],[9.1,4.15]], [[6.2,12.4],[7.6,12.6],[8.65,12.05]]]
+  }
+}

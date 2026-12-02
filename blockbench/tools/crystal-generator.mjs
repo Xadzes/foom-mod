@@ -143,6 +143,46 @@ function rock({id,from,to}, density) {
     return {type:'cube', id, from, to, origin:inside, faces};
 }
 
+function ovalCrystal({id, center, radii, sides}, density) {
+    requireThat(vector(center,3,0,16) && vector(radii,3,0.1,8)
+        && Number.isInteger(sides) && between(sides,8,16), id+': invalid oval dimensions');
+    const latitudes = [-55,-23,23,55].map(angle => angle*Math.PI/180);
+    const points = latitudes.flatMap(latitude => Array.from({length:sides}, (_,i) => {
+        const longitude = (i+0.5)*2*Math.PI/sides;
+        return [
+            center[0] + radii[0]*Math.cos(latitude)*Math.cos(longitude),
+            center[1] + radii[1]*Math.sin(latitude),
+            center[2] + radii[2]*Math.cos(latitude)*Math.sin(longitude)
+        ].map(rounded);
+    }));
+    points.push([center[0],center[1]-radii[1],center[2]], [center[0],center[1]+radii[1],center[2]]);
+    const faces = [];
+    const add = (style, indices, uv, width, height, shade) => {
+        const face = {style, indices, points:indices.map(i => points[i]), uv, shade, material:'crystal',
+            width:Math.max(4,Math.round(width*density)), height:Math.max(4,Math.round(height*density)),
+            grain:2701+faces.length*83};
+        verifyFace(face,center,id+'/'+style);
+        faces.push(face);
+    };
+    for (let i=0; i<sides; i++) {
+        const j = (i+1)%sides;
+        const shade = Math.cos((i+0.5)*2*Math.PI/sides-0.8);
+        for (let ring=0; ring<latitudes.length-1; ring++) {
+            const a = ring*sides+i, b = ring*sides+j, c = b+sides, d = a+sides;
+            add(ring === 1 ? 'oval_belly' : 'oval_bevel',[a,d,c,b],[[0,1],[0,0],[1,0],[1,1]],
+                Math.max(distance(points[a],points[b]),distance(points[c],points[d])),
+                distance(points[a],points[d]),shade+(ring-1)*0.45);
+        }
+        const last = (latitudes.length-1)*sides;
+        const low = points.length-2, high = points.length-1;
+        add('oval_bevel',[i,j,low],[[0,0],[1,0],[0.5,1]],distance(points[i],points[j]),
+            distance(points[i],points[low]),shade-0.5);
+        add('oval_bevel',[last+i,high,last+j],[[0,1],[0.5,0],[1,1]],distance(points[last+i],points[last+j]),
+            distance(points[last+i],points[high]),shade+0.5);
+    }
+    return {type:'mesh',id,origin:center,points,faces};
+}
+
 function bbmodel(config, collection, textureFiles) {
     const id = name => {
         const hex = createHash('sha256').update(config.id + '/' + name).digest('hex');
@@ -188,13 +228,15 @@ function bbmodel(config, collection, textureFiles) {
         elements,groups,outliner,textures};
 }
 
-export function generate(config) {
+export function generate(config, {includePreviews = true} = {}) {
     validateConfig(config);
     const collection = {
         rock_core:config.rock.core.map(entry => rock(entry,config.textures.rock.pixelsPerUnit)),
         rock_fragments:config.rock.fragments.map(entry => rock(entry,config.textures.rock.pixelsPerUnit)),
         scattered_debris:config.rock.debris.map(entry => rock(entry,config.textures.rock.pixelsPerUnit)),
-        crystals:config.crystals.map((entry,index) => crystal(entry,config.textures.crystal.pixelsPerUnit,index))
+        crystals:config.crystals.map((entry,index) => entry.shape === 'oval'
+            ? ovalCrystal(entry,config.textures.crystal.pixelsPerUnit)
+            : crystal(entry,config.textures.crystal.pixelsPerUnit,index))
     };
     const objects = Object.values(collection).flat();
     const faces = objects.flatMap(object => object.faces);
@@ -229,19 +271,21 @@ export function generate(config) {
         return [file,bytes];
     }));
     products.set(config.file+'.bbmodel',Buffer.from(JSON.stringify(project,null,2)+'\n'));
-    for (const [name,view] of Object.entries(views)) {
-        products.set('previews/'+name+'.png',png(preview(faces,atlases,view)));
+    if (includePreviews) {
+        for (const [name,view] of Object.entries(views)) {
+            products.set('previews/'+name+'.png',png(preview(faces,atlases,view)));
+        }
+        products.set('previews/emissive.png',png(preview(faces,atlases,views.reference_angle,true)));
     }
-    products.set('previews/emissive.png',png(preview(faces,atlases,views.reference_angle,true)));
     return {products, bounds, crystalCount:collection.crystals.length, rockCount:objects.length-collection.crystals.length};
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
     const [, , source, destination, ...flags] = process.argv;
-    requireThat(source && destination && flags.every(flag => flag === '--force'),
-        'Usage: node blockbench/tools/crystal-generator.mjs config.json output-directory [--force]');
+    requireThat(source && destination && flags.every(flag => ['--force','--no-previews'].includes(flag)),
+        'Usage: node blockbench/tools/crystal-generator.mjs config.json output-directory [--force] [--no-previews]');
     const config = JSON.parse(fs.readFileSync(source,'utf8'));
-    const {products,bounds,crystalCount,rockCount} = generate(config);
+    const {products,bounds,crystalCount,rockCount} = generate(config, {includePreviews:!flags.includes('--no-previews')});
     const existing = [...products.keys()].filter(file => fs.existsSync(path.join(destination,file)));
     requireThat(flags.includes('--force') || !existing.length,
         'Output exists: '+existing.join(', ')+'. Use a new directory or explicitly pass --force.');

@@ -67,7 +67,8 @@ public final class Foom {
                                 CrystalRegistry.ASCENDED_ETHER_CLUSTER_ITEM.get(), CrystalRegistry.ASCENDED_ETHER_CRYSTAL.get(),
                                 CrystalRegistry.ASCENDED_ETHER_CORE.get(),
                                 CrystalRegistry.FIRE_CRYSTAL.get(), CrystalRegistry.FIRE_CORE.get(),
-                                CrystalRegistry.FIRE_CLUSTER_ITEM.get());
+                                CrystalRegistry.FIRE_CLUSTER_ITEM.get(), CrystalRegistry.WATER_CLUSTER_ITEM.get(),
+                                CrystalRegistry.WATER_CRYSTAL.get(), CrystalRegistry.WATER_CORE.get());
                         BuiltInRegistries.ITEM.entrySet().stream()
                                 .filter(entry -> MOD_ID.equals(entry.getKey().location().getNamespace()))
                                 .map(Map.Entry::getValue)

@@ -41,6 +41,11 @@ public final class CrystalRegistry {
     public static final DeferredItem<Item> FIRE_CRYSTAL = ITEMS.registerSimpleItem("fire_crystal");
     public static final DeferredItem<Item> FIRE_CORE = ITEMS.registerSimpleItem("fire_core");
 
+    public static final DeferredBlock<Block> WATER_CLUSTER = BLOCKS.register("water_cluster", WaterClusterBlock::new);
+    public static final DeferredItem<BlockItem> WATER_CLUSTER_ITEM = ITEMS.registerSimpleBlockItem(WATER_CLUSTER);
+    public static final DeferredItem<Item> WATER_CRYSTAL = ITEMS.registerSimpleItem("water_crystal");
+    public static final DeferredItem<Item> WATER_CORE = ITEMS.registerSimpleItem("water_core");
+
     public static final DeferredBlock<CrystalBeaconBlock> BEACON = BLOCKS.register("crystal_beacon",
             () -> new CrystalBeaconBlock(BlockBehaviour.Properties.of().strength(3.0F).noOcclusion()
                     .lightLevel(state -> 10).sound(SoundType.AMETHYST)));

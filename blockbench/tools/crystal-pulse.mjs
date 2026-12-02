@@ -12,6 +12,11 @@ const pulses = {
         frames: [{index: 1, time: 12}, {index: 0, time: 5}, {index: 2, time: 7},
             {index: 1, time: 10}, {index: 2, time: 4}, {index: 0, time: 7}],
         frametime: 8
+    },
+    water_cluster: {
+        brightness: [0.85, 0.93, 1],
+        frames: [{index: 0, time: 23}, {index: 1, time: 17}, {index: 2, time: 26}, {index: 1, time: 24}],
+        frametime: 20
     }
 };
 

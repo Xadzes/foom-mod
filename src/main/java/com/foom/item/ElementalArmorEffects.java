@@ -23,9 +23,12 @@ public final class ElementalArmorEffects {
         boolean eligible = player.isAlive() && !player.isSpectator();
         boolean boots = eligible && wearsBoots(player);
         boolean armor = eligible && player.getItemBySlot(EquipmentSlot.CHEST).is(FoomEconomy.FIRE_ARMOR.get());
+        boolean helmet = eligible && player.getItemBySlot(EquipmentSlot.HEAD).is(FoomEconomy.WATER_HELMET.get());
         update(player, MobEffects.SLOW_FALLING, boots);
         update(player, MobEffects.MOVEMENT_SPEED, boots);
         update(player, MobEffects.FIRE_RESISTANCE, armor);
+        update(player, MobEffects.NIGHT_VISION, helmet);
+        update(player, MobEffects.WATER_BREATHING, helmet);
     }
 
     @SubscribeEvent
@@ -34,6 +37,8 @@ public final class ElementalArmorEffects {
         update(player, MobEffects.SLOW_FALLING, false);
         update(player, MobEffects.MOVEMENT_SPEED, false);
         update(player, MobEffects.FIRE_RESISTANCE, false);
+        update(player, MobEffects.NIGHT_VISION, false);
+        update(player, MobEffects.WATER_BREATHING, false);
     }
 
     @SubscribeEvent
