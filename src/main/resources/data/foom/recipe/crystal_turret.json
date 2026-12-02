@@ -1,0 +1,10 @@
+{
+  "type": "foom:crystal_shaped",
+  "category": "equipment",
+  "pattern": ["EEE", " I ", "III"],
+  "key": {
+    "E": {"item": "foom:ether_core"},
+    "I": {"item": "minecraft:iron_block"}
+  },
+  "result": {"id": "foom:crystal_turret", "count": 1}
+}

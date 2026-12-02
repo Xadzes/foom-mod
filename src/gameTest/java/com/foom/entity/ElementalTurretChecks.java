@@ -10,6 +10,7 @@ import com.foom.menu.CrystalWorkbenchMenu;
 import com.foom.menu.TurretMenu;
 import com.foom.model.TurretRig.ShotPose;
 import com.mojang.authlib.GameProfile;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -25,6 +26,8 @@ import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -37,6 +40,27 @@ public final class ElementalTurretChecks {
     private static final String RANGE_TEMPLATE = "elemental_turret_range";
     private static final String BATCH = "elemental_turrets";
     private static final Address TOP = new Address(0, Point.TOP);
+
+    @GameTest(template = TEMPLATE, batch = BATCH)
+    public static void baseTurretRequiresThreeEtherCoresAndFourIronBlocks(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var core = new ItemStack(CrystalRegistry.ETHER_CORE.get());
+        var iron = new ItemStack(Items.IRON_BLOCK);
+        var empty = ItemStack.EMPTY;
+        var input = CraftingInput.of(3, 3, List.of(core, core, core, empty, iron, empty, iron, iron, iron));
+        var recipes = level.getRecipeManager();
+        var result = recipes.getRecipeFor(FoomEconomy.CRYSTAL_CRAFTING.get(), input, level)
+                .map(recipe -> recipe.value().assemble(input, level.registryAccess())).orElse(ItemStack.EMPTY);
+        helper.assertTrue(result.is(Foom.CRYSTAL_TURRET.get()) && result.getCount() == 1,
+                "The crystal workbench must produce one base turret");
+        helper.assertTrue(recipes.getRecipeFor(RecipeType.CRAFTING, input, level).isEmpty(),
+                "The base turret is exclusive to the crystal workbench");
+        var wrongBase = CraftingInput.of(3, 3, List.of(core, core, core, empty, new ItemStack(Items.IRON_INGOT),
+                empty, iron, iron, iron));
+        helper.assertTrue(recipes.getRecipeFor(FoomEconomy.CRYSTAL_CRAFTING.get(), wrongBase, level).isEmpty(),
+                "An iron ingot must not substitute for an iron block");
+        helper.succeed();
+    }
 
     @GameTest(template = TEMPLATE, batch = BATCH)
     public static void elementalTurretsCraftOnlyAtTheCrystalWorkbench(GameTestHelper helper) {

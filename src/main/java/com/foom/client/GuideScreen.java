@@ -82,7 +82,7 @@ public final class GuideScreen extends Screen {
             case UPGRADES_2 -> recipes("upgrades_2", "lava_walkers", "icarus_wings", "crystal_core");
             case MATERIALS -> recipes("materials", "small_magic_crystal", "saturated_magic_crystal", "concentrated_magic_crystal");
             case ASCENDED_ETHER -> recipes("ascended_ether", "ascended_ether_core");
-            case TURRETS -> recipes("turrets", "fire_turret", "water_turret");
+            case TURRETS -> recipes("turrets", "crystal_turret", "fire_turret", "water_turret");
             default -> List.of();
         };
         starterItems = page == Page.HOME ? GuideGear.starterItems() : List.of();
