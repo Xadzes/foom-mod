@@ -9,6 +9,7 @@ import com.foom.equipment.EquipmentLayout.Segment;
 import com.foom.equipment.FoomEquipmentDefinitions;
 import com.foom.equipment.FoomEquipmentItem;
 import com.foom.item.CargoModuleItem;
+import com.foom.item.CrystalTurretItem;
 import com.foom.item.ElementalArmorItem;
 import com.foom.item.FoomUpgradeItem.Upgrade;
 import com.foom.menu.EquipmentMenu;
@@ -28,6 +29,8 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 
 public final class CaterpillarEquipment {
     private final Caterpillar mount;
@@ -233,9 +236,13 @@ public final class CaterpillarEquipment {
     }
 
     public boolean hasTurret(Address address) {
-        return mount.level().isClientSide()
-                ? com.foom.Foom.CRYSTAL_TURRET.getId().equals(visualItem(address))
-                : display(address).is(com.foom.Foom.CRYSTAL_TURRET.get());
+        return turretItem(address) instanceof CrystalTurretItem;
+    }
+
+    public Item turretItem(Address address) {
+        if (!mount.level().isClientSide()) return display(address).getItem();
+        var id = visualItem(address);
+        return id == null ? Items.AIR : BuiltInRegistries.ITEM.get(id);
     }
 
     public boolean canInstall(Address address, ItemStack stack) {
@@ -434,7 +441,7 @@ public final class CaterpillarEquipment {
             if (stack.getItem() instanceof ElementalArmorItem) return;
             String key = visualKey(address);
             visuals.putString(key, BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
-            if (stack.is(com.foom.Foom.CRYSTAL_TURRET.get())) {
+            if (stack.getItem() instanceof CrystalTurretItem) {
                 CompoundTag data = weapons.visualData(address);
                 if (data != null) {
                     visuals.put(key + "#turret", data);

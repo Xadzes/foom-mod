@@ -1,0 +1,132 @@
+package com.foom.entity;
+
+import com.foom.Foom;
+import com.foom.equipment.TurretWeapon;
+import java.util.Optional;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.Tags;
+
+final class ElementalTurretAttacks {
+    static final int FIRE_TICKS = 60;
+    private static final double FIRE_COSINE = Math.cos(Math.toRadians(22.5));
+    private static final double FIRE_SPREAD = Math.tan(Math.toRadians(22.5));
+    private static final double BUBBLE_RADIUS = 0.36;
+    private static final double BURST_RADIUS = 2;
+    private static final double BUBBLE_SPEED = 1;
+    private static final int LIFT_TICKS = 40;
+
+    private ElementalTurretAttacks() {}
+
+    static void fire(ServerLevel level, Caterpillar mount, Vec3 origin, Vec3 forward, int tick) {
+        var weapon = TurretWeapon.FIRE;
+        if (tick % 20 == 0) {
+            for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
+                    AABB.ofSize(origin, weapon.range * 2, weapon.range * 2, weapon.range * 2),
+                    candidate -> CaterpillarTargets.turretHostile(mount, candidate))) {
+                Vec3 offset = target.getBoundingBox().getCenter().subtract(origin);
+                double distance = offset.length();
+                if (distance <= weapon.range && offset.dot(forward) >= distance * FIRE_COSINE
+                        && CaterpillarTargets.clear(mount, origin, target)
+                        && target.hurt(mount.damageSources().mobAttack(mount), weapon.damage)) {
+                    target.igniteForSeconds(4);
+                }
+            }
+        }
+        if (tick % 12 == 1) {
+            level.playSound(null, origin.x, origin.y, origin.z, SoundEvents.FIRECHARGE_USE,
+                    mount.getSoundSource(), 0.45F, 0.75F);
+        }
+        if (tick % 4 != 1) return;
+        Vec3 right = forward.cross(new Vec3(0, 1, 0)).normalize();
+        Vec3 up = right.cross(forward);
+        for (int ray = 0; ray < 4; ray++) {
+            double angle = level.random.nextDouble() * Math.TAU;
+            double spread = FIRE_SPREAD * Math.sqrt(level.random.nextDouble());
+            Vec3 direction = forward.add(right.scale(Math.cos(angle) * spread))
+                    .add(up.scale(Math.sin(angle) * spread)).normalize();
+            Vec3 end = origin.add(direction.scale(weapon.range));
+            if (!CaterpillarTargets.loaded(level, origin, end)) continue;
+            var hit = level.clip(new ClipContext(origin, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mount));
+            double length = origin.distanceTo(hit.getLocation());
+            for (double distance = 0.5; distance < length; distance += 1.15) {
+                Vec3 particle = origin.add(direction.scale(distance));
+                level.sendParticles(ray == 0 ? ParticleTypes.SMALL_FLAME : ParticleTypes.FLAME,
+                        particle.x, particle.y, particle.z, 1, 0, 0, 0, 0.01);
+            }
+        }
+    }
+
+    static Bubble tickBubble(ServerLevel level, Caterpillar mount, Bubble bubble) {
+        Vec3 from = bubble.position;
+        double step = Math.min(BUBBLE_SPEED, bubble.remaining);
+        Vec3 to = from.add(bubble.direction.scale(step));
+        if (!CaterpillarTargets.loaded(level, from, to)) return null;
+        var block = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mount));
+        boolean blocked = block.getType() != HitResult.Type.MISS;
+        Vec3 impact = blocked ? block.getLocation() : to;
+        double nearest = from.distanceToSqr(impact);
+        LivingEntity direct = null;
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
+                new AABB(from, impact).inflate(BUBBLE_RADIUS), candidate -> CaterpillarTargets.turretHostile(mount, candidate))) {
+            AABB bounds = target.getBoundingBox().inflate(BUBBLE_RADIUS);
+            Optional<Vec3> intersection = bounds.contains(from) ? Optional.of(from) : bounds.clip(from, impact);
+            if (intersection.isPresent() && from.distanceToSqr(intersection.get()) < nearest
+                    && CaterpillarTargets.clear(mount, intersection.get(), target)) {
+                impact = intersection.get();
+                nearest = from.distanceToSqr(impact);
+                direct = target;
+            }
+        }
+        if (direct != null || blocked || step >= bubble.remaining) {
+            if (blocked && direct == null) impact = impact.subtract(bubble.direction.scale(0.001));
+            burst(level, mount, impact, direct);
+            return null;
+        }
+        level.sendParticles(Foom.TURRET_BUBBLE.get(), from.x, from.y, from.z, 0,
+                bubble.direction.x * step, bubble.direction.y * step, bubble.direction.z * step, 1);
+        return new Bubble(to, bubble.direction, bubble.remaining - step);
+    }
+
+    private static void burst(ServerLevel level, Caterpillar mount, Vec3 center, LivingEntity direct) {
+        level.playSound(null, center.x, center.y, center.z, SoundEvents.BUBBLE_COLUMN_BUBBLE_POP,
+                mount.getSoundSource(), 1, 0.75F);
+        level.sendParticles(ParticleTypes.SPLASH, center.x, center.y, center.z, 24, 0.5, 0.5, 0.5, 0.1);
+        level.sendParticles(ParticleTypes.BUBBLE_POP, center.x, center.y, center.z, 18, 0.45, 0.45, 0.45, 0.03);
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
+                AABB.ofSize(center, BURST_RADIUS * 2, BURST_RADIUS * 2, BURST_RADIUS * 2),
+                candidate -> CaterpillarTargets.turretHostile(mount, candidate))) {
+            Vec3 offset = target.getBoundingBox().getCenter().subtract(center);
+            if (offset.lengthSqr() > BURST_RADIUS * BURST_RADIUS || !CaterpillarTargets.clear(mount, center, target)
+                    || !target.hurt(mount.damageSources().mobAttack(mount), TurretWeapon.WATER.damage)) continue;
+            target.knockback(0.85, -offset.x, -offset.z);
+            if (target == direct && canLift(target)) {
+                target.addEffect(new MobEffectInstance(Foom.BUBBLE_LIFT, LIFT_TICKS, 0, false, false), mount);
+            }
+        }
+    }
+
+    static boolean canLift(LivingEntity target) {
+        return target.getBbWidth() <= 1.0F && target.getBbHeight() <= 1.5F
+                && !target.getType().is(Tags.EntityTypes.BOSSES) && !target.isPassenger() && !target.isVehicle();
+    }
+
+    static void bubbleParticles(ServerLevel level, Vec3 center, double radius) {
+        for (int index = 0; index < 12; index++) {
+            double y = 1 - (index + 0.5) / 6;
+            double angle = index * 2.4 + level.getGameTime() * 0.18;
+            double ring = Math.sqrt(1 - y * y) * radius;
+            level.sendParticles(ParticleTypes.DOLPHIN, center.x + Math.cos(angle) * ring,
+                    center.y + y * radius, center.z + Math.sin(angle) * ring, 1, 0, 0, 0, 0);
+        }
+    }
+
+    record Bubble(Vec3 position, Vec3 direction, double remaining) {}
+}

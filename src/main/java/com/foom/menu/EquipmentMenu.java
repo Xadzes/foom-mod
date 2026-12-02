@@ -157,7 +157,7 @@ public final class EquipmentMenu extends AbstractContainerMenu {
     }
 
     public boolean selectedTurret() {
-        return selectedTopItem().is(Foom.CRYSTAL_TURRET.get());
+        return selectedTopItem().getItem() instanceof com.foom.item.CrystalTurretItem;
     }
 
     private ItemStack selectedTopItem() {

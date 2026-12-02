@@ -1,20 +1,35 @@
 package com.foom.client;
 
 import com.foom.entity.Caterpillar;
+import com.foom.equipment.TurretWeapon;
 import com.foom.model.TurretRig;
 import com.mojang.blaze3d.vertex.PoseStack;
+import java.util.EnumMap;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 
 public final class TurretModel {
+    private final TurretWeapon weapon;
     private TurretGeometry geometry;
     private VisualClips clips;
 
+    private TurretModel(TurretWeapon weapon) {
+        this.weapon = weapon;
+    }
+
+    static EnumMap<TurretWeapon, TurretModel> variants() {
+        var models = new EnumMap<TurretWeapon, TurretModel>(TurretWeapon.class);
+        for (var weapon : TurretWeapon.values()) models.put(weapon, new TurretModel(weapon));
+        return models;
+    }
+
     public void reload(net.minecraft.server.packs.resources.ResourceManager resources) {
-        geometry = TurretGeometry.load(resources);
-        clips = VisualClips.load(resources, "turret", geometry.root(), Caterpillar.MAX_BODY_SEGMENTS, TurretModel::visualGroup);
+        geometry = TurretGeometry.load(resources, weapon);
+        clips = weapon == TurretWeapon.CRYSTAL
+                ? VisualClips.load(resources, weapon.model, geometry.root(), Caterpillar.MAX_BODY_SEGMENTS, TurretModel::visualGroup)
+                : null;
     }
 
     void renderMounted(PoseStack poses, MultiBufferSource buffers, int light, int overlay, float yaw, float pitch,
@@ -68,6 +83,13 @@ public final class TurretModel {
             case "NO_ENERGY", "DISABLED" -> 0xFF34283B;
             default -> energy > 0 ? 0xFF7825D4 : 0xFF4A3A50;
         };
+        if (weapon != TurretWeapon.CRYSTAL) {
+            color = switch (state) {
+                case "FIRING" -> 0xFFFFFFFF;
+                case "NO_ENERGY", "DISABLED" -> 0xFF817C77;
+                default -> weapon.glow;
+            };
+        }
         poses.pushPose();
         geometry.root().translateAndRotate(poses);
         geometry.root().getChild("rotating_base").translateAndRotate(poses);

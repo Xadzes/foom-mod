@@ -47,7 +47,8 @@ ID мода — `foom`. Основной Java-пакет — `com.foom`.
 | Монтаж и взаимодействие | `CaterpillarMounting`, `CaterpillarInteractions` |
 | Седло, груз и слоты | `CaterpillarEquipment`, `CaterpillarCargo`, `equipment/EquipmentLayout` |
 | Сохранение и возврат предметов | `CaterpillarSaveData`, `CaterpillarEquipmentReturn` |
-| Турель, выбор цели, геометрия | `CaterpillarWeaponController`, `CaterpillarTargets`, `TurretGeometryData`, `model/TurretRig` |
+| Турели, выбор цели, геометрия | `CaterpillarWeaponController`, `CaterpillarTargets`, `TurretGeometryData`, `model/TurretRig` |
+| Параметры вооружения и стихийные атаки | `equipment/TurretWeapon`, `ElementalTurretAttacks`, `BubbleLiftEffect` |
 | Защита и костяные стражи | `CaterpillarDefense`, `BoneGuardianFoom` |
 | Музыка и конга | `CaterpillarDanceParties`, `CaterpillarDance`, `CaterpillarDancePose` |
 | Озвучка | `CaterpillarAudio`, `FoomSounds`, `client/TurretSoundManager` |
@@ -55,6 +56,9 @@ ID мода — `foom`. Основной Java-пакет — `com.foom`.
 
 Привязки экипировки и именованные детали модели участвуют в позиционировании
 турели. При правке позиций проверяйте визуальную модель и координаты выстрела.
+Тип турели определяется установленным предметом. Общий контроллер управляет
+наведением, резервуаром, перезарядкой и синхронизацией. Запас заряда и настройки
+сохраняются на предмете экипировки.
 Базовая линия баланса природных стад — 2–4 фуума, один страж в охраняемом стаде,
 целевая доля охраняемых стад 20 процентов.
 
@@ -137,7 +141,9 @@ node blockbench/tools/crystal-block-export.mjs blockbench/blocks/crystals/water/
 
 - `blockbench/manifest.json` описывает общую голову, сегмент и связь с базовым атласом.
 - `blockbench/studio-catalog.json` перечисляет раздельные модели, атласы и предметы.
-- `blockbench/equipment/turret/` хранит исходник турели и связанный PNG.
+- `blockbench/equipment/turret/` хранит модели базовой, огненной и водяной турелей
+  и связанные PNG. `importTurretModel` обновляет игровую геометрию, `validateTurretModel`
+  сверяет её с исходниками.
 - `blockbench/blocks/crystals/` хранит исходные проекты друз и их материалы.
 - `blockbench/tools/*.mjs` импортируют, проверяют и собирают игровые ресурсы.
 - `blockbench/tools/java/` содержит ModelTools для захвата поз и геометрии.
@@ -163,7 +169,7 @@ node blockbench/tools/crystal-block-export.mjs blockbench/blocks/crystals/water/
 
 - `build/libs/foom-<версия>.jar` содержит основной мод.
 - `runGameTestServer` запускает все обязательные проверки FOOM. Для турели
-  смотрите `CaterpillarEquipmentChecks`, для танцев — `CaterpillarDanceChecks`,
+  смотрите `CaterpillarEquipmentChecks` и `ElementalTurretChecks`, для танцев — `CaterpillarDanceChecks`,
   для дикой природы и генерации — классы проверок в `entity/` и `world/`.
 - `compileGameTestJava` проверяет компиляцию тестов. Результат поведения даёт серверный прогон.
 - `runModelProbe` запускает отдельную клиентскую проверку геометрии и анимаций.

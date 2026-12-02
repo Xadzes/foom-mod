@@ -36,7 +36,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class GuideScreen extends Screen {
-    private enum Page { HOME, FOOMS, DELIVERY, WORLD, HELP, UPGRADES, UPGRADES_2, MATERIALS, MINE, ANATOMY, ASCENDED_ETHER }
+    private enum Page { HOME, FOOMS, DELIVERY, WORLD, HELP, UPGRADES, UPGRADES_2, MATERIALS, MINE, ANATOMY, ASCENDED_ETHER, TURRETS }
 
     private final Deque<Page> previous = new ArrayDeque<>();
     private Page page = Page.HOME;
@@ -82,6 +82,7 @@ public final class GuideScreen extends Screen {
             case UPGRADES_2 -> recipes("upgrades_2", "lava_walkers", "icarus_wings", "crystal_core");
             case MATERIALS -> recipes("materials", "small_magic_crystal", "saturated_magic_crystal", "concentrated_magic_crystal");
             case ASCENDED_ETHER -> recipes("ascended_ether", "ascended_ether_core");
+            case TURRETS -> recipes("turrets", "fire_turret", "water_turret");
             default -> List.of();
         };
         starterItems = page == Page.HOME ? GuideGear.starterItems() : List.of();
@@ -108,6 +109,9 @@ public final class GuideScreen extends Screen {
         }
         if (page == Page.WORLD || page == Page.UPGRADES_2) {
             button(label("ascended_ether"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.ASCENDED_ETHER));
+        }
+        if (page == Page.UPGRADES) {
+            button(label("turrets"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.TURRETS));
         }
         var contract = active();
         displayedContract = contract == null ? null : contract.contract();
@@ -197,7 +201,7 @@ public final class GuideScreen extends Screen {
             renderUpgradeRecipes(graphics, mouseX, mouseY);
             y = paragraph(graphics, label("ascended_ether.cluster"), top + 117);
             paragraph(graphics, label("ascended_ether.crystal"), y + 6);
-        } else if (page == Page.UPGRADES || page == Page.UPGRADES_2 || page == Page.MATERIALS) {
+        } else if (page == Page.UPGRADES || page == Page.UPGRADES_2 || page == Page.MATERIALS || page == Page.TURRETS) {
             renderUpgradeRecipes(graphics, mouseX, mouseY);
         } else {
             for (int section = 1; section <= 3; section++) {

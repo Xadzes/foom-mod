@@ -1,11 +1,11 @@
 package com.foom.client;
 
-import com.foom.Foom;
 import com.foom.entity.BoneGuardianFoom;
 import com.foom.entity.Caterpillar;
 import com.foom.equipment.EquipmentLayout.Address;
 import com.foom.equipment.EquipmentLayout.Mount;
 import com.foom.equipment.EquipmentLayout.Point;
+import com.foom.equipment.TurretWeapon;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -21,7 +21,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 final class CaterpillarEquipmentRenderer {
-    private static final TurretModel TURRET_MODEL = new TurretModel();
+    private static final Map<TurretWeapon, TurretModel> TURRET_MODELS = TurretModel.variants();
 
     private static final Map<Point, Attachment> ATTACHMENTS = Map.of(
             Point.TOP, new Attachment(0, 14.5F / 16, 0, 0),
@@ -31,7 +31,7 @@ final class CaterpillarEquipmentRenderer {
     private CaterpillarEquipmentRenderer() {}
 
     static void reload(net.minecraft.server.packs.resources.ResourceManager resources) {
-        TURRET_MODEL.reload(resources);
+        TURRET_MODELS.values().forEach(model -> model.reload(resources));
     }
 
     static void renderSegment(CaterpillarModel model, LandGeometry geometry, Caterpillar foom, int segment, PoseStack poses,
@@ -55,20 +55,22 @@ final class CaterpillarEquipmentRenderer {
             } else if (!foom.isInvisible()) {
                 var visual = foom.equipment().visualItem(new Address(segment, slot.point()));
                 if (visual != null) {
-                    if (slot.point() == Point.TOP && visual.equals(Foom.CRYSTAL_TURRET.getId())) {
+                    TurretWeapon weapon = TurretWeapon.of(BuiltInRegistries.ITEM.get(visual));
+                    if (slot.point() == Point.TOP && weapon != null) {
+                        TurretModel turretModel = TURRET_MODELS.get(weapon);
                         Address address = new Address(segment, slot.point());
                         CompoundTag turret = foom.equipment().turretVisual(address);
-                        TurretSoundManager.update(foom, address, turret);
+                        if (weapon == TurretWeapon.CRYSTAL) TurretSoundManager.update(foom, address, turret);
                         float yaw = Mth.rotLerp(partialTick, turret.getFloat("yawOld"), turret.getFloat("yaw"));
                         float pitch = Mth.lerp(partialTick, turret.getFloat("pitchOld"), turret.getFloat("pitch"));
-                        var frame = TURRET_MODEL.rig().mountFrame(LandGeometry.attachment(geometry.segment(), "dorsal_anchor"));
+                        var frame = turretModel.rig().mountFrame(LandGeometry.attachment(geometry.segment(), "dorsal_anchor"));
                         poses.pushPose();
                         poses.mulPose(frame);
-                        TURRET_MODEL.renderMounted(poses, buffers, light, overlay, yaw, pitch, turret.getString("state"),
+                        turretModel.renderMounted(poses, buffers, light, overlay, yaw, pitch, turret.getString("state"),
                                 turret.getInt("energy"), foom, segment, partialTick);
                         poses.popPose();
                         if (turret.contains("beam", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
-                            BeamRenderer.render(poses, buffers, turret, TURRET_MODEL.rig().shotPose(frame, yaw, pitch).muzzles());
+                            BeamRenderer.render(poses, buffers, turret, turretModel.rig().shotPose(frame, yaw, pitch).muzzles());
                         }
                     } else {
                         BuiltInRegistries.ITEM.getOptional(visual).ifPresent(item -> {

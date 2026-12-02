@@ -1,9 +1,9 @@
 package com.foom.entity;
 
-import com.foom.Foom;
-import com.foom.economy.FoomEconomy;
 import com.foom.equipment.EquipmentLayout;
 import com.foom.equipment.EquipmentLayout.Address;
+import com.foom.equipment.TurretWeapon;
+import com.foom.entity.ElementalTurretAttacks.Bubble;
 import com.foom.model.TurretRig.ShotPose;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -28,16 +28,9 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 final class CaterpillarWeaponController {
-    static final int MAX_ENERGY = 30;
-    static final int CRYSTAL_ENERGY = 10;
-    static final int SHOT_COST = 3;
     static final int SEARCH_INTERVAL = 10;
-    static final int CHARGE_TICKS = 14;
     static final int FIRE_TICKS = 60;
     static final int DAMAGE_INTERVAL = 10;
-    static final int COOLDOWN_TICKS = 200;
-    static final double TARGET_RANGE = 24.0;
-    static final double BEAM_RANGE = 24.0;
     static final float MAX_YAW_STEP = 8.0F;
     static final float MAX_PITCH_STEP = 5.0F;
     static final float MAX_PITCH = 65.0F;
@@ -70,13 +63,14 @@ final class CaterpillarWeaponController {
         for (int segment = 0; segment < segments; segment++) {
             Address address = topSlots[segment];
             ItemStack stack = installedStack.apply(address);
-            if (!stack.is(Foom.CRYSTAL_TURRET.get())) {
+            TurretWeapon weapon = TurretWeapon.of(stack.getItem());
+            if (weapon == null) {
                 continue;
             }
             activeTurrets++;
             Turret turret = turrets.get(address);
-            if (turret == null) {
-                turret = load(stack);
+            if (turret == null || turret.weapon != weapon) {
+                turret = load(stack, weapon);
                 turrets.put(address, turret);
             }
             tickTurret(level, address, turret, operator);
@@ -87,7 +81,7 @@ final class CaterpillarWeaponController {
         while (iterator.hasNext()) {
             Address address = iterator.next().getKey();
             if (address.point() != EquipmentLayout.Point.TOP || address.segment() < 0
-                    || address.segment() >= segments || !installedStack.apply(address).is(Foom.CRYSTAL_TURRET.get())) {
+                    || address.segment() >= segments || TurretWeapon.of(installedStack.apply(address).getItem()) == null) {
                 iterator.remove();
             }
         }
@@ -99,6 +93,10 @@ final class CaterpillarWeaponController {
         boolean cooling = turret.cooldown > 0;
         if (cooling) {
             turret.cooldown--;
+        }
+        if (turret.bubble != null) {
+            turret.bubble = operator != null && turret.enabled
+                    ? ElementalTurretAttacks.tickBubble(level, mount, turret.bubble) : null;
         }
 
         if (!turret.enabled) {
@@ -118,7 +116,7 @@ final class CaterpillarWeaponController {
             turret.target = null;
             turret.returnToNeutral();
             turret.status = Status.COOLDOWN;
-        } else if (turret.energy < SHOT_COST && turret.status != Status.FIRING) {
+        } else if (turret.energy < turret.weapon.cost && turret.status != Status.FIRING) {
             stopCharge(level, turret);
             turret.target = null;
             turret.returnToNeutral();
@@ -133,17 +131,34 @@ final class CaterpillarWeaponController {
     }
 
     private void tickArmed(ServerLevel level, Turret turret, Address address) {
-        TurretGeometryData geometry = TurretGeometryData.mounted(mount, address.segment(), CaterpillarMotion.sample(mount, 1));
+        TurretWeapon weapon = turret.weapon;
+        TurretGeometryData geometry = TurretGeometryData.mounted(mount, address.segment(),
+                CaterpillarMotion.sample(mount, 1), weapon);
         ShotPose shot = geometry.shot(turret.yaw, turret.pitch);
+        if (weapon == TurretWeapon.FIRE && turret.status == Status.FIRING) {
+            if (turret.target != null && validTarget(weapon, shot.center(), turret.target)) {
+                aimAt(turret, geometry, shot.center(), turret.target);
+                shot = geometry.shot(turret.yaw, turret.pitch);
+            }
+            turret.fireTicks++;
+            if (elementalMuzzleClear(level, geometry.socket(), shot.center())) {
+                ElementalTurretAttacks.fire(level, mount, shot.center(), shot.forward(), turret.fireTicks);
+            }
+            if (turret.fireTicks >= ElementalTurretAttacks.FIRE_TICKS) {
+                stopFire(level, turret);
+                turret.status = Status.COOLDOWN;
+            }
+            return;
+        }
         turret.scanTicks++;
         LivingEntity previousTarget = turret.target;
-        if (turret.target != null && !validTarget(shot.center(), turret.target)) {
+        if (turret.target != null && !validTarget(weapon, shot.center(), turret.target)) {
             turret.target = null;
         }
         if (turret.scanTicks >= SEARCH_INTERVAL) {
             turret.scanTicks = 0;
             if (turret.target == null) {
-                turret.target = findTarget(shot.center());
+                turret.target = findTarget(weapon, shot.center());
             }
             if (turret.target == null && turret.status == Status.FIRING) {
                 stopFire(level, turret);
@@ -176,8 +191,8 @@ final class CaterpillarWeaponController {
                         2, 0.025, 0.025, 0.025, 0.005);
             }
             if (turret.fireTicks % DAMAGE_INTERVAL == 0 && turret.beam.assemblyClear
-                    && turret.beam.hitEntity != null && validTarget(shot.center(), turret.beam.hitEntity)) {
-                turret.beam.hitEntity.hurt(mount.damageSources().mobAttack(mount), 4.0F);
+                    && turret.beam.hitEntity != null && validTarget(weapon, shot.center(), turret.beam.hitEntity)) {
+                turret.beam.hitEntity.hurt(mount.damageSources().mobAttack(mount), weapon.damage);
             }
             if (turret.fireTicks >= FIRE_TICKS) {
                 stopFire(level, turret);
@@ -197,6 +212,14 @@ final class CaterpillarWeaponController {
         aimAt(turret, geometry, shot.center(), turret.target);
         shot = geometry.shot(turret.yaw, turret.pitch);
         if (aligned(turret, geometry, shot.center(), turret.target)) {
+            if (weapon != TurretWeapon.CRYSTAL) {
+                if (!elementalMuzzleClear(level, geometry.socket(), shot.center())) {
+                    turret.status = Status.TRACKING;
+                    return;
+                }
+                fireElemental(level, turret, shot);
+                return;
+            }
             if (turret.status != Status.CHARGING) {
                 turret.status = Status.CHARGING;
                 turret.chargeTicks = 0;
@@ -205,8 +228,8 @@ final class CaterpillarWeaponController {
                 turret.chargeTicks++;
             }
             turret.beam = traceBeam(level, geometry.socket(), shot);
-            if (turret.chargeTicks >= CHARGE_TICKS) {
-                turret.energy -= SHOT_COST;
+            if (turret.chargeTicks >= weapon.charge) {
+                turret.energy -= weapon.cost;
                 turret.status = Status.FIRING;
                 turret.fireTicks = 0;
                 turret.chargeTicks = 0;
@@ -218,9 +241,35 @@ final class CaterpillarWeaponController {
         }
     }
 
-    private LivingEntity findTarget(Vec3 center) {
-        for (LivingEntity candidate : CaterpillarTargets.nearby(mount, center, TARGET_RANGE)) {
-            if (candidate instanceof Player || !validTarget(center, candidate)) {
+    private boolean elementalMuzzleClear(ServerLevel level, Vec3 socket, Vec3 muzzle) {
+        return CaterpillarTargets.loaded(level, socket, muzzle)
+                && clip(level, socket, muzzle).getType() == HitResult.Type.MISS;
+    }
+
+    private void fireElemental(ServerLevel level, Turret turret, ShotPose shot) {
+        turret.energy -= turret.weapon.cost;
+        switch (turret.weapon) {
+            case FIRE -> {
+                turret.status = Status.FIRING;
+                turret.fireTicks = 1;
+                ElementalTurretAttacks.fire(level, mount, shot.center(), shot.forward(), 1);
+            }
+            case WATER -> {
+                Vec3 muzzle = shot.center();
+                turret.bubble = new Bubble(muzzle, shot.forward(), turret.weapon.range);
+                turret.cooldown = turret.weapon.cooldown;
+                turret.target = null;
+                turret.status = Status.COOLDOWN;
+                level.playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.BUBBLE_COLUMN_UPWARDS_AMBIENT,
+                        mount.getSoundSource(), 1, 1.2F);
+            }
+            case CRYSTAL -> throw new IllegalStateException("Crystal turret uses its beam");
+        }
+    }
+
+    private LivingEntity findTarget(TurretWeapon weapon, Vec3 center) {
+        for (LivingEntity candidate : CaterpillarTargets.nearby(mount, center, weapon.range)) {
+            if (!validTarget(weapon, center, candidate)) {
                 continue;
             }
             return candidate;
@@ -228,11 +277,11 @@ final class CaterpillarWeaponController {
         return null;
     }
 
-    private boolean validTarget(Vec3 center, LivingEntity target) {
-        if (target instanceof Player || !CaterpillarTargets.hostile(mount, target)) {
+    private boolean validTarget(TurretWeapon weapon, Vec3 center, LivingEntity target) {
+        if (!CaterpillarTargets.turretHostile(mount, target)) {
             return false;
         }
-        return center.distanceToSqr(target.getBoundingBox().getCenter()) <= TARGET_RANGE * TARGET_RANGE
+        return center.distanceToSqr(target.getBoundingBox().getCenter()) <= weapon.range * weapon.range
                 && CaterpillarTargets.clear(mount, center, target);
     }
 
@@ -266,7 +315,7 @@ final class CaterpillarWeaponController {
             }
         }
 
-        Vec3 fullEnd = convergence.add(shot.forward().scale(BEAM_RANGE));
+        Vec3 fullEnd = convergence.add(shot.forward().scale(TurretWeapon.CRYSTAL.range));
         BlockHitResult blockHit = clip(level, convergence, fullEnd);
         Vec3 end = blockHit.getType() == HitResult.Type.MISS ? fullEnd : blockHit.getLocation();
         LivingEntity first = null;
@@ -301,11 +350,13 @@ final class CaterpillarWeaponController {
 
     private void stopFire(ServerLevel level, Turret turret) {
         if (turret.status == Status.FIRING) {
-            turret.cooldown = COOLDOWN_TICKS;
+            turret.cooldown = turret.weapon.cooldown;
             turret.fireTicks = 0;
             turret.target = null;
             turret.beam = null;
-            level.playSound(null, mount, SoundEvents.BEACON_DEACTIVATE, mount.getSoundSource(), 0.8F, 0.9F);
+            if (turret.weapon == TurretWeapon.CRYSTAL) {
+                level.playSound(null, mount, SoundEvents.BEACON_DEACTIVATE, mount.getSoundSource(), 0.8F, 0.9F);
+            }
         }
     }
 
@@ -325,11 +376,11 @@ final class CaterpillarWeaponController {
 
     boolean addCrystal(Address address, ItemStack crystal) {
         Turret turret = get(address);
-        if (turret == null || turret.energy > MAX_ENERGY - CRYSTAL_ENERGY || crystal.isEmpty()
-                || !crystal.is(FoomEconomy.FOOM_CRYSTAL.get())) {
+        if (turret == null || turret.energy > TurretWeapon.CAPACITY - TurretWeapon.ENERGY_PER_CRYSTAL
+                || !crystal.is(turret.weapon.ammo())) {
             return false;
         }
-        turret.energy += CRYSTAL_ENERGY;
+        turret.energy += TurretWeapon.ENERGY_PER_CRYSTAL;
         return true;
     }
 
@@ -355,10 +406,16 @@ final class CaterpillarWeaponController {
 
     private Turret get(Address address) {
         ItemStack stack = installedStack.apply(address);
-        if (!stack.is(Foom.CRYSTAL_TURRET.get())) {
+        TurretWeapon weapon = TurretWeapon.of(stack.getItem());
+        if (weapon == null) {
             return null;
         }
-        return turrets.computeIfAbsent(address, ignored -> load(stack));
+        Turret turret = turrets.get(address);
+        if (turret == null || turret.weapon != weapon) {
+            turret = load(stack, weapon);
+            turrets.put(address, turret);
+        }
+        return turret;
     }
 
     CompoundTag visualData(Address address) {
@@ -402,29 +459,27 @@ final class CaterpillarWeaponController {
         turrets.remove(address);
     }
 
-    private static Turret load(ItemStack stack) {
-        Turret turret = new Turret();
+    private static Turret load(ItemStack stack, TurretWeapon weapon) {
+        Turret turret = new Turret(weapon);
         CompoundTag data = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag()
                 .getCompound(STACK_DATA);
-        turret.energy = Mth.clamp(data.getInt("Energy"), 0, MAX_ENERGY);
+        turret.energy = Mth.clamp(data.getInt("Energy"), 0, TurretWeapon.CAPACITY);
         turret.enabled = !data.contains("Enabled") || data.getBoolean("Enabled");
-        turret.cooldown = Mth.clamp(data.getInt("Cooldown"), 0, COOLDOWN_TICKS);
+        turret.cooldown = Mth.clamp(data.getInt("Cooldown"), 0, weapon.cooldown);
         if (data.getBoolean("WasFiring")) {
-            turret.cooldown = COOLDOWN_TICKS;
+            turret.cooldown = weapon.cooldown;
         }
         return turret;
     }
 
     private void save(ItemStack stack, Turret turret) {
-        if (turret.status == Status.FIRING) {
-            turret.cooldown = COOLDOWN_TICKS;
-        }
+        boolean firing = turret.status == Status.FIRING;
         CompoundTag root = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         CompoundTag data = new CompoundTag();
-        data.putInt("Energy", Mth.clamp(turret.energy, 0, MAX_ENERGY));
+        data.putInt("Energy", Mth.clamp(turret.energy, 0, TurretWeapon.CAPACITY));
         data.putBoolean("Enabled", turret.enabled);
-        data.putInt("Cooldown", Mth.clamp(turret.cooldown, 0, COOLDOWN_TICKS));
-        data.putBoolean("WasFiring", turret.status == Status.FIRING);
+        data.putInt("Cooldown", firing ? turret.weapon.cooldown : turret.cooldown);
+        data.putBoolean("WasFiring", firing);
         root.put(STACK_DATA, data);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
     }
@@ -446,6 +501,7 @@ final class CaterpillarWeaponController {
     }
 
     private static final class Turret {
+        private final TurretWeapon weapon;
         private int energy;
         private boolean enabled = true;
         private int cooldown;
@@ -459,6 +515,11 @@ final class CaterpillarWeaponController {
         private LivingEntity target;
         private Status status = Status.STANDBY;
         private Beam beam;
+        private Bubble bubble;
+
+        private Turret(TurretWeapon weapon) {
+            this.weapon = weapon;
+        }
 
         private void returnToNeutral() {
             yaw = Mth.approachDegrees(yaw, 0, MAX_YAW_STEP);

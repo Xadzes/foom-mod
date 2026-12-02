@@ -9,6 +9,7 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -43,11 +44,18 @@ final class CaterpillarTargets {
 
     static boolean clear(Caterpillar mount, Vec3 from, LivingEntity target) {
         Vec3 to = target.getBoundingBox().getCenter();
-        return mount.level().hasChunksAt(
-                BlockPos.containing(Math.min(from.x, to.x), Math.min(from.y, to.y), Math.min(from.z, to.z)),
-                BlockPos.containing(Math.max(from.x, to.x), Math.max(from.y, to.y), Math.max(from.z, to.z)))
+        return loaded(mount.level(), from, to)
                 && mount.level().clip(new ClipContext(from, to,
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mount)).getType() == HitResult.Type.MISS;
+    }
+
+    static boolean turretHostile(Caterpillar mount, LivingEntity target) {
+        return !(target instanceof Player) && hostile(mount, target);
+    }
+
+    static boolean loaded(Level level, Vec3 from, Vec3 to) {
+        return level.hasChunksAt(BlockPos.containing(Math.min(from.x, to.x), Math.min(from.y, to.y), Math.min(from.z, to.z)),
+                BlockPos.containing(Math.max(from.x, to.x), Math.max(from.y, to.y), Math.max(from.z, to.z)));
     }
 
     static boolean visibleToCrystallix(Mob observer, LivingEntity target, double range) {

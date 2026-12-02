@@ -4,7 +4,9 @@ import com.foom.contract.ContractNetwork;
 import com.foom.contract.SealedCargo;
 import com.foom.crystal.CrystalRegistry;
 import com.foom.economy.FoomEconomy;
+import com.foom.equipment.TurretWeapon;
 import com.foom.entity.BoneGuardianFoom;
+import com.foom.entity.BubbleLiftEffect;
 import com.foom.entity.Caterpillar;
 import com.foom.entity.Crystallix;
 import com.foom.entity.CrystallixShard;
@@ -22,8 +24,11 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.SpawnPlacementTypes;
 import net.minecraft.world.inventory.MenuType;
@@ -52,6 +57,8 @@ public final class Foom {
     private static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
             DeferredRegister.create(Registries.ENTITY_TYPE, MOD_ID);
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MOD_ID);
+    private static final DeferredRegister<MobEffect> EFFECTS = DeferredRegister.create(Registries.MOB_EFFECT, MOD_ID);
+    private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, MOD_ID);
     private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MOD_ID);
     private static final DeferredRegister<CreativeModeTab> CREATIVE_TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MOD_ID);
@@ -124,7 +131,15 @@ public final class Foom {
                     FLYING_CRYSTALLIX, 0x3A2638, 0xC89CFF, new Item.Properties()));
 
     public static final DeferredItem<CrystalTurretItem> CRYSTAL_TURRET =
-            ITEMS.register("crystal_turret", CrystalTurretItem::new);
+            ITEMS.register("crystal_turret", () -> new CrystalTurretItem(TurretWeapon.CRYSTAL));
+    public static final DeferredItem<CrystalTurretItem> FIRE_TURRET =
+            ITEMS.register("fire_turret", () -> new CrystalTurretItem(TurretWeapon.FIRE));
+    public static final DeferredItem<CrystalTurretItem> WATER_TURRET =
+            ITEMS.register("water_turret", () -> new CrystalTurretItem(TurretWeapon.WATER));
+    public static final DeferredHolder<MobEffect, BubbleLiftEffect> BUBBLE_LIFT =
+            EFFECTS.register("bubble_lift", BubbleLiftEffect::new);
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> TURRET_BUBBLE =
+            PARTICLES.register("turret_bubble", () -> new SimpleParticleType(false));
 
     // Preserve the original item ID so already packed modules also become wooden modules.
     public static final DeferredItem<CargoModuleItem> CARGO_MODULE =
@@ -158,6 +173,8 @@ public final class Foom {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, ClusterWorldgenConfig.SPEC, "foom-clusters.toml");
         CrystalClusterWorldgen.register(modBus);
         ENTITY_TYPES.register(modBus);
+        EFFECTS.register(modBus);
+        PARTICLES.register(modBus);
         com.foom.equipment.FoomEquipmentDefinitions.registerItems(ITEMS);
         ITEMS.register(modBus);
         MENUS.register(modBus);

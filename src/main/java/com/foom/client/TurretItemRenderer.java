@@ -1,5 +1,6 @@
 package com.foom.client;
 
+import com.foom.equipment.TurretWeapon;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -13,7 +14,7 @@ import net.minecraft.world.item.ItemStack;
 
 public final class TurretItemRenderer extends BlockEntityWithoutLevelRenderer {
     private static TurretItemRenderer instance;
-    private final TurretModel model = new TurretModel();
+    private final java.util.Map<TurretWeapon, TurretModel> models = TurretModel.variants();
 
     private TurretItemRenderer(BlockEntityRenderDispatcher dispatcher, EntityModelSet modelSet) {
         super(dispatcher, modelSet);
@@ -29,7 +30,7 @@ public final class TurretItemRenderer extends BlockEntityWithoutLevelRenderer {
 
     @Override
     public void onResourceManagerReload(ResourceManager resourceManager) {
-        model.reload(resourceManager);
+        models.values().forEach(model -> model.reload(resourceManager));
     }
 
     static void refreshExisting(ResourceManager resources) {
@@ -39,6 +40,8 @@ public final class TurretItemRenderer extends BlockEntityWithoutLevelRenderer {
     @Override
     public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack poses,
                              MultiBufferSource buffers, int light, int overlay) {
+        TurretModel model = models.get(TurretWeapon.of(stack.getItem()));
+        if (model == null) return;
         if (model.texture() == null) {
             model.reload(Minecraft.getInstance().getResourceManager());
         }

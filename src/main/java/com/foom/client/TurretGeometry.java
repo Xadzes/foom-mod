@@ -1,6 +1,7 @@
 package com.foom.client;
 
 import com.foom.Foom;
+import com.foom.equipment.TurretWeapon;
 import com.foom.model.TurretRig;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -22,24 +23,23 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import org.joml.Vector3f;
 
 final class TurretGeometry {
-    private static final ResourceLocation MODEL =
-            ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, "anatomy/turret.json");
-    private static final ResourceLocation TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, "textures/equipment/foom_turret.png");
-
+    private final ResourceLocation texture;
     private final ModelPart root;
     private final TurretRig rig;
 
-    TurretGeometry(JsonObject root) {
+    private TurretGeometry(JsonObject data) {
+        JsonObject root = data.getAsJsonObject("root");
+        this.texture = ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, data.get("texture").getAsString() + ".png");
         this.root = part(root);
         this.rig = new TurretRig(root);
     }
 
-    static TurretGeometry load(ResourceManager resources) {
-        try (Reader reader = resources.openAsReader(MODEL)) {
-            return new TurretGeometry(JsonParser.parseReader(reader).getAsJsonObject().getAsJsonObject("root"));
+    static TurretGeometry load(ResourceManager resources, TurretWeapon weapon) {
+        ResourceLocation model = ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, "anatomy/" + weapon.model + ".json");
+        try (Reader reader = resources.openAsReader(model)) {
+            return new TurretGeometry(JsonParser.parseReader(reader).getAsJsonObject());
         } catch (IOException e) {
-            throw new IllegalStateException("Cannot load " + MODEL, e);
+            throw new IllegalStateException("Cannot load " + model, e);
         }
     }
 
@@ -48,7 +48,7 @@ final class TurretGeometry {
     }
 
     ResourceLocation texture() {
-        return TEXTURE;
+        return texture;
     }
 
     TurretRig rig() {

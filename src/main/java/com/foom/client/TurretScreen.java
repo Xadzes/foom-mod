@@ -1,16 +1,17 @@
 package com.foom.client;
 
 import com.foom.Foom;
+import com.foom.equipment.TurretWeapon;
 import com.foom.menu.TurretMenu;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.ItemStack;
 
 final class TurretScreen extends AbstractContainerScreen<TurretMenu> {
     private static final int[] LIQUID = {0xFF481079, 0xFF7020A9, 0xFF922BD4, 0xFFCE77FF};
@@ -51,7 +52,8 @@ final class TurretScreen extends AbstractContainerScreen<TurretMenu> {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        refuelButton.active = menu.energy() <= 20 && menu.slots.get(0).hasItem();
+        refuelButton.active = menu.energy() <= TurretWeapon.CAPACITY - TurretWeapon.ENERGY_PER_CRYSTAL
+                && menu.slots.get(0).getItem().is(menu.weapon().ammo());
         toggleButton.setMessage(toggleText());
         super.render(graphics, mouseX, mouseY, partialTick);
         renderTooltip(graphics, mouseX, mouseY);
@@ -66,7 +68,7 @@ final class TurretScreen extends AbstractContainerScreen<TurretMenu> {
         graphics.fill(leftPos + 8, topPos + 23, leftPos + imageWidth - 8, topPos + 24, 0xFF807783);
         graphics.fill(leftPos + 14, topPos + 34, leftPos + 67, topPos + 100, 0xFF3B3441);
         graphics.renderOutline(leftPos + 14, topPos + 34, 53, 66, 0xFF71697A);
-        graphics.renderItem(new ItemStack(Foom.CRYSTAL_TURRET.get()), leftPos + 77, topPos + 38);
+        graphics.renderItem(menu.turretStack(), leftPos + 77, topPos + 38);
         drawReservoir(graphics, leftPos + 31, topPos + 39, menu.energy(), partialTick);
         for (Slot slot : menu.slots) {
             int x = leftPos + slot.x - 1;
@@ -87,17 +89,20 @@ final class TurretScreen extends AbstractContainerScreen<TurretMenu> {
         graphics.fill(x, y, x + width, bottom, 0xFF17131D);
         graphics.fill(x + 1, y + 1, x + width - 1, bottom - 1, 0xA8181024);
         int interiorHeight = height - 4;
-        int filled = Mth.floor(interiorHeight * Mth.clamp(energy / 30.0F, 0, 1));
+        int filled = Mth.floor(interiorHeight * Mth.clamp((float) energy / TurretWeapon.CAPACITY, 0, 1));
+        int glow = menu.weapon() == TurretWeapon.CRYSTAL ? 0xFFCE77FF : menu.weapon().glow;
         if (filled > 0) {
             int fillTop = bottom - 2 - filled;
             int layer = Math.max(1, filled / LIQUID.length);
             for (int i = 0; i < LIQUID.length; i++) {
                 int y1 = Math.max(fillTop, bottom - 2 - (i + 1) * layer);
                 int y2 = i == LIQUID.length - 1 ? bottom - 2 : Math.min(bottom - 2, bottom - 2 - i * layer);
-                if (y2 > y1) graphics.fill(x + 2, y1, x + width - 2, y2, LIQUID[i]);
+                int shade = menu.weapon() == TurretWeapon.CRYSTAL ? LIQUID[i]
+                        : FastColor.ARGB32.lerp(0.35F + i * 0.2F, 0xFF211828, glow);
+                if (y2 > y1) graphics.fill(x + 2, y1, x + width - 2, y2, shade);
             }
             int wave = Mth.floor(Mth.sin((ticks + partialTick) * 0.18F) * 2.0F);
-            graphics.fill(x + 2, fillTop + wave, x + width - 2, Math.min(bottom - 2, fillTop + 2 + wave), 0xFFCE77FF);
+            graphics.fill(x + 2, fillTop + wave, x + width - 2, Math.min(bottom - 2, fillTop + 2 + wave), glow);
             int bubbles = Math.min(3, energy / 8);
             for (int i = 0; i < bubbles; i++) {
                 int bx = x + 4 + (i * 5 + (int) (ticks / 4)) % 9;
@@ -114,19 +119,21 @@ final class TurretScreen extends AbstractContainerScreen<TurretMenu> {
 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.drawString(font, Component.translatable("foom.turret.title"), 8, 8, 0xFF38343C, false);
-        graphics.drawString(font, Component.translatable("foom.turret.energy", menu.energy(), 30),
+        Component heading = menu.weapon() == TurretWeapon.CRYSTAL
+                ? Component.translatable("foom.turret.title") : menu.turretStack().getHoverName();
+        graphics.drawString(font, heading, 8, 8, 0xFF38343C, false);
+        graphics.drawString(font, Component.translatable("foom.turret.energy", menu.energy(), TurretWeapon.CAPACITY),
                 72, 39, 0xFF38343C, false);
         graphics.drawString(font, Component.translatable("foom.turret.percent",
-                menu.energy() * 100 / 30), 72, 52, 0xFF61546D, false);
-        graphics.drawString(font, Component.translatable("foom.turret.shots", menu.energy() / 3),
+                menu.energy() * 100 / TurretWeapon.CAPACITY), 72, 52, 0xFF61546D, false);
+        graphics.drawString(font, Component.translatable("foom.turret.shots", menu.energy() / menu.weapon().cost),
                 72, 64, 0xFF61546D, false);
         graphics.drawString(font, stateText(), 72, 82, 0xFF38343C, false);
         if (menu.cooldown() > 0) {
             graphics.drawString(font, Component.translatable("foom.turret.cooldown",
                     Mth.ceil(menu.cooldown() / 20.0F)), 72, 94, 0xFF61546D, false);
         } else if (menu.charge() > 0) {
-            graphics.drawString(font, Component.translatable("foom.turret.charge", menu.charge(), 14),
+            graphics.drawString(font, Component.translatable("foom.turret.charge", menu.charge(), menu.weapon().charge),
                     72, 94, 0xFF61546D, false);
         }
         graphics.drawString(font, playerInventoryTitle, TurretMenu.PLAYER_X, TurretMenu.PLAYER_Y - 10, 0xFF38343C, false);

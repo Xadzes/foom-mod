@@ -15,7 +15,11 @@ public final class TurretRig {
     private final Matrix4f inverseMount;
 
     public TurretRig(JsonObject root) {
-        muzzles = List.of(muzzlePath(root, "left"), muzzlePath(root, "right"), muzzlePath(root, "center"));
+        var head = root.getAsJsonObject("children").getAsJsonObject("rotating_base")
+                .getAsJsonObject("children").getAsJsonObject("head").getAsJsonObject("children");
+        muzzles = head.has("barrel_left")
+                ? List.of(muzzlePath(root, "left"), muzzlePath(root, "right"), muzzlePath(root, "center"))
+                : List.of(muzzlePath(root, "center"));
         inverseMount = new Matrix4f();
         for (AttachmentPose part : AttachmentPose.path(root, "turret_anchor")) part.appendTo(inverseMount);
         inverseMount.invert();
@@ -34,7 +38,7 @@ public final class TurretRig {
     }
 
     public ShotPose shotPose(Matrix4f mountFrame, float yaw, float pitch) {
-        List<AttachmentPose> center = muzzles.get(2);
+        List<AttachmentPose> center = muzzles.getLast();
         Matrix4f head = center.getFirst().appendTo(new Matrix4f(mountFrame));
         AttachmentPose base = center.get(1);
         AttachmentPose gun = center.get(2);

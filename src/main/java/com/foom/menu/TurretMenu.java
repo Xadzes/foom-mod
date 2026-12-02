@@ -1,7 +1,7 @@
 package com.foom.menu;
 
 import com.foom.Foom;
-import com.foom.economy.FoomEconomy;
+import com.foom.equipment.TurretWeapon;
 import com.foom.equipment.EquipmentLayout.Address;
 import com.foom.equipment.EquipmentLayout.Point;
 import com.foom.entity.Caterpillar;
@@ -47,7 +47,7 @@ public final class TurretMenu extends AbstractContainerMenu {
         addSlot(new Slot(fuel, 0, 105, 55) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return stack.is(FoomEconomy.FOOM_CRYSTAL.get());
+                return stack.is(weapon().ammo());
             }
         });
         for (int row = 0; row < 3; row++) {
@@ -73,6 +73,15 @@ public final class TurretMenu extends AbstractContainerMenu {
 
     public Address address() {
         return address;
+    }
+
+    public ItemStack turretStack() {
+        return mount == null ? ItemStack.EMPTY : new ItemStack(mount.equipment().turretItem(address));
+    }
+
+    public TurretWeapon weapon() {
+        var installed = mount == null ? null : TurretWeapon.of(mount.equipment().turretItem(address));
+        return installed == null ? TurretWeapon.CRYSTAL : installed;
     }
 
     public int energy() {
@@ -157,7 +166,7 @@ public final class TurretMenu extends AbstractContainerMenu {
                 return ItemStack.EMPTY;
             }
             slot.onQuickCraft(stack, original);
-        } else if (stack.is(FoomEconomy.FOOM_CRYSTAL.get())) {
+        } else if (stack.is(weapon().ammo())) {
             if (!moveItemStackTo(stack, 0, 1, false)) {
                 return ItemStack.EMPTY;
             }
