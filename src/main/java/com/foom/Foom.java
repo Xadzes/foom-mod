@@ -172,6 +172,9 @@ public final class Foom {
         com.foom.world.WildlifeBiomeSpawns.register(modBus);
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, ClusterWorldgenConfig.SPEC, "foom-clusters.toml");
         CrystalClusterWorldgen.register(modBus);
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER,
+                com.foom.road.RoadConfig.SPEC, "foom-roads.toml");
+        com.foom.road.RoadTerrain.register(modBus);
         ENTITY_TYPES.register(modBus);
         EFFECTS.register(modBus);
         PARTICLES.register(modBus);

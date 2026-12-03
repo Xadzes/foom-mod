@@ -20,5 +20,6 @@ abstract class ChunkStatusTasksMixin {
             StaticCache2D<GenerationChunkHolder> cache, ChunkAccess chunk,
             CallbackInfoReturnable<CompletableFuture<ChunkAccess>> callback) {
         CrystalClusterWorldgen.finishDecoration(context.level(), cache, chunk);
+        com.foom.road.RoadTerrain.markFresh(context.level(), chunk);
     }
 }

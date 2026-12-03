@@ -1,0 +1,212 @@
+package com.foom.road;
+
+import com.foom.crystal.CrystalNetworkData.Node;
+import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.saveddata.SavedData;
+
+/** Persistent, undirected road graph for a single dimension. */
+public final class RoadNetwork extends SavedData {
+    static final int MAX_LINK_DISTANCE = 768;
+    static final int MAX_POINTS = 1536;
+    private static final int CELL_SIZE = 256;
+    private static final int MAX_CONNECTIONS = 3;
+    private static final Factory<RoadNetwork> FACTORY = new Factory<>(RoadNetwork::new, RoadNetwork::load);
+
+    public enum Condition {
+        RUINED, RESTORED, IMPROVED
+    }
+
+    public record Key(UUID first, UUID second) {
+        public Key {
+            if (first.equals(second)) throw new IllegalArgumentException("Road endpoints must differ");
+            if (first.compareTo(second) > 0) {
+                var previous = first;
+                first = second;
+                second = previous;
+            }
+        }
+
+        public UUID other(UUID end) {
+            if (first.equals(end)) return second;
+            if (second.equals(end)) return first;
+            throw new IllegalArgumentException("Settlement does not belong to this road");
+        }
+    }
+
+    public static final class Road {
+        private final Key key;
+        private List<BlockPos> points = List.of();
+        // Missing bits still need a construction attempt. Some verified routes use natural ground.
+        final BitSet finished = new BitSet();
+        final BitSet restored = new BitSet();
+        final BitSet improved = new BitSet();
+        boolean paved;
+        transient long retryAt;
+        transient int buildCursor;
+
+        Road(Key key) { this.key = key; }
+
+        public Key key() { return key; }
+        public List<BlockPos> points() { return points; }
+        public boolean open() { return paved && !points.isEmpty() && finished.cardinality() == points.size(); }
+        boolean needsWork() { return points.isEmpty() || finished.cardinality() < points.size(); }
+        public Condition condition(int point) {
+            if (improved.get(point)) return Condition.IMPROVED;
+            return restored.get(point) ? Condition.RESTORED : Condition.RUINED;
+        }
+    }
+
+    final Map<Key, Road> roads = new LinkedHashMap<>();
+    private final Map<UUID, List<Road>> connections = new HashMap<>();
+    private final Map<UUID, BlockPos> settlements = new LinkedHashMap<>();
+    private final Map<UUID, BlockPos> hubs = new HashMap<>();
+    private final Map<Long, List<UUID>> spatial = new HashMap<>();
+    private int lastSettlement;
+
+    public static RoadNetwork get(ServerLevel level) {
+        return level.getDataStorage().computeIfAbsent(FACTORY, "foom_roads");
+    }
+
+    public Road road(Key key) { return roads.get(key); }
+    public List<Road> connections(UUID settlement) {
+        return List.copyOf(connections.getOrDefault(settlement, List.of()));
+    }
+    BlockPos position(UUID settlement) { return settlements.get(settlement); }
+    BlockPos hub(UUID settlement) { return hubs.get(settlement); }
+    int lastSettlement() { return lastSettlement; }
+
+    void discover(Node node) {
+        lastSettlement = Math.max(lastSettlement, node.number());
+        if (settlements.containsKey(node.id())) return;
+        BlockPos position = node.village();
+        index(node.id(), position);
+        var nearby = nearbySettlements(position, MAX_LINK_DISTANCE);
+        for (UUID id : nearby) {
+            if (degree(node.id()) == MAX_CONNECTIONS) break;
+            if (!id.equals(node.id())) connect(new Key(node.id(), id));
+        }
+        setDirty();
+    }
+
+    public List<UUID> nearbySettlements(BlockPos position, int range) {
+        List<UUID> nearby = new ArrayList<>();
+        for (int x = cell(position.getX() - range); x <= cell(position.getX() + range); x++) {
+            for (int z = cell(position.getZ() - range); z <= cell(position.getZ() + range); z++) {
+                nearby.addAll(spatial.getOrDefault(ChunkPos.asLong(x, z), List.of()));
+            }
+        }
+        return nearby.stream()
+                .filter(id -> horizontalDistance(position, settlements.get(id)) <= (long) range * range)
+                .sorted(Comparator.<UUID>comparingLong(id -> horizontalDistance(position, settlements.get(id)))
+                        .thenComparing(Comparator.naturalOrder()))
+                .toList();
+    }
+
+    boolean setRoute(Road road, List<BlockPos> points) {
+        BlockPos first = hubs.getOrDefault(road.key.first(), points.getFirst());
+        BlockPos second = hubs.getOrDefault(road.key.second(), points.getLast());
+        if (!first.equals(points.getFirst()) || !second.equals(points.getLast())) return false;
+        hubs.put(road.key.first(), first);
+        hubs.put(road.key.second(), second);
+        road.points = List.copyOf(points);
+        setDirty();
+        return true;
+    }
+
+    private void connect(Key key) {
+        if (roads.containsKey(key) || degree(key.first()) >= MAX_CONNECTIONS || degree(key.second()) >= MAX_CONNECTIONS) return;
+        Road road = new Road(key);
+        roads.put(key, road);
+        connections.computeIfAbsent(key.first(), ignored -> new ArrayList<>()).add(road);
+        connections.computeIfAbsent(key.second(), ignored -> new ArrayList<>()).add(road);
+    }
+
+    private int degree(UUID id) { return connections.getOrDefault(id, List.of()).size(); }
+
+    private void index(UUID id, BlockPos pos) {
+        settlements.put(id, pos);
+        spatial.computeIfAbsent(ChunkPos.asLong(cell(pos.getX()), cell(pos.getZ())), ignored -> new ArrayList<>()).add(id);
+    }
+
+    private static int cell(int coordinate) { return Math.floorDiv(coordinate, CELL_SIZE); }
+
+    static long horizontalDistance(BlockPos a, BlockPos b) {
+        long x = a.getX() - (long) b.getX();
+        long z = a.getZ() - (long) b.getZ();
+        return x * x + z * z;
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.putInt("LastSettlement", lastSettlement);
+        ListTag endpoints = new ListTag();
+        settlements.forEach((id, pos) -> {
+            CompoundTag entry = new CompoundTag();
+            entry.putUUID("Id", id);
+            entry.putLong("Pos", pos.asLong());
+            if (hubs.containsKey(id)) entry.putLong("Hub", hubs.get(id).asLong());
+            endpoints.add(entry);
+        });
+        tag.put("Settlements", endpoints);
+        ListTag links = new ListTag();
+        for (Road road : roads.values()) {
+            CompoundTag entry = new CompoundTag();
+            entry.putUUID("A", road.key.first());
+            entry.putUUID("B", road.key.second());
+            entry.putLongArray("Points", road.points.stream().mapToLong(BlockPos::asLong).toArray());
+            entry.putLongArray("Finished", road.finished.toLongArray());
+            entry.putLongArray("Restored", road.restored.toLongArray());
+            entry.putLongArray("Improved", road.improved.toLongArray());
+            entry.putBoolean("Paved", road.paved);
+            links.add(entry);
+        }
+        tag.put("Roads", links);
+        return tag;
+    }
+
+    static RoadNetwork load(CompoundTag tag, HolderLookup.Provider registries) {
+        RoadNetwork network = new RoadNetwork();
+        network.lastSettlement = tag.getInt("LastSettlement");
+        for (Tag value : tag.getList("Settlements", Tag.TAG_COMPOUND)) {
+            CompoundTag entry = (CompoundTag) value;
+            if (!entry.hasUUID("Id")) continue;
+            UUID id = entry.getUUID("Id");
+            network.index(id, BlockPos.of(entry.getLong("Pos")));
+            if (entry.contains("Hub")) network.hubs.put(id, BlockPos.of(entry.getLong("Hub")));
+        }
+        for (Tag value : tag.getList("Roads", Tag.TAG_COMPOUND)) {
+            CompoundTag entry = (CompoundTag) value;
+            if (!entry.hasUUID("A") || !entry.hasUUID("B")) continue;
+            UUID a = entry.getUUID("A");
+            UUID b = entry.getUUID("B");
+            if (a.equals(b) || network.position(a) == null || network.position(b) == null) continue;
+            Key key = new Key(a, b);
+            network.connect(key);
+            Road road = network.road(key);
+            long[] points = entry.getLongArray("Points");
+            if (road == null || points.length > MAX_POINTS) continue;
+            List<BlockPos> positions = new ArrayList<>(points.length);
+            for (long point : points) positions.add(BlockPos.of(point));
+            road.points = List.copyOf(positions);
+            road.finished.or(BitSet.valueOf(entry.getLongArray("Finished")).get(0, points.length));
+            road.restored.or(BitSet.valueOf(entry.getLongArray("Restored")).get(0, points.length));
+            road.improved.or(BitSet.valueOf(entry.getLongArray("Improved")).get(0, points.length));
+            road.paved = entry.getBoolean("Paved");
+        }
+        return network;
+    }
+}

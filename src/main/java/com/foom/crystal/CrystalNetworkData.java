@@ -66,6 +66,10 @@ public final class CrystalNetworkData extends SavedData {
         return java.util.List.copyOf(nodes.values());
     }
 
+    public int latestSettlementNumber() {
+        return nextNumber - 1;
+    }
+
     public void rename(UUID id, String name) {
         Node previous = nodes.get(id);
         if (previous == null) return;
