@@ -4,6 +4,7 @@ import com.foom.Foom;
 import com.foom.caravan.CaravanData.Caravan;
 import com.foom.caravan.CaravanData.Phase;
 import com.foom.caravan.CaravanData.Role;
+import com.foom.economy.TradeCatalog;
 import com.foom.entity.CaravanFooms;
 import com.foom.entity.Caterpillar;
 import com.foom.road.RoadConfig;
@@ -107,6 +108,22 @@ public final class CaravanTravel {
             if (caravan.waypointSince + STUCK_TIME < now) CaravanEntities.retire(level, data, caravan);
             return;
         }
+        if (now % 20 == 0 && (rider.stock.offers().isEmpty() || caravan.restockAt > 0 && now >= caravan.restockAt)
+                && !rider.trading()) {
+            var settings = TradeCatalog.caravanSettings(level.getServer());
+            if (settings != null) {
+                rider.restock(level, settings);
+                caravan.restockAt = 0;
+                data.setDirty();
+            }
+        }
+        boolean danger = now % 20 == 0 && threatened(level, group, leader);
+        if (danger) rider.closeCaravanTrade();
+        if (rider.trading()) {
+            stop(group);
+            caravan.waypointSince = now;
+            return;
+        }
         if (caravan.phase == Phase.RESTING || caravan.phase == Phase.BLOCKED) {
             stop(group);
             if (now < caravan.nextAction) return;
@@ -118,7 +135,7 @@ public final class CaravanTravel {
             }
             return;
         }
-        if (now >= caravan.threatCooldown && now % 20 == 0 && threatened(level, group, leader)) {
+        if (now >= caravan.threatCooldown && danger) {
             caravan.reverse(road);
             caravan.phase = Phase.RETREATING;
             caravan.threatCooldown = now + 600;
@@ -245,7 +262,10 @@ public final class CaravanTravel {
 
     private static void arrive(ServerLevel level, CaravanData data, Caravan caravan, long now) {
         caravan.phase = Phase.RESTING;
-        caravan.nextAction = now + REST_TIME;
+        var settings = TradeCatalog.caravanSettings(level.getServer());
+        int restockTicks = settings == null ? 0 : settings.restockTicks();
+        caravan.restockAt = restockTicks > 0 ? now + restockTicks : 0;
+        caravan.nextAction = now + Math.max(REST_TIME, restockTicks);
         caravan.failedAttempts = 0;
         caravan.bypass = false;
         data.setDirty();

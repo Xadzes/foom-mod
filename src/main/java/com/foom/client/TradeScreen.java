@@ -60,7 +60,11 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
         choices.add("");
         catalog.stream().map(Offer::category).distinct().forEach(choices::add);
         categories = List.copyOf(choices);
+        var selectedId = selected == null ? null : selected.id();
+        int previousScroll = firstProduct;
         filter(category);
+        goods.stream().filter(offer -> offer.id().equals(selectedId)).findFirst().ifPresent(offer -> selected = offer);
+        firstProduct = Mth.clamp(previousScroll, 0, Math.max(0, goods.size() - PRODUCT_ROWS));
     }
 
     private void filter(String category) {
@@ -72,7 +76,7 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        buy.active = selected != null && !menu.pending();
+        buy.active = selected != null && selected.stock() != 0 && !menu.pending();
         super.render(graphics, mouseX, mouseY, partialTick);
         int index = productAt(mouseX, mouseY);
         if (index >= 0) graphics.renderTooltip(font, goods.get(index).result(), mouseX, mouseY);
@@ -121,7 +125,8 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
             graphics.drawString(font, font.plainSubstrByWidth(description.getString(), 132), LIST_X + 25, y + 15, MUTED, false);
             String price = text("price", offer.price()).getString();
             graphics.drawString(font, price, WIDTH - 20 - font.width(price), y + 4, INK, false);
-            String amount = "×" + stack.getCount();
+            String amount = offer.stock() < 0 ? "×" + stack.getCount()
+                    : text("stock", offer.stock()).getString();
             graphics.drawString(font, amount, WIDTH - 20 - font.width(amount), y + 15, MUTED, false);
         }
         scrollbar(graphics, WIDTH - 13, firstProduct, goods.size(), PRODUCT_ROWS);

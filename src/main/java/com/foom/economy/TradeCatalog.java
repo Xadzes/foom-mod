@@ -36,7 +36,11 @@ public final class TradeCatalog extends SimpleJsonResourceReloadListener {
         }
     }
 
-    public record Offer(ResourceLocation id, ItemStack result, int price, String category) {
+    public record Offer(ResourceLocation id, ItemStack result, int price, String category, int stock) {
+        public Offer(ResourceLocation id, ItemStack result, int price, String category) {
+            this(id, result, price, category, -1);
+        }
+
         public Offer {
             result = result.copy();
         }
@@ -49,6 +53,8 @@ public final class TradeCatalog extends SimpleJsonResourceReloadListener {
 
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Map<ResourceManager, Map<Shop, Map<ResourceLocation, Offer>>> SNAPSHOTS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<ResourceManager, CaravanGoods.Settings> CARAVAN_SETTINGS =
             Collections.synchronizedMap(new WeakHashMap<>());
     private final RegistryAccess registries;
 
@@ -64,6 +70,10 @@ public final class TradeCatalog extends SimpleJsonResourceReloadListener {
 
     public static Map<ResourceLocation, Offer> offers(MinecraftServer server, Shop shop) {
         return SNAPSHOTS.getOrDefault(server.getResourceManager(), Map.of()).getOrDefault(shop, Map.of());
+    }
+
+    public static CaravanGoods.Settings caravanSettings(MinecraftServer server) {
+        return CARAVAN_SETTINGS.get(server.getResourceManager());
     }
 
     @Override
@@ -85,6 +95,7 @@ public final class TradeCatalog extends SimpleJsonResourceReloadListener {
             catalog.put(shop, Collections.unmodifiableMap(offers));
         }
         SNAPSHOTS.put(resources, Map.copyOf(catalog));
+        CARAVAN_SETTINGS.put(resources, CaravanGoods.load(files.get(CaravanGoods.FILE)));
     }
 
     static Offer parse(RegistryAccess registries, ResourceLocation id, JsonElement json) {

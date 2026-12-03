@@ -10,7 +10,7 @@ Project: FOOM Minecraft mod, Java 1.21.1, NeoForge, mod ID `foom`, package `com.
 - Before editing, inspect the actual repository state; roadmap implementation status is owner-reported and may lag behind code.
 
 ## Engineering rules
-- Preserve existing foom taming, saddles, movement/trailing segments, cargo modules, contract logic, sounds and persistence.
+- Preserve existing foom taming, saddles, movement/trailing segments, cargo modules, contract logic, sounds and correct persistence under the current version's formats.
 - Keep `Caterpillar.java` focused; add appropriately scoped classes for distinct systems, without unnecessary architecture.
 - Important state changes and validation belong on the server; avoid duplicate rewards/items and unauthorized interactions.
 - Avoid expensive per-tick scans, forced chunk loading and uncontrolled block modification.
@@ -20,6 +20,16 @@ Project: FOOM Minecraft mod, Java 1.21.1, NeoForge, mod ID `foom`, package `com.
 - Do not rewrite the roadmap's priorities or mark features complete without the owner's confirmation.
 - Reuse `run/` for regular development and keep its saves and configuration. Store temporary diagnostics under `build/dev-runs/` and retain important logs or reports under `build/diagnostics/`.
 - Preview cleanup with `tools/cleanup-dev.ps1`. Verify paths and confirm the candidate list before applying it. Preserve release artifacts, important reports, source art, user data and dependency caches.
+
+## Save compatibility before 1.0.0
+
+- FOOM does not require backward compatibility with older worlds before version 1.0.0. This policy takes precedence over earlier requirements to support older worlds.
+- Do not spend development time or resources migrating old saves, data structures, NBT, genetics, equipment, contracts or other gameplay systems. Remove obsolete code kept solely for backward compatibility.
+- Storage formats, identifiers, architecture, world generation and gameplay mechanics may change without support for previous versions. An update may require starting a new world.
+- Prioritize clean architecture, performance, current-version stability and the quality of new mechanics. Test primarily in fresh worlds.
+- Never delete or modify user saves without explicit permission.
+- Maintain compatibility with Minecraft 1.21.1, NeoForge and Sable 2.0.5.
+- Revisit save compatibility when FOOM reaches 1.0.0.
 
 ## Codex resource budget
 - Follow the permanent [FOOM resource rules](CODEX_BUDGET_RULES.md) for scoped searches, incremental builds, targeted checks and safe cleanup after successful tests.

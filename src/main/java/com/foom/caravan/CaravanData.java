@@ -47,6 +47,7 @@ final class CaravanData extends SavedData {
         Phase phase = Phase.TRAVELLING;
         boolean abstracted;
         long nextAction;
+        long restockAt;
         long expires;
         long threatCooldown;
         long waypointSince;
@@ -97,6 +98,7 @@ final class CaravanData extends SavedData {
             entry.putString("Phase", caravan.phase.name());
             entry.putBoolean("Abstracted", caravan.abstracted);
             entry.putLong("NextAction", caravan.nextAction);
+            entry.putLong("RestockAt", caravan.restockAt);
             entry.putLong("Expires", caravan.expires);
             entry.putLong("ThreatCooldown", caravan.threatCooldown);
             CompoundTag members = new CompoundTag();
@@ -132,6 +134,7 @@ final class CaravanData extends SavedData {
             }
             caravan.abstracted = entry.getBoolean("Abstracted");
             caravan.nextAction = entry.getLong("NextAction");
+            caravan.restockAt = entry.getLong("RestockAt");
             caravan.expires = entry.getLong("Expires");
             caravan.threatCooldown = entry.getLong("ThreatCooldown");
             var members = entry.getCompound("Members");

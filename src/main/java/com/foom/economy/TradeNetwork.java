@@ -22,7 +22,7 @@ public final class TradeNetwork {
     private TradeNetwork() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("0.8.3");
+        var registrar = event.registrar("0.8.8");
         registrar.playToServer(Purchase.TYPE, Purchase.CODEC, (message, context) -> {
             if (context.player() instanceof ServerPlayer player && player.containerMenu instanceof TradeMenu menu
                     && menu.session().equals(message.session())) {
@@ -31,7 +31,7 @@ public final class TradeNetwork {
             }
         });
         registrar.playToClient(Catalog.TYPE, Catalog.CODEC, (message, context) ->
-                TradeClient.catalog(message.session(), message.offers()));
+                TradeClient.catalog(message.session(), message.offers(), message.replace()));
         registrar.playToClient(Receipt.TYPE, Receipt.CODEC, (message, context) ->
                 TradeClient.receipt(message.session(), message.sequence(), message.result()));
     }
@@ -40,7 +40,8 @@ public final class TradeNetwork {
         if (player.connection == null || !player.connection.isAcceptingMessages()
                 || !player.connection.hasChannel(Catalog.TYPE)) return;
         for (int from = 0; from < offers.size(); from += BATCH) {
-            PacketDistributor.sendToPlayer(player, new Catalog(session, offers.subList(from, Math.min(from + BATCH, offers.size()))));
+            PacketDistributor.sendToPlayer(player, new Catalog(session, from == 0,
+                    offers.subList(from, Math.min(from + BATCH, offers.size()))));
         }
     }
 
@@ -60,20 +61,23 @@ public final class TradeNetwork {
         @Override public Type<Purchase> type() { return TYPE; }
     }
 
-    private record Catalog(UUID session, List<Offer> offers) implements CustomPacketPayload {
+    private record Catalog(UUID session, boolean replace, List<Offer> offers) implements CustomPacketPayload {
         static final Type<Catalog> TYPE = new Type<>(FoomEconomy.id("trade_catalog"));
         static final StreamCodec<RegistryFriendlyByteBuf, Catalog> CODEC = StreamCodec.of(
                 (buf, value) -> {
                     buf.writeUUID(value.session);
+                    buf.writeBoolean(value.replace);
                     buf.writeVarInt(value.offers.size());
                     for (Offer offer : value.offers) {
                         buf.writeResourceLocation(offer.id());
                         buf.writeVarInt(offer.price());
                         buf.writeUtf(offer.category(), 64);
+                        buf.writeVarInt(offer.stock());
                         ItemStack.STREAM_CODEC.encode(buf, offer.result());
                     }
                 }, buf -> {
                     UUID session = buf.readUUID();
+                    boolean replace = buf.readBoolean();
                     int count = buf.readVarInt();
                     if (count < 0 || count > BATCH) throw new IllegalArgumentException("Invalid trade batch size");
                     List<Offer> offers = new ArrayList<>(count);
@@ -81,9 +85,10 @@ public final class TradeNetwork {
                         var id = buf.readResourceLocation();
                         int price = buf.readVarInt();
                         var category = buf.readUtf(64);
-                        offers.add(new Offer(id, ItemStack.STREAM_CODEC.decode(buf), price, category));
+                        int stock = buf.readVarInt();
+                        offers.add(new Offer(id, ItemStack.STREAM_CODEC.decode(buf), price, category, stock));
                     }
-                    return new Catalog(session, offers);
+                    return new Catalog(session, replace, offers);
                 });
 
         @Override public Type<Catalog> type() { return TYPE; }

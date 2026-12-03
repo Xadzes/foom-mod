@@ -10,9 +10,9 @@ import net.minecraft.client.Minecraft;
 public final class TradeClient {
     private TradeClient() {}
 
-    public static void catalog(UUID session, List<Offer> offers) {
+    public static void catalog(UUID session, List<Offer> offers, boolean replace) {
         var player = Minecraft.getInstance().player;
-        if (player != null && player.containerMenu instanceof TradeMenu menu) menu.acceptOffers(session, offers);
+        if (player != null && player.containerMenu instanceof TradeMenu menu) menu.acceptOffers(session, offers, replace);
     }
 
     public static void receipt(UUID session, int request, Result result) {
