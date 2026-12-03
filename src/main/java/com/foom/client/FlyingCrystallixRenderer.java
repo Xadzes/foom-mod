@@ -48,6 +48,7 @@ public final class FlyingCrystallixRenderer extends EntityRenderer<FlyingCrystal
                     light, overlay, CrystallixVariant.RANGED,
                     crystallix.getAttackAnimation(partialTick), stride, 0.25F);
             poses.popPose();
+            BeamRenderer.renderCorrupted(poses, buffers, crystallix.getAttackBeam(), crystallix.tickCount);
         }
         super.render(crystallix, yaw, partialTick, poses, buffers, light);
     }

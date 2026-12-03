@@ -3,6 +3,7 @@ package com.foom.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.List;
+import java.util.function.IntUnaryOperator;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -12,6 +13,10 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 final class BeamRenderer {
+    private static final double OUTER_RADIUS = 0.16;
+    private static final double MIDDLE_RADIUS = 0.10;
+    private static final double CORE_RADIUS = 0.04;
+    private static final double CORRUPTED_SCALE = 0.30;
     private BeamRenderer() {}
 
     static void render(PoseStack poses, MultiBufferSource buffers, CompoundTag turret, List<Vec3> muzzles) {
@@ -30,12 +35,26 @@ final class BeamRenderer {
             drawTube(vertices, pose, muzzle, convergence, 0.018, 0xFFF5D9FF);
         }
         if (firing) {
-            drawTube(vertices, pose, convergence, end, 0.16, 0x507825D4);
-            drawTube(vertices, pose, convergence, end, 0.10, 0xC0C05AFF);
-            drawTube(vertices, pose, convergence, end, 0.04, 0xFFF5D9FF);
+            drawTube(vertices, pose, convergence, end, OUTER_RADIUS, 0x507825D4);
+            drawTube(vertices, pose, convergence, end, MIDDLE_RADIUS, 0xC0C05AFF);
+            drawTube(vertices, pose, convergence, end, CORE_RADIUS, 0xFFF5D9FF);
         }
         drawOctahedron(vertices, pose, convergence, firing ? 0.12 : 0.09,
                 firing ? 0xFFF5D9FF : 0xBFC05AFF);
+    }
+
+    static void renderCorrupted(PoseStack poses, MultiBufferSource buffers, CompoundTag beam, int tick) {
+        if (beam.isEmpty()) return;
+        Vec3 origin = local(poses, readVec(beam, "origin"));
+        Vec3 end = local(poses, readVec(beam, "end"));
+        var pose = poses.last();
+        // An alpha-blended shell can darken the background. Lightning's additive blend cannot.
+        var vertices = buffers.getBuffer(RenderType.debugStructureQuads());
+        drawTube(vertices, pose, origin, end, OUTER_RADIUS * CORRUPTED_SCALE,
+                face -> Math.floorMod(face + tick, 4) == 0 ? 0xBE530713 : 0xBA080307);
+        drawTube(vertices, pose, origin, end, MIDDLE_RADIUS * CORRUPTED_SCALE, 0xAC880914);
+        drawTube(buffers.getBuffer(RenderType.lightning()), pose, origin, end,
+                CORE_RADIUS * CORRUPTED_SCALE * 1.5, 0xFFFF2028);
     }
 
     private static Vec3 local(PoseStack poses, Vec3 world) {
@@ -54,6 +73,11 @@ final class BeamRenderer {
 
     private static void drawTube(VertexConsumer vertices, PoseStack.Pose pose, Vec3 from, Vec3 to,
                                  double radius, int color) {
+        drawTube(vertices, pose, from, to, radius, face -> color);
+    }
+
+    private static void drawTube(VertexConsumer vertices, PoseStack.Pose pose, Vec3 from, Vec3 to,
+                                 double radius, IntUnaryOperator color) {
         Vec3 direction = to.subtract(from);
         if (direction.lengthSqr() < 1.0E-8) {
             return;
@@ -73,10 +97,11 @@ final class BeamRenderer {
             Vec3 p1 = from.add(offset1);
             Vec3 p2 = to.add(offset1);
             Vec3 p3 = to.add(offset0);
-            triangle(vertices, pose, p0, p1, p2, color);
-            triangle(vertices, pose, p0, p2, p3, color);
-            triangle(vertices, pose, p2, p1, p0, color);
-            triangle(vertices, pose, p3, p2, p0, color);
+            int faceColor = color.applyAsInt(i);
+            vertex(vertices, pose, p0, faceColor);
+            vertex(vertices, pose, p1, faceColor);
+            vertex(vertices, pose, p2, faceColor);
+            vertex(vertices, pose, p3, faceColor);
         }
     }
 
@@ -101,6 +126,7 @@ final class BeamRenderer {
     private static void triangle(VertexConsumer vertices, PoseStack.Pose pose, Vec3 a, Vec3 b, Vec3 c, int color) {
         vertex(vertices, pose, a, color);
         vertex(vertices, pose, b, color);
+        vertex(vertices, pose, c, color);
         vertex(vertices, pose, c, color);
     }
 

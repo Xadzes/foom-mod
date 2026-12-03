@@ -100,7 +100,7 @@ public final class CrystallixChecks {
     }
 
     @GameTest(template = TEMPLATE, timeoutTicks = 130)
-    public static void flyingCrystallixHasFourHealthAndFiresEveryHundredTicks(GameTestHelper helper) {
+    public static void flyingCrystallixFiresOneThreeDamageBeamEveryHundredTicks(GameTestHelper helper) {
         for (int x = 0; x <= 9; x++) {
             helper.setBlock(x, 0, 4, Blocks.STONE);
         }
@@ -108,14 +108,35 @@ public final class CrystallixChecks {
         var target = helper.spawn(EntityType.COW, 8, 1, 4);
         shooter.setNoAi(true);
         target.setNoAi(true);
+        target.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
+        float initialHealth = target.getHealth();
+        var targetPosition = target.position();
+        target.setPos(shooter.getX() + 7.75, shooter.getY(), shooter.getZ());
+        helper.assertTrue(!shooter.tryShoot(target), "Flying Crystallix fired within eight blocks");
+        target.setPos(shooter.getX() + 32.25, shooter.getY(), shooter.getZ());
+        helper.assertTrue(!shooter.tryShoot(target), "Flying Crystallix fired beyond 32 blocks");
+        target.setPos(targetPosition);
+        var ally = helper.spawn(Foom.CRYSTALLIX.get(), 8, 1, 6);
+        ally.setNoAi(true);
+        float allyHealth = ally.getHealth();
+        helper.assertTrue(!shooter.tryShoot(ally) && ally.getHealth() == allyHealth, "Flying Crystallix fired at an ally");
+        helper.setBlock(4, 1, 4, Blocks.STONE);
+        helper.assertTrue(!shooter.tryShoot(target) && target.getHealth() == initialHealth,
+                "The beam damaged a target through a stone wall");
+        helper.setBlock(4, 1, 4, Blocks.AIR);
         helper.assertTrue(shooter.getHealth() == 4.0F && shooter.getMaxHealth() == 4.0F,
                 "Flying Crystallix must have four health");
         helper.assertTrue(shooter.tryShoot(target), "Flying Crystallix did not fire at a visible target");
+        helper.assertTrue(target.getHealth() == initialHealth - 3 && !shooter.getAttackBeam().isEmpty(),
+                "The beam did not deal exactly three immediate damage");
+        helper.assertEntityNotPresent(Foom.CRYSTALLIX_SHARD.get());
         helper.assertTrue(!shooter.tryShoot(target), "Flying Crystallix fired twice before its cooldown");
+        helper.runAfterDelay(10, () -> helper.assertTrue(shooter.getAttackBeam().isEmpty(), "The beam did not expire"));
         helper.runAfterDelay(99, () -> helper.assertTrue(!shooter.tryShoot(target),
                 "Flying Crystallix fired before 100 ticks"));
         helper.runAfterDelay(100, () -> {
             helper.assertTrue(shooter.tryShoot(target), "Flying Crystallix did not fire again after 100 ticks");
+            helper.assertTrue(target.getHealth() == initialHealth - 6, "The beam dealt damage more than once per shot");
             helper.succeed();
         });
     }

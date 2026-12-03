@@ -9,7 +9,6 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.function.Function;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -21,8 +20,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -243,7 +240,7 @@ final class CaterpillarWeaponController {
 
     private boolean elementalMuzzleClear(ServerLevel level, Vec3 socket, Vec3 muzzle) {
         return CaterpillarTargets.loaded(level, socket, muzzle)
-                && clip(level, socket, muzzle).getType() == HitResult.Type.MISS;
+                && CrystalBeam.clip(level, mount, socket, muzzle).getType() == HitResult.Type.MISS;
     }
 
     private void fireElemental(ServerLevel level, Turret turret, ShotPose shot) {
@@ -308,36 +305,16 @@ final class CaterpillarWeaponController {
 
         for (Vec3 muzzle : muzzles) {
             // A barrel model can intersect a block, so the ray also has to clear the path to its muzzle.
-            BlockHitResult assemblyHit = clip(level, socket, muzzle);
-            if (assemblyHit.getType() == HitResult.Type.MISS) assemblyHit = clip(level, muzzle, convergence);
+            BlockHitResult assemblyHit = CrystalBeam.clip(level, mount, socket, muzzle);
+            if (assemblyHit.getType() == HitResult.Type.MISS) assemblyHit = CrystalBeam.clip(level, mount, muzzle, convergence);
             if (assemblyHit.getType() != HitResult.Type.MISS) {
                 return new Beam(muzzles, convergence, assemblyHit.getLocation(), false, null);
             }
         }
 
         Vec3 fullEnd = convergence.add(shot.forward().scale(TurretWeapon.CRYSTAL.range));
-        BlockHitResult blockHit = clip(level, convergence, fullEnd);
-        Vec3 end = blockHit.getType() == HitResult.Type.MISS ? fullEnd : blockHit.getLocation();
-        LivingEntity first = null;
-        double nearest = convergence.distanceToSqr(end);
-        AABB search = new AABB(convergence, end).inflate(BEAM_RADIUS);
-        for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, search,
-                candidate -> candidate.isAlive() && candidate != mount)) {
-            Optional<Vec3> intersection = entity.getBoundingBox().inflate(BEAM_RADIUS).clip(convergence, end);
-            if (intersection.isPresent()) {
-                double distance = convergence.distanceToSqr(intersection.get());
-                if (distance < nearest) {
-                    nearest = distance;
-                    end = intersection.get();
-                    first = entity;
-                }
-            }
-        }
-        return new Beam(muzzles, convergence, end, true, first);
-    }
-
-    private BlockHitResult clip(ServerLevel level, Vec3 from, Vec3 to) {
-        return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mount));
+        var impact = CrystalBeam.trace(level, mount, convergence, fullEnd, BEAM_RADIUS);
+        return new Beam(muzzles, convergence, impact.end(), true, impact.entity());
     }
 
     private void stopCharge(ServerLevel level, Turret turret) {
@@ -435,11 +412,11 @@ final class CaterpillarWeaponController {
         tag.putInt("cooldown", turret.cooldown);
         if (turret.beam != null) {
             CompoundTag beam = new CompoundTag();
-            putVec(beam, "left", turret.beam.muzzles.get(0));
-            putVec(beam, "right", turret.beam.muzzles.get(1));
-            putVec(beam, "center", turret.beam.muzzles.get(2));
-            putVec(beam, "convergence", turret.beam.convergence);
-            putVec(beam, "end", turret.beam.end);
+            CrystalBeam.putPoint(beam, "left", turret.beam.muzzles.get(0));
+            CrystalBeam.putPoint(beam, "right", turret.beam.muzzles.get(1));
+            CrystalBeam.putPoint(beam, "center", turret.beam.muzzles.get(2));
+            CrystalBeam.putPoint(beam, "convergence", turret.beam.convergence);
+            CrystalBeam.putPoint(beam, "end", turret.beam.end);
             beam.putBoolean("assemblyClear", turret.beam.assemblyClear);
             beam.putBoolean("firing", turret.status == Status.FIRING);
             tag.put("beam", beam);
@@ -486,14 +463,6 @@ final class CaterpillarWeaponController {
 
     void clear() {
         turrets.clear();
-    }
-
-    private static void putVec(CompoundTag tag, String key, Vec3 point) {
-        CompoundTag vector = new CompoundTag();
-        vector.putDouble("x", point.x);
-        vector.putDouble("y", point.y);
-        vector.putDouble("z", point.z);
-        tag.put(key, vector);
     }
 
     enum Status {

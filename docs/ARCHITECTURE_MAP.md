@@ -133,6 +133,8 @@ ID мода — `foom`. Основной Java-пакет — `com.foom`.
 - `CaterpillarNaturalHerd` размещает стадо и стража в доступных чанках.
 - `Crystallix`, `FlyingCrystallix`, `CrystallixVariant` и `CrystallixShard`
   определяют наземные, летающие варианты и снаряд.
+  Летающий кристалликс использует одиночный луч. `CrystalBeam` трассирует
+  попадания для него и эфирной пушки, а `client/BeamRenderer` отрисовывает оба луча.
 - `world/CrystalClusterWorldgen`, `ClusterWorldgenConfig` и
   `FireClusterPlacement` задают генерацию и размещение кристальных друз.
 - `AscendedEtherClusterFeature` размещает возвышенную друзу на поверхности

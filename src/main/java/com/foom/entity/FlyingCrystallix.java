@@ -4,8 +4,12 @@ import com.foom.Foom;
 import com.foom.economy.FoomEconomy;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -26,11 +30,15 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.storage.loot.LootTable;
+import org.joml.Vector3f;
 
 public final class FlyingCrystallix extends Phantom {
     static final int SHOT_INTERVAL_TICKS = 100;
-    private static final byte ATTACK_EVENT = 81;
     private static final int ATTACK_ANIMATION_LENGTH = 8;
+    private static final EntityDataAccessor<CompoundTag> ATTACK_BEAM =
+            SynchedEntityData.defineId(FlyingCrystallix.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final DustParticleOptions RED_IMPACT = new DustParticleOptions(new Vector3f(1.0F, 0.04F, 0.08F), 0.55F);
+    private static final DustParticleOptions BLACK_IMPACT = new DustParticleOptions(new Vector3f(0.06F, 0.025F, 0.035F), 0.7F);
     private static final ResourceKey<LootTable> LOOT =
             ResourceKey.create(Registries.LOOT_TABLE, FoomEconomy.id("entities/crystallix"));
     private long nextShotTick;
@@ -66,6 +74,12 @@ public final class FlyingCrystallix extends Phantom {
     }
 
     @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ATTACK_BEAM, new CompoundTag());
+    }
+
+    @Override
     protected boolean isSunBurnTick() {
         return false;
     }
@@ -91,27 +105,32 @@ public final class FlyingCrystallix extends Phantom {
         }
         Vec3 origin = getEyePosition();
         Vec3 destination = target.getBoundingBox().getCenter();
-        if (server.clip(new net.minecraft.world.level.ClipContext(origin, destination,
-                net.minecraft.world.level.ClipContext.Block.COLLIDER,
-                net.minecraft.world.level.ClipContext.Fluid.NONE, this)).getType()
-                != net.minecraft.world.phys.HitResult.Type.MISS) {
-            return false;
-        }
-        if (!CrystallixShard.fireHostile(server, this, target, origin)) {
-            return false;
-        }
+        if (!CaterpillarTargets.loaded(server, origin, destination)) return false;
+        var impact = CrystalBeam.trace(server, this, origin, destination, 0);
+        if (impact.entity() != target) return false;
+
         nextShotTick = server.getGameTime() + SHOT_INTERVAL_TICKS;
-        server.broadcastEntityEvent(this, ATTACK_EVENT);
+        target.hurt(damageSources().mobAttack(this), (float) getAttributeValue(Attributes.ATTACK_DAMAGE));
+        Vec3 end = impact.end();
+        server.sendParticles(RED_IMPACT, end.x, end.y, end.z, 7, 0.10, 0.11, 0.10, 0.025);
+        server.sendParticles(BLACK_IMPACT, end.x, end.y, end.z, 5, 0.12, 0.12, 0.12, 0.022);
+        CompoundTag beam = new CompoundTag();
+        CrystalBeam.putPoint(beam, "origin", origin);
+        CrystalBeam.putPoint(beam, "end", end);
+        entityData.set(ATTACK_BEAM, beam);
         return true;
     }
 
     @Override
-    public void handleEntityEvent(byte event) {
-        if (event == ATTACK_EVENT) {
+    public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
+        super.onSyncedDataUpdated(accessor);
+        if (ATTACK_BEAM.equals(accessor) && level().isClientSide() && !getAttackBeam().isEmpty()) {
             attackAnimationTicks = ATTACK_ANIMATION_LENGTH;
-        } else {
-            super.handleEntityEvent(event);
         }
+    }
+
+    public CompoundTag getAttackBeam() {
+        return entityData.get(ATTACK_BEAM);
     }
 
     public float getAttackAnimation(float partialTick) {
@@ -123,8 +142,12 @@ public final class FlyingCrystallix extends Phantom {
     @Override
     public void tick() {
         super.tick();
-        if (!level().isClientSide() && !isNoAi()) {
-            flightController.tick();
+        if (level() instanceof ServerLevel server) {
+            if (!getAttackBeam().isEmpty()
+                    && server.getGameTime() >= nextShotTick - SHOT_INTERVAL_TICKS + ATTACK_ANIMATION_LENGTH) {
+                entityData.set(ATTACK_BEAM, new CompoundTag());
+            }
+            if (!isNoAi()) flightController.tick();
         }
         if (attackAnimationTicks > 0) {
             attackAnimationTicks--;
