@@ -85,7 +85,8 @@ public final class RoadNetworkChecks {
     @GameTest(template = "caterpillar_check")
     public static void pavingPreservesUnknownAndEditedTerrain(GameTestHelper helper) {
         var level = helper.getLevel();
-        BlockPos center = helper.absolutePos(new BlockPos(5, 1, 5)).atY(20);
+        // The surface query reads the entire column. Keep this platform above the other road fixtures.
+        BlockPos center = helper.absolutePos(new BlockPos(5, 1, 5)).atY(96);
         var chunk = RoadTerrain.loaded(level, center.getX(), center.getZ());
         var previous = chunk.removeData(RoadTerrain.FRESH);
         try {

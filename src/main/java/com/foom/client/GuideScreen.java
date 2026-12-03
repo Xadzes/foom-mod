@@ -39,7 +39,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class GuideScreen extends Screen {
     private enum Page {
         HOME, FOOMS, DELIVERY, WORLD, HELP, UPGRADES, UPGRADES_2, MATERIALS, MINE, ANATOMY,
-        ASCENDED_ETHER, TURRETS, TURRET_COMPONENTS, TRADING,
+        ASCENDED_ETHER, TURRETS, TURRET_COMPONENTS, TRADING, CARAVANS,
         BREEDING, BREEDING_PAIR, BREEDING_INHERITANCE, BREEDING_GROWTH
     }
 
@@ -141,6 +141,9 @@ public final class GuideScreen extends Screen {
         }
         if (page == Page.WORLD || page == Page.UPGRADES_2) {
             button(label("ascended_ether"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.ASCENDED_ETHER));
+        }
+        if (page == Page.WORLD) {
+            button(label("caravans"), contentX, footer - 22, Math.min(innerWidth - 78, 160), () -> go(Page.CARAVANS));
         }
         if (page == Page.UPGRADES) {
             button(label("turrets"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.TURRETS));
