@@ -11,6 +11,7 @@ import com.foom.equipment.FoomEquipmentItem;
 import com.foom.item.CargoModuleItem;
 import com.foom.item.CrystalTurretItem;
 import com.foom.item.ElementalArmorItem;
+import com.foom.equipment.TurretWeapon;
 import com.foom.item.FoomUpgradeItem.Upgrade;
 import com.foom.menu.EquipmentMenu;
 import com.foom.menu.TurretMenu;
@@ -28,6 +29,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -344,8 +346,12 @@ public final class CaterpillarEquipment {
     }
 
     public boolean install(Player player, Address address, ItemStack stack) {
-        if (mount.level().isClientSide() || !mount.isAlive() || !mount.isOwner(player) || player.level() != mount.level()
-                || !canInstall(address, stack)) {
+        if (!mount.isOwner(player) || player.level() != mount.level()) return false;
+        return install(address, stack);
+    }
+
+    boolean install(Address address, ItemStack stack) {
+        if (mount.level().isClientSide() || !mount.isAlive() || !canInstall(address, stack)) {
             return false;
         }
         if (stack.getItem() instanceof CargoModuleItem item) {
@@ -355,6 +361,24 @@ public final class CaterpillarEquipment {
             syncExtraVisuals();
         }
         return true;
+    }
+
+    boolean equipTurret(Address address, ItemStack stack, int energy) {
+        if (TurretWeapon.of(stack.getItem()) == null || !canInstall(address, stack)) return false;
+        CaterpillarWeaponController.setInitialEnergy(stack, energy);
+        return install(address, stack);
+    }
+
+    void banditTrophy(LivingEntity source, int chance) {
+        var random = mount.getRandom();
+        if (!extra.isEmpty() && random.nextInt(100) < chance) {
+            var entry = new java.util.ArrayList<>(extra.entrySet()).get(random.nextInt(extra.size()));
+            weapons.forgetStack(entry.getKey(), entry.getValue());
+            source.spawnAtLocation(entry.getValue());
+        }
+        weapons.clear();
+        extra.clear();
+        syncExtraVisuals();
     }
 
     public ItemStack remove(Player player, Address address) {

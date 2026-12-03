@@ -45,6 +45,7 @@ public final class FoomClient {
         event.registerEntityRenderer(Foom.CATERPILLAR.get(), CaterpillarRenderer::new);
         event.registerEntityRenderer(Foom.BONE_GUARDIAN_FOOM.get(), CaterpillarRenderer::new);
         event.registerEntityRenderer(Foom.CARAVAN_TRADER.get(), net.minecraft.client.renderer.entity.VillagerRenderer::new);
+        event.registerEntityRenderer(Foom.BANDIT_RIDER.get(), net.minecraft.client.renderer.entity.PillagerRenderer::new);
         event.registerEntityRenderer(Foom.CRYSTALLIX.get(), CrystallixRenderer::new);
         event.registerEntityRenderer(Foom.FLYING_CRYSTALLIX.get(), FlyingCrystallixRenderer::new);
         event.registerEntityRenderer(Foom.CRYSTALLIX_SHARD.get(), CrystallixShardRenderer::new);

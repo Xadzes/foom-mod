@@ -1,6 +1,8 @@
 package com.foom.entity;
 
 import com.foom.Foom;
+import com.foom.equipment.EquipmentLayout.Address;
+import com.foom.equipment.EquipmentLayout.Point;
 import java.util.UUID;
 import javax.annotation.Nullable;
 import net.minecraft.server.level.ServerLevel;
@@ -36,6 +38,13 @@ public final class CaravanFooms {
 
     public static void direct(Caterpillar mount, @Nullable Vec3 waypoint) {
         mount.caravanWaypoint = waypoint;
+    }
+
+    public static void arm(Caterpillar mount) {
+        for (int segment = 0; segment < mount.getSegmentCount(); segment++) {
+            if (mount.equipment().equipTurret(new Address(segment, Point.TOP), Foom.CRYSTAL_TURRET.get()
+                    .getDefaultInstance(), 12)) return;
+        }
     }
 
     private CaravanFooms() {}

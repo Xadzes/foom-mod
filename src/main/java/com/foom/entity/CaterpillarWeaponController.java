@@ -47,8 +47,9 @@ final class CaterpillarWeaponController {
     }
 
     void tick(ServerLevel level) {
-        Player operator = mount.getControllingPassenger() instanceof Player rider
-                && mount.isOwner(rider) ? rider : null;
+        var passenger = mount.getControllingPassenger();
+        boolean operating = passenger instanceof Player player && mount.isOwner(player)
+                || passenger instanceof NpcFoomRider rider && rider.canOperateFoomWeapons(mount);
         if (topSlots == null) {
             topSlots = new Address[mount.bodyCapacity()];
             for (int segment = 0; segment < topSlots.length; segment++) {
@@ -70,7 +71,7 @@ final class CaterpillarWeaponController {
                 turret = load(stack, weapon);
                 turrets.put(address, turret);
             }
-            tickTurret(level, address, turret, operator);
+            tickTurret(level, address, turret, operating);
         }
 
         if (turrets.size() == activeTurrets) return;
@@ -84,7 +85,7 @@ final class CaterpillarWeaponController {
         }
     }
 
-    private void tickTurret(ServerLevel level, Address address, Turret turret, Player operator) {
+    private void tickTurret(ServerLevel level, Address address, Turret turret, boolean operating) {
         turret.yawOld = turret.yaw;
         turret.pitchOld = turret.pitch;
         boolean cooling = turret.cooldown > 0;
@@ -92,7 +93,7 @@ final class CaterpillarWeaponController {
             turret.cooldown--;
         }
         if (turret.bubble != null) {
-            turret.bubble = operator != null && turret.enabled
+            turret.bubble = operating && turret.enabled
                     ? ElementalTurretAttacks.tickBubble(level, mount, turret.bubble) : null;
         }
 
@@ -102,7 +103,7 @@ final class CaterpillarWeaponController {
             turret.target = null;
             turret.returnToNeutral();
             turret.status = Status.DISABLED;
-        } else if (operator == null) {
+        } else if (!operating) {
             stopCharge(level, turret);
             stopFire(level, turret);
             turret.target = null;
@@ -265,7 +266,8 @@ final class CaterpillarWeaponController {
     }
 
     private LivingEntity findTarget(TurretWeapon weapon, Vec3 center) {
-        for (LivingEntity candidate : CaterpillarTargets.nearby(mount, center, weapon.range)) {
+        for (LivingEntity candidate : CaterpillarTargets.nearby(mount, center, weapon.range,
+                target -> CaterpillarTargets.turretHostile(mount, target))) {
             if (!validTarget(weapon, center, candidate)) {
                 continue;
             }
@@ -447,6 +449,14 @@ final class CaterpillarWeaponController {
             turret.cooldown = weapon.cooldown;
         }
         return turret;
+    }
+
+    static void setInitialEnergy(ItemStack stack, int energy) {
+        CompoundTag root = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag data = root.getCompound(STACK_DATA);
+        data.putInt("Energy", Mth.clamp(energy, 0, TurretWeapon.CAPACITY));
+        root.put(STACK_DATA, data);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
     }
 
     private void save(ItemStack stack, Turret turret) {

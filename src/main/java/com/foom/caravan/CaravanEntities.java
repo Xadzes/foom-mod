@@ -6,6 +6,10 @@ import com.foom.caravan.CaravanData.Member;
 import com.foom.caravan.CaravanData.Role;
 import com.foom.entity.CaravanFooms;
 import com.foom.entity.Caterpillar;
+import com.foom.entity.BanditRaids;
+import com.foom.economy.TradeCatalog;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.common.NeoForge;
 import com.foom.road.RoadNetwork.Road;
 import com.foom.road.RoadTerrain;
 import java.util.ArrayList;
@@ -40,6 +44,7 @@ public final class CaravanEntities {
         var trader = Foom.CARAVAN_TRADER.get().create(level);
         var leader = Foom.CATERPILLAR.get().create(level);
         if (trader == null || leader == null) return false;
+        var tradeSettings = TradeCatalog.caravanSettings(level.getServer());
         var group = new EnumMap<Role, Entity>(Role.class);
         group.put(Role.TRADER, trader);
         group.put(Role.LEADER, leader);
@@ -49,10 +54,13 @@ public final class CaravanEntities {
         for (var entry : group.entrySet()) {
             Role role = entry.getKey();
             Entity entity = entry.getValue();
-            if (entity instanceof Caterpillar mount
-                    && !CaravanFooms.equip(level, mount, trader.getUUID(), role == Role.LEADER, role != Role.GUARD)) return false;
+            if (entity instanceof Caterpillar mount) {
+                if (!CaravanFooms.equip(level, mount, trader.getUUID(), role == Role.LEADER, role != Role.GUARD)) return false;
+                if (guard && role == Role.LEADER) CaravanFooms.arm(mount);
+            }
             caravan.members.put(role, new Member(entity.getUUID()));
         }
+        if (tradeSettings != null) trader.restock(level, tradeSettings);
         data.caravans.put(caravan.id, caravan);
         if (!add(level, data, caravan, group)) {
             data.caravans.remove(caravan.id);
@@ -200,7 +208,7 @@ public final class CaravanEntities {
         entity.getPersistentData().put(LINK, tag);
     }
 
-    private static CompoundTag link(Entity entity) {
+    static CompoundTag link(Entity entity) {
         if (!(entity instanceof Caterpillar) && !(entity instanceof CaravanTrader)) return null;
         CompoundTag tag = entity.getPersistentData().getCompound(LINK);
         return tag.hasUUID("Id") ? tag : null;
@@ -270,6 +278,25 @@ public final class CaravanEntities {
             caravan.members.remove(role);
             data.setDirty();
         }
+    }
+
+    @SubscribeEvent
+    public static void onAttack(LivingDamageEvent.Post event) {
+        var victim = event.getEntity();
+        var attacker = event.getSource().getEntity();
+        if (!(victim.level() instanceof ServerLevel level) || !BanditRaids.isBandit(attacker)) return;
+        CompoundTag tag = link(victim);
+        if (tag == null || event.getNewDamage() <= 0) return;
+        var data = CaravanData.get(level);
+        Caravan caravan = data.caravans.get(tag.getUUID("Id"));
+        if (caravan == null || caravan.abstracted || caravan.epoch != tag.getInt("Epoch") || caravan.role(victim.getUUID()) == null) return;
+        long now = level.getGameTime();
+        if (caravan.lastAttacker != null && now - caravan.lastAttackAt < 200) return;
+        caravan.lastAttackAt = now;
+        caravan.lastAttacker = attacker.getUUID();
+        caravan.lastAttackPosition = victim.blockPosition();
+        data.setDirty();
+        NeoForge.EVENT_BUS.post(new CaravanAttackEvent(level, caravan.id, caravan.lastAttacker, caravan.lastAttackPosition));
     }
 
     @SubscribeEvent

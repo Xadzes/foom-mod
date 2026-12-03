@@ -7,6 +7,8 @@ import net.minecraft.world.phys.Vec3;
 public interface NpcFoomRider {
     boolean canControlFoom(Caterpillar mount);
 
+    default boolean canOperateFoomWeapons(Caterpillar mount) { return false; }
+
     @Nullable
     Vec3 foomWaypoint(Caterpillar mount);
 }

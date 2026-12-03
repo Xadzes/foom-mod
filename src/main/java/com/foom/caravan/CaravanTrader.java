@@ -35,6 +35,11 @@ public final class CaravanTrader extends Villager implements NpcFoomRider {
     }
 
     @Override
+    public boolean canOperateFoomWeapons(Caterpillar mount) {
+        return canControlFoom(mount) && !trading();
+    }
+
+    @Override
     @Nullable
     public Vec3 foomWaypoint(Caterpillar mount) { return waypoint; }
 

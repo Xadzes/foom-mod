@@ -102,6 +102,10 @@ public final class Foom {
             ENTITY_TYPES.register("caravan_trader", id -> EntityType.Builder
                     .of(CaravanTrader::new, MobCategory.MISC).sized(0.6F, 1.95F)
                     .clientTrackingRange(10).build(id.toString()));
+    public static final DeferredHolder<EntityType<?>, EntityType<com.foom.entity.BanditRider>> BANDIT_RIDER =
+            ENTITY_TYPES.register("bandit_rider", id -> EntityType.Builder
+                    .of(com.foom.entity.BanditRider::new, MobCategory.MONSTER).sized(0.6F, 1.95F)
+                    .clientTrackingRange(10).build(id.toString()));
     public static final DeferredHolder<EntityType<?>, EntityType<Crystallix>> CRYSTALLIX =
             ENTITY_TYPES.register("crystallix", id -> EntityType.Builder
                     .of(Crystallix::new, MobCategory.MONSTER)
@@ -179,6 +183,8 @@ public final class Foom {
         CrystalClusterWorldgen.register(modBus);
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER,
                 com.foom.road.RoadConfig.SPEC, "foom-roads.toml");
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER,
+                com.foom.entity.BanditConfig.SPEC, "foom-bandits.toml");
         com.foom.road.RoadTerrain.register(modBus);
         ENTITY_TYPES.register(modBus);
         EFFECTS.register(modBus);
@@ -202,6 +208,7 @@ public final class Foom {
         event.put(CATERPILLAR.get(), Caterpillar.createAttributes().build());
         event.put(BONE_GUARDIAN_FOOM.get(), Caterpillar.guardianAttributes().build());
         event.put(CARAVAN_TRADER.get(), CaravanTrader.createAttributes().build());
+        event.put(BANDIT_RIDER.get(), com.foom.entity.BanditRider.createAttributes().build());
         event.put(CRYSTALLIX.get(), Crystallix.createAttributes().build());
         event.put(FLYING_CRYSTALLIX.get(), FlyingCrystallix.createAttributes().build());
     }

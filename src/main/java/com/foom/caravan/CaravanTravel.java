@@ -37,6 +37,17 @@ public final class CaravanTravel {
     private static final int RETRY_LIMIT = 3;
     private static final int MIN_ROAD_POINTS = 14;
 
+    public static boolean isCaravanMember(Entity entity) { return CaravanEntities.link(entity) != null; }
+
+    public static BlockPos ambushPosition(ServerLevel level) {
+        var caravans = CaravanData.get(level).caravans.values().stream().filter(caravan -> !caravan.abstracted
+                && caravan.members.containsKey(Role.LEADER)).toList();
+        if (caravans.isEmpty()) return null;
+        var caravan = caravans.get(level.random.nextInt(caravans.size()));
+        var leader = level.getEntity(caravan.members.get(Role.LEADER).id);
+        return leader != null && leader.isAlive() ? leader.blockPosition() : null;
+    }
+
     @SubscribeEvent
     public static void onLevelTick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level) || !level.dimension().equals(Level.OVERWORLD)

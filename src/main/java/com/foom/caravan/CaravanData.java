@@ -48,6 +48,9 @@ final class CaravanData extends SavedData {
         boolean abstracted;
         long nextAction;
         long restockAt;
+        long lastAttackAt;
+        UUID lastAttacker;
+        BlockPos lastAttackPosition;
         long expires;
         long threatCooldown;
         long waypointSince;
@@ -99,6 +102,11 @@ final class CaravanData extends SavedData {
             entry.putBoolean("Abstracted", caravan.abstracted);
             entry.putLong("NextAction", caravan.nextAction);
             entry.putLong("RestockAt", caravan.restockAt);
+            if (caravan.lastAttacker != null) {
+                entry.putUUID("LastAttacker", caravan.lastAttacker);
+                entry.putLong("LastAttackAt", caravan.lastAttackAt);
+                entry.putLong("LastAttackPosition", caravan.lastAttackPosition.asLong());
+            }
             entry.putLong("Expires", caravan.expires);
             entry.putLong("ThreatCooldown", caravan.threatCooldown);
             CompoundTag members = new CompoundTag();
@@ -135,6 +143,11 @@ final class CaravanData extends SavedData {
             caravan.abstracted = entry.getBoolean("Abstracted");
             caravan.nextAction = entry.getLong("NextAction");
             caravan.restockAt = entry.getLong("RestockAt");
+            if (entry.hasUUID("LastAttacker")) {
+                caravan.lastAttacker = entry.getUUID("LastAttacker");
+                caravan.lastAttackAt = entry.getLong("LastAttackAt");
+                caravan.lastAttackPosition = BlockPos.of(entry.getLong("LastAttackPosition"));
+            }
             caravan.expires = entry.getLong("Expires");
             caravan.threatCooldown = entry.getLong("ThreatCooldown");
             var members = entry.getCompound("Members");

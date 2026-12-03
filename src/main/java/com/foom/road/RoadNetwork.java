@@ -137,7 +137,7 @@ public final class RoadNetwork extends SavedData {
         }
     }
 
-    boolean inCorridor(BlockPos pos) {
+    public boolean inCorridor(BlockPos pos) {
         for (int x = pos.getX() - 2; x <= pos.getX() + 2; x++) {
             for (int z = pos.getZ() - 2; z <= pos.getZ() + 2; z++) {
                 var columns = centerLines.get(ChunkPos.asLong(x >> 4, z >> 4));
