@@ -1,5 +1,7 @@
 package com.foom.entity;
 
+import javax.annotation.Nullable;
+
 import java.util.Set;
 
 import com.foom.Foom;
@@ -108,6 +110,8 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     private final CaterpillarVehicleSync vehicleSync = new CaterpillarVehicleSync();
     private ItemStack saddle = ItemStack.EMPTY;
     private final CaterpillarEquipment equipment = new CaterpillarEquipment(this);
+    boolean caravanControlled;
+    @Nullable Vec3 caravanWaypoint;
     private final CaterpillarDefense defense = new CaterpillarDefense(this);
     private final CaterpillarMood.State mood = new CaterpillarMood.State();
     private final CaterpillarAbilities abilities = new CaterpillarAbilities(this);
@@ -615,18 +619,24 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
 
     @Override
     protected boolean canAddPassenger(Entity passenger) {
-        return passenger instanceof Player player && CaterpillarMounting.canRide(this, player) && super.canAddPassenger(passenger);
+        return authorizedRider(passenger) && super.canAddPassenger(passenger);
+    }
+
+    private boolean authorizedRider(Entity passenger) {
+        if (passenger instanceof Player player) return CaterpillarMounting.canRide(this, player);
+        return passenger instanceof LivingEntity living && living.isAlive() && passenger instanceof NpcFoomRider rider
+                && isSaddled() && !isBaby() && rider.canControlFoom(this);
     }
 
     @Override
     public LivingEntity getControllingPassenger() {
-        return getFirstPassenger() instanceof Player player && CaterpillarMounting.canRide(this, player) ? player : null;
+        return authorizedRider(getFirstPassenger()) ? (LivingEntity) getFirstPassenger() : null;
     }
 
     @Override
     protected void updateControlFlags() {
         super.updateControlFlags();
-        if (getControllingPassenger() instanceof Player) {
+        if (getControllingPassenger() != null || caravanControlled) {
             goalSelector.disableControlFlag(Goal.Flag.MOVE);
             goalSelector.disableControlFlag(Goal.Flag.LOOK);
         }
@@ -682,6 +692,13 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
 
     @Override
     public void travel(Vec3 input) {
+        if (level() instanceof ServerLevel && !(getControllingPassenger() instanceof Player)) {
+            if (getControllingPassenger() instanceof NpcFoomRider rider) {
+                input = movement.npcInput(rider.foomWaypoint(this));
+            } else if (caravanControlled) {
+                input = movement.npcInput(caravanWaypoint);
+            }
+        }
         if (level() instanceof ServerLevel && dancer != null && dancer.travel()) {
             calculateEntityAnimation(false);
             return;
@@ -840,6 +857,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
 
     @Override
     public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
+        if (passenger instanceof NpcFoomRider) return position();
         BlockPos origin = blockPosition();
         for (int[] offset : DismountHelper.offsetsForDirection(getMotionDirection())) {
             BlockPos candidate = origin.offset(2 * offset[0], 0, 2 * offset[1]);
@@ -919,7 +937,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
             if (getControllingPassenger() instanceof Player rider) {
                 digging.tick(this, serverLevel, rider);
                 vegetation.tick(this, serverLevel, rider);
-            } else if (isVehicle()) {
+            } else if (isVehicle() && getControllingPassenger() == null) {
                 ejectPassengers();
             }
         } else if (isAlive()) {

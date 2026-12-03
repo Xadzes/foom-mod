@@ -75,6 +75,7 @@ public final class RoadNetwork extends SavedData {
     private final Map<UUID, BlockPos> settlements = new LinkedHashMap<>();
     private final Map<UUID, BlockPos> hubs = new HashMap<>();
     private final Map<Long, List<UUID>> spatial = new HashMap<>();
+    private final Map<Long, BitSet> centerLines = new HashMap<>();
     private int lastSettlement;
 
     public static RoadNetwork get(ServerLevel level) {
@@ -123,8 +124,27 @@ public final class RoadNetwork extends SavedData {
         hubs.put(road.key.first(), first);
         hubs.put(road.key.second(), second);
         road.points = List.copyOf(points);
+        indexCenterLine(points);
         setDirty();
         return true;
+    }
+
+    private void indexCenterLine(List<BlockPos> points) {
+        for (BlockPos point : points) {
+            long chunk = ChunkPos.asLong(point);
+            int column = (point.getX() & 15) | (point.getZ() & 15) << 4;
+            centerLines.computeIfAbsent(chunk, ignored -> new BitSet(256)).set(column);
+        }
+    }
+
+    boolean inCorridor(BlockPos pos) {
+        for (int x = pos.getX() - 2; x <= pos.getX() + 2; x++) {
+            for (int z = pos.getZ() - 2; z <= pos.getZ() + 2; z++) {
+                var columns = centerLines.get(ChunkPos.asLong(x >> 4, z >> 4));
+                if (columns != null && columns.get((x & 15) | (z & 15) << 4)) return true;
+            }
+        }
+        return false;
     }
 
     private void connect(Key key) {
@@ -202,6 +222,7 @@ public final class RoadNetwork extends SavedData {
             List<BlockPos> positions = new ArrayList<>(points.length);
             for (long point : points) positions.add(BlockPos.of(point));
             road.points = List.copyOf(positions);
+            network.indexCenterLine(positions);
             road.finished.or(BitSet.valueOf(entry.getLongArray("Finished")).get(0, points.length));
             road.restored.or(BitSet.valueOf(entry.getLongArray("Restored")).get(0, points.length));
             road.improved.or(BitSet.valueOf(entry.getLongArray("Improved")).get(0, points.length));

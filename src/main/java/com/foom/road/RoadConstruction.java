@@ -119,7 +119,7 @@ public final class RoadConstruction {
             if (direction != incoming && index > 0) {
                 road.paved |= RoadTerrain.pave(level, point, incoming, false);
             }
-            RoadTerrain.roadside(level, point, direction.getClockWise(), index == 0 || index == points.size() - 1);
+            RoadTerrain.roadside(level, network, point, direction.getClockWise(), index == 0 || index == points.size() - 1);
             road.finished.set(index);
             network.setDirty();
             return;

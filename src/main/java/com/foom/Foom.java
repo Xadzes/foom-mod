@@ -3,6 +3,7 @@ package com.foom;
 import com.foom.contract.ContractNetwork;
 import com.foom.contract.SealedCargo;
 import com.foom.crystal.CrystalRegistry;
+import com.foom.caravan.CaravanTrader;
 import com.foom.economy.FoomEconomy;
 import com.foom.equipment.TurretWeapon;
 import com.foom.entity.BoneGuardianFoom;
@@ -97,6 +98,10 @@ public final class Foom {
                     .sized(BoneGuardianFoom.WIDTH, BoneGuardianFoom.HEIGHT)
                     .passengerAttachments(new Vec3(0.0, BoneGuardianFoom.HEIGHT, -0.48))
                     .build(id.toString()));
+    public static final DeferredHolder<EntityType<?>, EntityType<CaravanTrader>> CARAVAN_TRADER =
+            ENTITY_TYPES.register("caravan_trader", id -> EntityType.Builder
+                    .of(CaravanTrader::new, MobCategory.MISC).sized(0.6F, 1.95F)
+                    .clientTrackingRange(10).build(id.toString()));
     public static final DeferredHolder<EntityType<?>, EntityType<Crystallix>> CRYSTALLIX =
             ENTITY_TYPES.register("crystallix", id -> EntityType.Builder
                     .of(Crystallix::new, MobCategory.MONSTER)
@@ -196,6 +201,7 @@ public final class Foom {
     private static void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(CATERPILLAR.get(), Caterpillar.createAttributes().build());
         event.put(BONE_GUARDIAN_FOOM.get(), Caterpillar.guardianAttributes().build());
+        event.put(CARAVAN_TRADER.get(), CaravanTrader.createAttributes().build());
         event.put(CRYSTALLIX.get(), Crystallix.createAttributes().build());
         event.put(FLYING_CRYSTALLIX.get(), FlyingCrystallix.createAttributes().build());
     }

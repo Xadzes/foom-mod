@@ -279,6 +279,7 @@
   "foom.turret.state.firing": "Стрельба",
   "foom.turret.state.cooldown": "Перезарядка",
   "entity.foom.caterpillar": "Гусеница",
+  "entity.foom.caravan_trader": "Караванный торговец",
   "item.foom.caterpillar_spawn_egg": "Яйцо призыва фуума",
   "entity.foom.crystallix": "Кристалликс",
   "item.foom.crystallix_spawn_egg": "Яйцо призыва кристалликса",

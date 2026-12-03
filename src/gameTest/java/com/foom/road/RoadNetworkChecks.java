@@ -52,6 +52,8 @@ public final class RoadNetworkChecks {
                         && restored.condition(0) == RoadNetwork.Condition.RESTORED
                         && restored.condition(1) == RoadNetwork.Condition.IMPROVED,
                 "The persisted route, work or road conditions changed");
+        helper.assertTrue(copy.inCorridor(points.getFirst().south(2)) && !copy.inCorridor(points.getFirst().south(3)),
+                "The road verge could obstruct its restored corridor");
         helper.succeed();
     }
 

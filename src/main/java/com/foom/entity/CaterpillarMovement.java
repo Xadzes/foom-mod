@@ -3,6 +3,7 @@ package com.foom.entity;
 import java.util.List;
 import java.util.SortedSet;
 import java.util.TreeSet;
+import javax.annotation.Nullable;
 
 import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
@@ -41,6 +42,19 @@ final class CaterpillarMovement {
     float riddenSpeed(Player rider) {
         return (float) caterpillar.getAttributeValue(Attributes.MOVEMENT_SPEED)
                 * (caterpillar.staminaState().canSprint(rider) ? CaterpillarStats.sprintMultiplier(caterpillar.genome().form()) : 1);
+    }
+
+    Vec3 npcInput(@Nullable Vec3 waypoint) {
+        if (waypoint == null) return Vec3.ZERO;
+        Vec3 delta = waypoint.subtract(caterpillar.position());
+        double distance = delta.horizontalDistance();
+        if (distance < 0.18) return Vec3.ZERO;
+        float yaw = (float) Math.toDegrees(Math.atan2(-delta.x, delta.z));
+        caterpillar.setYRot(yaw);
+        caterpillar.setYBodyRot(yaw);
+        caterpillar.setYHeadRot(yaw);
+        caterpillar.setSpeed((float) caterpillar.getAttributeValue(Attributes.MOVEMENT_SPEED) * 0.8F);
+        return new Vec3(0, 0, Math.min(1.0, distance * 2.5));
     }
 
     Vec3 check(MoverType type, Vec3 requested) {

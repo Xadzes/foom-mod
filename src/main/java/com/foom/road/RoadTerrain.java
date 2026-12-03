@@ -37,9 +37,6 @@ public final class RoadTerrain {
             ATTACHMENTS.register("road_fresh_columns", () -> AttachmentType.builder(() -> new BitSet(256))
                     .serialize(Codec.LONG_STREAM.xmap(stream -> BitSet.valueOf(stream.toArray()),
                             bits -> Arrays.stream(bits.toLongArray()))).build());
-    // Only the exact block being paved is exempt from invalidation by the chunk hook.
-    private static final ThreadLocal<BlockPos> PAVING = new ThreadLocal<>();
-
     private static final Set<Block> NATURAL = Set.of(Blocks.GRASS_BLOCK, Blocks.DIRT, Blocks.COARSE_DIRT,
             Blocks.PODZOL, Blocks.ROOTED_DIRT, Blocks.STONE, Blocks.ANDESITE, Blocks.DIORITE, Blocks.GRANITE,
             Blocks.GRAVEL, Blocks.SAND, Blocks.RED_SAND, Blocks.SANDSTONE, Blocks.RED_SANDSTONE,
@@ -59,7 +56,7 @@ public final class RoadTerrain {
     }
 
     public static void invalidate(LevelChunk chunk, BlockPos pos) {
-        if (!(chunk.getLevel() instanceof ServerLevel) || pos.equals(PAVING.get()) || !chunk.hasData(FRESH)) return;
+        if (!(chunk.getLevel() instanceof ServerLevel) || !chunk.hasData(FRESH)) return;
         BitSet changed = chunk.getData(FRESH);
         int column = column(pos);
         if (!changed.get(column)) {
@@ -144,8 +141,9 @@ public final class RoadTerrain {
         return paved;
     }
 
-    static void roadside(ServerLevel level, BlockPos point, Direction side, boolean camp) {
+    static void roadside(ServerLevel level, RoadNetwork network, BlockPos point, Direction side, boolean camp) {
         BlockPos line = point.relative(side, 4);
+        if (network.inCorridor(line)) return;
         int y = surface(level, line.getX(), line.getZ());
         if (y <= BLOCKED || Math.abs(y - point.getY()) > 1) return;
         BlockPos pos = new BlockPos(line.getX(), y, line.getZ());
@@ -161,7 +159,7 @@ public final class RoadTerrain {
                 for (Direction along : new Direction[]{side.getClockWise(), side.getCounterClockWise()}) {
                     BlockPos seat = pos.relative(along);
                     LevelChunk seatChunk = loaded(level, seat.getX(), seat.getZ());
-                    if (mayPave(level, seatChunk, seat) && seatChunk.getBlockState(seat).isAir()
+                    if (!network.inCorridor(seat) && mayPave(level, seatChunk, seat) && seatChunk.getBlockState(seat).isAir()
                             && NATURAL.contains(seatChunk.getBlockState(seat.below()).getBlock())) {
                         place(level, seat, Blocks.STONE_BRICK_SLAB.defaultBlockState());
                     }
@@ -179,12 +177,7 @@ public final class RoadTerrain {
     }
 
     private static boolean place(ServerLevel level, BlockPos pos, BlockState state) {
-        PAVING.set(pos);
-        try {
-            return level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-        } finally {
-            PAVING.remove();
-        }
+        return level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
     }
 
     private RoadTerrain() {}

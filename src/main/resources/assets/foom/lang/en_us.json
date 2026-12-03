@@ -279,6 +279,7 @@
   "foom.turret.state.firing": "Firing",
   "foom.turret.state.cooldown": "Cooldown",
   "entity.foom.caterpillar": "Caterpillar",
+  "entity.foom.caravan_trader": "Caravan Trader",
   "item.foom.caterpillar_spawn_egg": "Foom Spawn Egg",
   "entity.foom.crystallix": "Crystallix",
   "item.foom.crystallix_spawn_egg": "Crystallix Spawn Egg",
