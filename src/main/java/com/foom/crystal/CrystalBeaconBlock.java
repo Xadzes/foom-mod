@@ -21,6 +21,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.level.BlockGetter;
 
 public final class CrystalBeaconBlock extends BaseEntityBlock {
+    public static final double CRYSTAL_TOP = 15.0 / 16.0;
     private static final MapCodec<CrystalBeaconBlock> CODEC = simpleCodec(CrystalBeaconBlock::new);
     private static final VoxelShape SHAPE = box(2, 0, 2, 14, 15, 14);
 
@@ -60,6 +61,7 @@ public final class CrystalBeaconBlock extends BaseEntityBlock {
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement, boolean moving) {
         if (!state.is(replacement.getBlock()) && level instanceof net.minecraft.server.level.ServerLevel server) {
             CrystalNetworkData.get(server).deactivate(server, pos);
+            CrystalNetwork.syncVisualNetwork(server);
         }
         super.onRemove(state, level, pos, replacement, moving);
     }

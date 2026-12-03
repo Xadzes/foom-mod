@@ -1,6 +1,7 @@
 package com.foom.contract;
 
 import com.foom.Foom;
+import com.foom.client.CrystalArcRenderer;
 import com.foom.client.CrystalNetworkScreen;
 import com.foom.crystal.CrystalBeacon;
 import com.foom.crystal.CrystalNetworkData;
@@ -16,8 +17,8 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -41,6 +42,21 @@ public final class CrystalNetwork {
             }
         });
         registrar.playToClient(View.TYPE, View.CODEC, (message, context) -> CrystalNetworkScreen.receive(message));
+        registrar.playToClient(VisualNetwork.TYPE, VisualNetwork.CODEC,
+                (message, context) -> CrystalArcRenderer.receive(message.dimension, message.stations));
+    }
+
+    public static void syncVisualNetwork(ServerLevel level) {
+        List<BlockPos> stations = CrystalNetworkData.get(level).nodes().stream()
+                .filter(node -> node.activated() && node.dimension().equals(level.dimension()))
+                .map(node -> node.beacon().immutable())
+                .toList();
+        VisualNetwork snapshot = new VisualNetwork(level.dimension().location(), stations);
+        for (ServerPlayer player : level.players()) {
+            if (player.connection != null && player.connection.hasChannel(VisualNetwork.TYPE)) {
+                PacketDistributor.sendToPlayer(player, snapshot);
+            }
+        }
     }
 
     public static void open(ServerPlayer player, BlockPos pos) {
@@ -339,5 +355,21 @@ public final class CrystalNetwork {
                 }, Route::read)));
 
         @Override public Type<View> type() { return TYPE; }
+    }
+
+    public record VisualNetwork(ResourceLocation dimension, List<BlockPos> stations) implements CustomPacketPayload {
+        static final Type<VisualNetwork> TYPE = id("crystal_visual_network");
+        static final StreamCodec<RegistryFriendlyByteBuf, VisualNetwork> CODEC = StreamCodec.of(
+                (buf, view) -> {
+                    buf.writeResourceLocation(view.dimension);
+                    buf.writeCollection(view.stations, RegistryFriendlyByteBuf::writeBlockPos);
+                }, buf -> new VisualNetwork(buf.readResourceLocation(), buf.readCollection(size -> {
+                    if (size < 0 || size > 16384) {
+                        throw new io.netty.handler.codec.DecoderException("Invalid crystal station count");
+                    }
+                    return new ArrayList<>(size);
+                }, RegistryFriendlyByteBuf::readBlockPos)));
+
+        @Override public Type<VisualNetwork> type() { return TYPE; }
     }
 }

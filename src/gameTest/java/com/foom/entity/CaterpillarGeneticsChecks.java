@@ -216,9 +216,14 @@ public final class CaterpillarGeneticsChecks {
             owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Foom.SMALL_MAGIC_CRYSTAL.get()));
             parent.mobInteract(owner, InteractionHand.MAIN_HAND);
             helper.assertTrue(!parent.isInLove(), "A small crystal still activated breeding");
-            owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FoomEconomy.LIVING_FOLIAGE.get()));
+            parent.setHealth(parent.getMaxHealth() - 2);
+            var buds = new ItemStack(FoomEconomy.LIFE_BUD.get(), 2);
+            owner.setItemInHand(InteractionHand.MAIN_HAND, buds);
             helper.assertTrue(parent.mobInteract(owner, InteractionHand.MAIN_HAND).consumesAction() && parent.isInLove()
-                    && owner.getMainHandItem().isEmpty(), "Owner could not feed a parent");
+                    && buds.getCount() == 1 && parent.getHealth() == parent.getMaxHealth() - 2,
+                    "Life Bud should spend one item, start breeding, and leave health alone");
+            parent.mobInteract(owner, InteractionHand.MAIN_HAND);
+            helper.assertTrue(buds.getCount() == 1, "An already willing parent consumed another bud");
         }
         helper.succeedWhen(() -> {
             var babies = level.getEntitiesOfClass(Caterpillar.class, first.getBoundingBox().inflate(9), Caterpillar::isBaby);
@@ -229,11 +234,43 @@ public final class CaterpillarGeneticsChecks {
                     && !child.canMate(first)
                     && !child.equipment().canInstall(new Address(0, Point.TOP), new ItemStack(Foom.CARGO_MODULE.get())),
                     "Owner, cooldown or age restrictions were lost");
+            var buds = new ItemStack(FoomEconomy.LIFE_BUD.get(), 2);
+            owner.setItemInHand(InteractionHand.MAIN_HAND, buds);
+            first.mobInteract(owner, InteractionHand.MAIN_HAND);
+            child.mobInteract(owner, InteractionHand.MAIN_HAND);
+            helper.assertTrue(buds.getCount() == 2 && !first.isInLove() && !child.isInLove(),
+                    "A parent on cooldown or a baby consumed a Life Bud");
             var copy = Foom.CATERPILLAR.get().create(level);
             copy.load(child.saveWithoutId(new CompoundTag()));
             helper.assertTrue(copy.isBaby() && copy.isOwner(owner) && copy.genome().equals(child.genome())
                     && copy.getSegmentCount() == child.getSegmentCount(), "The child's inherited profile changed on reload");
         });
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void lifeBudIsKeptWhenOwnerOrInteractionIsIneligible(GameTestHelper helper) {
+        var owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        var stranger = helper.makeMockPlayer(GameType.SURVIVAL);
+        var foom = Foom.CATERPILLAR.get().create(helper.getLevel());
+        var guardian = Foom.BONE_GUARDIAN_FOOM.get().create(helper.getLevel());
+        var buds = new ItemStack(FoomEconomy.LIFE_BUD.get(), 3);
+        owner.setItemInHand(InteractionHand.MAIN_HAND, buds);
+        owner.setShiftKeyDown(true);
+        foom.mobInteract(owner, InteractionHand.MAIN_HAND);
+        helper.assertTrue(!foom.isInLove() && buds.getCount() == 3, "Wild foom consumed a Life Bud");
+        foom.tame(owner);
+        guardian.tame(owner);
+        guardian.mobInteract(owner, InteractionHand.MAIN_HAND);
+        helper.assertTrue(!guardian.isInLove() && buds.getCount() == 3, "Bone guardian consumed a Life Bud");
+        owner.setShiftKeyDown(false);
+        foom.mobInteract(owner, InteractionHand.MAIN_HAND);
+        helper.assertTrue(!foom.isInLove() && buds.getCount() == 3, "Ordinary click started breeding");
+        stranger.setShiftKeyDown(true);
+        var strangerBud = new ItemStack(FoomEconomy.LIFE_BUD.get());
+        stranger.setItemInHand(InteractionHand.MAIN_HAND, strangerBud);
+        foom.mobInteract(stranger, InteractionHand.MAIN_HAND);
+        helper.assertTrue(!foom.isInLove() && strangerBud.getCount() == 1, "A stranger fed a Life Bud");
+        helper.succeed();
     }
 
     private static void checkSlots(GameTestHelper helper, CaterpillarGenome genome) {

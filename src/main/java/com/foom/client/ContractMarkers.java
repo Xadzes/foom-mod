@@ -6,11 +6,13 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.math.Axis;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -22,11 +24,12 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 public final class ContractMarkers {
     private static final int RANGE_BLOCKS = 64;
     private static final double HEAD_GAP = 1.0;
-    private static final int PURPLE = 0xFFCD39FF;
-    private static final int OUTLINE_PURPLE = 0xFFF59BFF;
     private static final int SUBPIXELS = 3;
     private static final float STROKE = 1.0F / SUBPIXELS;
     private static final Glyph EXCLAMATION = Glyph.create("##", "##", "##", "##", "##", "..", "##");
+    private static final Glyph QUESTION = Glyph.create(".###.", "##.##", "...##", "..##.", ".##..", ".....", ".##..");
+    private static final Palette SENDER = new Palette(0xFFCA35F1, 0xFFFFB7FF, 0xFF60227C);
+    private static final Palette RECIPIENT = new Palette(0xFFF1B737, 0xFFFFE6A6, 0xFF7C4B19);
     private static final RenderType OUTLINE = layer("foom_contract_outline", RenderStateShard.NO_DEPTH_TEST);
     private static final RenderType FILL = layer("foom_contract_fill", RenderStateShard.LEQUAL_DEPTH_TEST);
 
@@ -52,21 +55,44 @@ public final class ContractMarkers {
             return;
         }
 
-        Glyph glyph = EXCLAMATION;
-        float scale = 0.9F / (glyph.height + 2 * STROKE);
         var poses = event.getPoseStack();
         poses.pushPose();
         poses.mulPose(event.getModelViewMatrix());
-        poses.translate(offset.x, offset.y + villager.getBbHeight() + HEAD_GAP, offset.z);
+        float time = animationTime(event);
+        poses.translate(offset.x, offset.y + villager.getBbHeight() + HEAD_GAP + 0.45 + bob(time), offset.z);
         poses.mulPose(camera.rotation());
-        poses.scale(scale, -scale, scale);
-        poses.translate(-glyph.width / 2.0F, -glyph.height - STROKE, 0);
+        drawGlyph(poses, Marker.SENDER, time);
+        poses.popPose();
+    }
 
+    static float animationTime(RenderLevelStageEvent event) {
+        var level = Minecraft.getInstance().level;
+        return (level == null ? 0 : level.getGameTime() % 1200)
+                + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+    }
+
+    static float bob(float time) {
+        return Mth.sin(time * 0.12F) * 0.13F;
+    }
+
+    static void drawGlyph(PoseStack poses, Marker marker, float time) {
+        boolean sender = marker == Marker.SENDER;
+        Glyph glyph = sender ? EXCLAMATION : QUESTION;
+        Palette palette = sender ? SENDER : RECIPIENT;
+        RenderType rim = sender ? OUTLINE : FILL;
+        float scale = (sender ? 0.9F : 0.72F) / (glyph.height + 2 * STROKE);
+        poses.pushPose();
+        poses.mulPose(Axis.ZP.rotationDegrees(Mth.sin(time * 0.08F) * 5));
+        poses.scale(scale, -scale, scale);
+        poses.translate(-glyph.width / 2.0F, -glyph.height / 2.0F, 0);
         var buffers = Minecraft.getInstance().renderBuffers().bufferSource();
-        draw(glyph.fill, poses.last(), buffers.getBuffer(FILL), PURPLE);
+        for (int step = 3; step > 0; step--) {
+            draw(glyph.fill, poses.last(), buffers.getBuffer(FILL), palette.depth(), step * 0.19F, step * 0.2F);
+        }
+        draw(glyph.fill, poses.last(), buffers.getBuffer(FILL), palette.face(), 0, 0);
         buffers.endBatch(FILL);
-        draw(glyph.outline, poses.last(), buffers.getBuffer(OUTLINE), OUTLINE_PURPLE);
-        buffers.endBatch(OUTLINE);
+        draw(glyph.outline, poses.last(), buffers.getBuffer(rim), palette.rim(), 0, 0);
+        buffers.endBatch(rim);
         poses.popPose();
     }
 
@@ -80,16 +106,19 @@ public final class ContractMarkers {
                         .createCompositeState(false));
     }
 
-    private static void draw(List<Pixel> pixels, PoseStack.Pose pose, VertexConsumer vertices, int color) {
+    private static void draw(List<Pixel> pixels, PoseStack.Pose pose, VertexConsumer vertices, int color, float dx, float dy) {
         for (Pixel pixel : pixels) {
-            vertices.addVertex(pose, pixel.x, pixel.y, 0).setColor(color);
-            vertices.addVertex(pose, pixel.x, pixel.y + pixel.size, 0).setColor(color);
-            vertices.addVertex(pose, pixel.x + pixel.size, pixel.y + pixel.size, 0).setColor(color);
-            vertices.addVertex(pose, pixel.x + pixel.size, pixel.y, 0).setColor(color);
+            float x = pixel.x + dx;
+            float y = pixel.y + dy;
+            vertices.addVertex(pose, x, y, 0).setColor(color);
+            vertices.addVertex(pose, x, y + pixel.size, 0).setColor(color);
+            vertices.addVertex(pose, x + pixel.size, y + pixel.size, 0).setColor(color);
+            vertices.addVertex(pose, x + pixel.size, y, 0).setColor(color);
         }
     }
 
     private record Pixel(float x, float y, float size) {}
+    private record Palette(int face, int rim, int depth) {}
 
     private record Glyph(int width, int height, List<Pixel> fill, List<Pixel> outline) {
         static Glyph create(String... rows) {

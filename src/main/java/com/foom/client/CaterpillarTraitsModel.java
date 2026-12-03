@@ -99,7 +99,7 @@ final class CaterpillarTraitsModel {
         return parent.addOrReplaceChild(name, cubes, transform);
     }
 
-    private static void tuft(PartDefinition parent, String name, float x, float y, float z,
+    static void tuft(PartDefinition parent, String name, float x, float y, float z,
                              float pitch, float roll, float height) {
         add(parent, name, CubeListBuilder.create().texOffs(64, 37)
                 .addBox(-1.82F, -0.8F, -1.55F, 3.64F, height * 0.58F + 0.8F, 3.1F)

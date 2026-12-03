@@ -49,7 +49,15 @@ public final class TradeChecks {
         master.setNoAi(true);
         var player = new ShopPlayer(helper);
         player.setPos(master.position().add(0, 0, -2));
-        player.getInventory().setItem(0, new ItemStack(FoomEconomy.FOOM_COIN.get(), 64));
+        var savedCoin = new CompoundTag();
+        savedCoin.putByte("Slot", (byte) 0);
+        savedCoin.putString("id", "foom:foom_coin");
+        savedCoin.putInt("count", 64);
+        var oldInventory = new ListTag();
+        oldInventory.add(savedCoin);
+        player.getInventory().load(oldInventory);
+        helper.assertTrue(player.getInventory().getItem(0).is(FoomEconomy.FOOM_COIN.get())
+                && TradePurchase.balance(player.getInventory()) == 64, "Existing currency did not load at its saved value");
         helper.assertTrue(master.getOffers().size() == 1, "The fixture lost its old emerald offer");
         player.interactOn(master, InteractionHand.MAIN_HAND);
         helper.assertTrue(player.containerMenu instanceof TradeMenu && master.getOffers().isEmpty()

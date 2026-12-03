@@ -42,6 +42,7 @@ ID мода — `foom`. Основной Java-пакет — `com.foom`.
 | Езда и синхронизация | `CaterpillarMovement`, `CaterpillarRidingInput`, `CaterpillarVehicleSync` |
 | Лазание, полёт, плавание | `CaterpillarTraversalUpgrades`, `CaterpillarFlight`, `CaterpillarSwimming` |
 | Приручение и разведение | `CaterpillarTaming`, `CaterpillarInheritance` |
+| Сон на меховом ложе | `CaterpillarFurBed`, взаимодействие с последним сегментом в `CaterpillarPart` |
 | Геном, фенотип, варианты | `CaterpillarGenome`, `CaterpillarDefinitions`, `CaterpillarVariant` |
 | Поведение, настроение, выносливость | `CaterpillarHabits`, `CaterpillarMood`, `CaterpillarStamina` |
 | Монтаж и взаимодействие | `CaterpillarMounting`, `CaterpillarInteractions` |
@@ -69,11 +70,16 @@ ID мода — `foom`. Основной Java-пакет — `com.foom`.
   с отдельным слотом в `CaterpillarCargo`.
 - `contract/CrystalNetwork` выбирает доступные точки сети и маршруты.
 - `crystal/CrystalBeacon` и `CrystalBeaconBlock` представляют маяк в мире.
+- `client/CrystalArcRenderer` отображает клиентские дуги между тремя ближайшими
+  активными станциями; `contract/CrystalNetworkVisualSyncEvents` передаёт только
+  сохранённые позиции активных маяков и не загружает их чанки.
+- `contract/CrystalStationAnnouncements` запрашивает ближайшую станцию через индекс
+  в `CrystalNetworkData` и посылает игроку стандартный Minecraft Title.
 - `menu/` содержит серверные меню. Экраны и элементы HUD находятся в `client/`.
 - `data/foom/contract/` и `data/foom/worldgen/` содержат данные контрактов и мира.
 - `economy/TradeCatalog` загружает предложения из `data/<namespace>/trade/master/` и
   `data/<namespace>/trade/market/`. Путь файла без расширения задаёт идентификатор предложения.
-  Поля `category`, `price` и `result` задают категорию, цену в FC и стек предмета
+  Поля `category`, `price` и `result` задают категорию, цену в фумарах (FM) и стек предмета
   в формате Minecraft (`id`, `count`, `components`). `"enabled": false` отключает предложение
   при переопределении файла датапаком. `economy/TradePurchase` рассчитывает списание и выдачу
   в основном инвентаре игрока и применяет их только целиком.

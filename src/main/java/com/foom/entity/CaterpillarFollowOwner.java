@@ -79,7 +79,7 @@ final class CaterpillarFollowOwner {
             if (!mount.isTame() || !(mount.getOwner() instanceof Player player)) {
                 return null;
             }
-            if (mount.level() != player.level() || player.isRemoved() || !player.isAlive()) {
+            if (mount.level() != player.level() || player.isRemoved() || !player.isAlive() || player.isSpectator()) {
                 return null;
             }
             return player;

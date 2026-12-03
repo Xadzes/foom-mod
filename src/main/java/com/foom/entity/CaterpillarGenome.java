@@ -89,6 +89,7 @@ public record CaterpillarGenome(Body body, Form form, Organ mutation, float scal
         public static final Organ CAMOUFLAGE = registered("CAMOUFLAGE");
         public static final Organ SPRING_LEGS = registered("SPRING_LEGS");
         public static final Organ SYMBIONT = registered("SYMBIONT");
+        public static final Organ FUR_BED = registered("FUR_BED");
         public static final Organ WINGS = registered("WINGS");
 
         private final String id;

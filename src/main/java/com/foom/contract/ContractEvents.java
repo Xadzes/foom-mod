@@ -39,6 +39,7 @@ public final class ContractEvents {
         if (event.getEntity() instanceof ServerPlayer player) {
             var data = ContractSavedData.get(player.server);
             data.discovery.cancel(player.getUUID());
+            data.approach.release(player.getUUID());
             data.networkWaiting.remove(player.getUUID());
             data.guideWaiting.remove(player.getUUID());
             ContractAmbushes.resetTravel(player.server, player.getUUID());

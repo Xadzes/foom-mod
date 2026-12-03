@@ -64,6 +64,7 @@ public final class ContractManager {
             tickActive(player, data, progress);
             return;
         }
+        data.approach.release(player.getUUID());
         if (player.tickCount % 20 != 0) {
             return;
         }
@@ -98,6 +99,7 @@ public final class ContractManager {
                 return;
             }
         }
+        data.approach.tick(player, contract);
         if (contract.remaining == 6000 || contract.remaining == 1200 || contract.remaining == 200) {
             tell(player, "time_warning", CargoContract.formatTime(contract.remaining));
         }
@@ -125,7 +127,7 @@ public final class ContractManager {
             return;
         }
         if (contract.recipient != null && level.getEntity(contract.recipient) instanceof Villager current
-                && isVillageRecipient(level, current, contract)) {
+                && (data.approach.assigned(contract, current) || isVillageRecipient(level, current, contract))) {
             return;
         }
         var replacement = level.getEntitiesOfClass(Villager.class, player.getBoundingBox().inflate(48, 24, 48),
@@ -157,12 +159,14 @@ public final class ContractManager {
             return;
         }
         if (level.getEntity(contract.recipient) instanceof Villager villager
+                && !data.approach.assigned(contract, villager)
                 && (!villager.isAlive() || !ContractCargoCatalog.supports(ContractCargoCatalog.profession(villager))
                     || !contract.destination.equals(ContractVillageDirectory.villageOf(level, villager)))) {
             contract.recipientLost = true;
         }
         var known = data.villages.lookup(contract.recipient);
-        if (!contract.recipientLost && known != null && !data.villages.available(level, known)) {
+        if (!contract.recipientLost && known != null && !data.villages.available(level, known)
+                && !(level.getEntity(contract.recipient) instanceof Villager villager && data.approach.assigned(contract, villager))) {
             contract.recipientLost = true;
             data.setDirty();
         }
@@ -377,7 +381,9 @@ public final class ContractManager {
         }
         CargoContract contract = progress.contract;
         if (contract == null || !contract.owner.equals(player.getUUID()) || !contract.active() || contract.rewardPaid
-                || recipient.level() != player.level() || !validRecipient(player.server.overworld(), recipient, contract)) {
+                || recipient.level() != player.level()
+                || !(recipient instanceof Villager villager && villager.isAlive() && data.approach.assigned(contract, villager))
+                && !validRecipient(player.server.overworld(), recipient, contract)) {
             return false;
         }
         return finishDelivery(player, recipient.position(), recipient instanceof Villager villager ? villager : null, data, progress);
@@ -419,6 +425,7 @@ public final class ContractManager {
         mount.setContractCargo(contract.berth.segment(), ItemStack.EMPTY);
         contract.berth = null;
         contract.status = CargoContract.Status.COMPLETED;
+        data.approach.release(contract.owner);
         progress.rememberVillage(ContractGenerator.destinationId(contract));
         contract.finishedAt = player.server.overworld().getGameTime();
         ContractAmbushes.finish(player.server.overworld(), contract);
@@ -432,7 +439,7 @@ public final class ContractManager {
         return true;
     }
 
-    private static boolean validRecipient(ServerLevel level, Entity entity, CargoContract contract) {
+    static boolean validRecipient(ServerLevel level, Entity entity, CargoContract contract) {
         if (contract.villageDestination) {
             return entity instanceof Villager villager
                     && (contract.villageDimension == null || level.dimension().location().equals(contract.villageDimension))
@@ -453,6 +460,7 @@ public final class ContractManager {
     private static void fail(MinecraftServer server, ContractSavedData data, ContractSavedData.Progress progress, String reason) {
         CargoContract contract = progress.contract;
         contract.status = CargoContract.Status.FAILED;
+        data.approach.release(contract.owner);
         contract.finishedAt = server.overworld().getGameTime();
         contract.failureReason = reason;
         ContractAmbushes.finish(server.overworld(), contract);

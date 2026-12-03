@@ -56,8 +56,31 @@ public final class CrystallixShard extends ThrowableItemProjectile {
     }
 
     static boolean fireDefense(ServerLevel level, Caterpillar owner, LivingEntity target, Vec3 origin, float damage) {
-        CrystallixShard shard = new CrystallixShard(Foom.CRYSTALLIX_SHARD.get(), level);
         Vec3 direction = target.getBoundingBox().getCenter().subtract(origin);
+        boolean fired = fireDefenseShard(level, owner, target, origin, damage, direction);
+        if (fired && owner instanceof BoneGuardianFoom) guardianMuzzleFlash(level, origin);
+        return fired;
+    }
+
+    static boolean fireGuardianVolley(ServerLevel level, Caterpillar owner, LivingEntity target, Vec3 origin, float damage) {
+        Vec3 aim = target.getBoundingBox().getCenter().subtract(origin).normalize();
+        Vec3 side = aim.cross(Math.abs(aim.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize().scale(0.10);
+        Vec3 up = side.cross(aim);
+        boolean fired = fireDefenseShard(level, owner, target, origin, damage, aim);
+        for (Vec3 spread : new Vec3[]{side, side.reverse(), up, up.reverse()}) {
+            fired |= fireDefenseShard(level, owner, target, origin, damage, aim.add(spread));
+        }
+        if (fired) guardianMuzzleFlash(level, origin);
+        return fired;
+    }
+
+    private static void guardianMuzzleFlash(ServerLevel level, Vec3 origin) {
+        level.sendParticles(GUARDIAN_DUST, origin.x, origin.y, origin.z, 7, 0.13, 0.11, 0.13, 0.02);
+    }
+
+    private static boolean fireDefenseShard(ServerLevel level, Caterpillar owner, LivingEntity target, Vec3 origin,
+                                            float damage, Vec3 direction) {
+        CrystallixShard shard = new CrystallixShard(Foom.CRYSTALLIX_SHARD.get(), level);
         shard.defenseTarget = target.getUUID();
         shard.defenseDamage = damage;
         boolean guardianShot = owner instanceof BoneGuardianFoom;
@@ -66,11 +89,7 @@ public final class CrystallixShard extends ThrowableItemProjectile {
         shard.setOwner(owner);
         shard.setPos(origin);
         shard.shoot(direction.x, direction.y, direction.z, SPEED, 0.0F);
-        if (!level.addFreshEntity(shard)) return false;
-        if (guardianShot) {
-            level.sendParticles(GUARDIAN_DUST, origin.x, origin.y, origin.z, 7, 0.13, 0.11, 0.13, 0.02);
-        }
-        return true;
+        return level.addFreshEntity(shard);
     }
 
     private boolean defensive() {

@@ -500,6 +500,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     @Override
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
+        if (!(this instanceof BoneGuardianFoom)) goalSelector.addGoal(0, new CaterpillarFurBed.Rest(this));
         goalSelector.addGoal(1, new CaterpillarDefense.Movement(this));
         goalSelector.addGoal(1, dance());
         if (!(this instanceof BoneGuardianFoom)) {
@@ -510,6 +511,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
             goalSelector.addGoal(3, new GuardianHerd.Follow(this, this::naturalHerdAnchor));
         }
         if (this instanceof BoneGuardianFoom guardian) {
+            goalSelector.addGoal(2, new CaterpillarFollowOwner.GoalImpl(guardian));
             goalSelector.addGoal(2, new GuardianHerd.Follow(guardian));
         }
         goalSelector.addGoal(3, new WaterAvoidingRandomStrollGoal(this, 1.0));

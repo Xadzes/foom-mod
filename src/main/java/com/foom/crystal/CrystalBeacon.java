@@ -49,6 +49,7 @@ public final class CrystalBeacon extends BlockEntity {
         if (firstTick) {
             CrystalNetworkData.get(server).activate(server, beacon);
             beacon.registered = true;
+            com.foom.contract.CrystalNetwork.syncVisualNetwork(server);
         }
         if (!beacon.masterSpawned && (firstTick || server.getGameTime() % 20 == 0)) {
             beacon.establishMaster(server);

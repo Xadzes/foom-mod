@@ -223,8 +223,9 @@ public final class ElementalTurretChecks {
                 helper.assertTrue(owner.startRiding(foom), "Owner could not remount");
                 helper.startSequence().thenWaitUntil(() -> {
                     var state = foom.equipment().turretVisual(TOP);
-                    helper.assertTrue(state.getString("state").equals("FIRING") && Math.abs(state.getFloat("yaw")) > 10
-                            && foom.equipment().turretEnergy(TOP) == 10, "Fire turret did not aim and spend one crystal");
+                    helper.assertTrue(enemy.isAlive() && state.getString("state").equals("FIRING")
+                            && Math.abs(state.getFloat("yaw")) > 10 && foom.equipment().turretEnergy(TOP) == 10,
+                            "Fire turret did not aim and spend one crystal: " + state + ", target removal=" + enemy.getRemovalReason());
                 }).thenExecuteAfter(59, () -> {
                     helper.assertTrue(foom.equipment().turretCooldown(TOP) == 120 && enemy.isOnFire()
                             && enemy.getHealth() <= 18, "The fire burst or its six-second cooldown did not complete");
@@ -269,7 +270,8 @@ public final class ElementalTurretChecks {
             helper.assertTrue(!ElementalTurretAttacks.canLift(splash)
                     && !ElementalTurretAttacks.canLift(boss), "Large entities and bosses must be excluded from lift");
             helper.startSequence().thenWaitUntil(() -> {
-                helper.assertTrue(small.hasEffect(Foom.BUBBLE_LIFT), "Water turret did not hit the small enemy");
+                helper.assertTrue(small.hasEffect(Foom.BUBBLE_LIFT), "Water turret did not hit the small enemy: "
+                        + foom.equipment().turretVisual(TOP) + ", target removal=" + small.getRemovalReason());
                 helper.assertTrue(small.isInWater() && small.getHealth() == 24 && splash.getHealth() == 24,
                         "Bubble did not apply 6 HP on contact and across the splash radius underwater");
                 helper.assertTrue(!splash.hasEffect(Foom.BUBBLE_LIFT) && ally.getHealth() == 30
@@ -363,6 +365,8 @@ public final class ElementalTurretChecks {
         slime.setPos(center.x, center.y - slime.getBbHeight() / 2, center.z);
         slime.setNoAi(true);
         slime.setNoGravity(true);
+        // The mock rider is not a level player and unrelated players can be far from this arena.
+        slime.setPersistenceRequired();
         slime.getAttribute(Attributes.MAX_HEALTH).setBaseValue(30);
         slime.setHealth(30);
         helper.getLevel().addFreshEntity(slime);

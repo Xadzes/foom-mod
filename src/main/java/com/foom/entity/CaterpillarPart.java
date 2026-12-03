@@ -67,7 +67,10 @@ final class CaterpillarPart extends PartEntity<Caterpillar> {
 
     @Override
     public InteractionResult interactAt(Player player, Vec3 hit, InteractionHand hand) {
-        return isActive() && getParent().getCargoModuleType(segment) == null
+        if (!isActive()) return InteractionResult.PASS;
+        InteractionResult bed = CaterpillarFurBed.interact(getParent(), segment, player, hand);
+        if (bed.consumesAction()) return bed;
+        return getParent().getCargoModuleType(segment) == null
                 ? CaterpillarInteractions.pet(getParent(), player, hand) : InteractionResult.PASS;
     }
 
@@ -80,6 +83,8 @@ final class CaterpillarPart extends PartEntity<Caterpillar> {
         if (result.consumesAction()) {
             return result;
         }
+        InteractionResult bed = CaterpillarFurBed.interact(getParent(), segment, player, hand);
+        if (bed.consumesAction()) return bed;
         return getParent().interact(player, hand);
     }
 

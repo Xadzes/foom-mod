@@ -97,7 +97,7 @@ public final class TradeCatalog extends SimpleJsonResourceReloadListener {
         }
         var stack = ItemStack.STRICT_CODEC.parse(RegistryOps.create(JsonOps.INSTANCE, registries),
                 GsonHelper.getAsJsonObject(object, "result")).getOrThrow(IllegalArgumentException::new);
-        if (stack.is(FoomEconomy.FOOM_COIN.get())) throw new IllegalArgumentException("Cannot sell Foom Coin");
+        if (stack.is(FoomEconomy.FOOM_COIN.get())) throw new IllegalArgumentException("Cannot sell Fumar");
         return new Offer(id, stack, price, category);
     }
 }

@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.LightTexture;
 
 final class CaterpillarOrganModel {
     private final ModelPart root;
+    private final ModelPart furBed = createFurBed();
 
     CaterpillarOrganModel(ModelPart root) {
         this.root = root;
@@ -105,6 +106,9 @@ final class CaterpillarOrganModel {
 
     void segment(PoseStack pose, VertexConsumer buffer, int light, int overlay, CaterpillarGenome genome,
                  int index, int count, int symbiontSegment, boolean top, boolean left, boolean right, CaterpillarMotion motion) {
+        if (index == count - 1 && genome.supports(FUR_BED)) {
+            furBed.getChild(top ? "rim" : "cushion").render(pose, buffer, light, overlay, 0xFFEAD8BE);
+        }
         if (genome.supports(ARMOR)) {
             if (!left) draw("armor_left", pose, buffer, light, overlay, 0xFF9E849F);
             if (!right) draw("armor_right", pose, buffer, light, overlay, 0xFFAE97AF);
@@ -157,6 +161,25 @@ final class CaterpillarOrganModel {
             draw("symbiont", pose, buffer, crystalLight, overlay, 0xFF54E7C1);
             pose.popPose();
         }
+    }
+
+    private static ModelPart createFurBed() {
+        var mesh = new MeshDefinition();
+        var rim = mesh.getRoot().addOrReplaceChild("rim", box(), PartPose.ZERO);
+        var cushion = mesh.getRoot().addOrReplaceChild("cushion", CubeListBuilder.create().texOffs(64, 37)
+                .addBox(-6.5F, 13.1F, -5.3F, 13.0F, 2.4F, 10.6F), PartPose.ZERO);
+        for (int side : new int[]{-1, 1}) {
+            for (int row = -1; row <= 1; row++) {
+                String name = "tuft_" + side + "_" + row;
+                CaterpillarTraitsModel.tuft(rim, name, side * 6.4F, 13.3F, row * 3.6F,
+                        row * 0.26F, -side * 0.62F, 3.4F);
+                CaterpillarTraitsModel.tuft(cushion, name, side * 5.2F, 13.9F, row * 3.6F,
+                        row * 0.24F, -side * 0.53F, 3.5F);
+            }
+        }
+        CaterpillarTraitsModel.tuft(cushion, "rear", -1.6F, 14.5F, -3.1F, -0.5F, 0.25F, 3.5F);
+        CaterpillarTraitsModel.tuft(cushion, "front", 1.1F, 14.6F, 2.9F, 0.35F, -0.19F, 3.4F);
+        return LayerDefinition.create(mesh, 128, 64).bakeRoot();
     }
 
     private void pair(String part, PoseStack pose, VertexConsumer buffer, int light, int overlay, int color) {

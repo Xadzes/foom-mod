@@ -26,6 +26,7 @@ import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.FittingMultiLineTextWidget;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -38,7 +39,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class GuideScreen extends Screen {
     private enum Page {
         HOME, FOOMS, DELIVERY, WORLD, HELP, UPGRADES, UPGRADES_2, MATERIALS, MINE, ANATOMY,
-        ASCENDED_ETHER, TURRETS, TURRET_COMPONENTS, TRADING
+        ASCENDED_ETHER, TURRETS, TURRET_COMPONENTS, TRADING,
+        BREEDING, BREEDING_PAIR, BREEDING_INHERITANCE, BREEDING_GROWTH
     }
 
     private final Deque<Page> previous = new ArrayDeque<>();
@@ -89,6 +91,7 @@ public final class GuideScreen extends Screen {
             case TURRET_COMPONENTS -> recipes("turret_components", "crystal_turret_from_components",
                     "fire_turret_from_components", "water_turret_from_components");
             case TRADING -> recipes("trading", "crystal_trade_terminal");
+            case BREEDING -> recipes("breeding", "life_bud");
             default -> List.of();
         };
         starterItems = page == Page.HOME ? GuideGear.starterItems() : List.of();
@@ -111,7 +114,30 @@ public final class GuideScreen extends Screen {
         if (page == Page.HOME) homeButtons();
         if (page == Page.MINE) deliveryButtons();
         if (page == Page.FOOMS) {
-            button(label("anatomy"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.ANATOMY));
+            int linkWidth = (innerWidth - 82) / 2;
+            button(label("anatomy"), contentX, footer, linkWidth, () -> go(Page.ANATOMY));
+            button(label("breeding_link"), contentX + linkWidth + 4, footer, linkWidth, () -> go(Page.BREEDING));
+        }
+        Page breedingNext = switch (page) {
+            case ANATOMY -> Page.BREEDING;
+            case BREEDING -> Page.BREEDING_PAIR;
+            case BREEDING_PAIR -> Page.BREEDING_INHERITANCE;
+            case BREEDING_INHERITANCE -> Page.BREEDING_GROWTH;
+            default -> null;
+        };
+        if (breedingNext != null) {
+            button(label(page == Page.ANATOMY ? "breeding_link" : pageKey(breedingNext)), contentX, footer,
+                    Math.min(innerWidth - 78, 160), () -> go(breedingNext));
+        }
+        if (hasBreedingText()) {
+            String key = pageKey(page);
+            Component text = label(key + ".1").copy().append("\n\n")
+                    .append(label(key + ".2")).append("\n\n").append(label(key + ".3"));
+            addTextPanel(text, top + 55, footer);
+        }
+        if (page == Page.TRADING) {
+            Component text = label("trading.coins").copy().append("\n\n").append(label("trading.master"));
+            addTextPanel(text, top + 117, footer);
         }
         if (page == Page.WORLD || page == Page.UPGRADES_2) {
             button(label("ascended_ether"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.ASCENDED_ETHER));
@@ -216,12 +242,13 @@ public final class GuideScreen extends Screen {
             paragraph(graphics, label("ascended_ether.crystal"), y + 6);
         } else if (page == Page.TRADING) {
             renderUpgradeRecipes(graphics, mouseX, mouseY);
-            y = paragraph(graphics, label("trading.master"), top + 117);
-            paragraph(graphics, label("trading.coins"), y + 6);
+        } else if (page == Page.BREEDING) {
+            renderUpgradeRecipes(graphics, mouseX, mouseY);
+            paragraph(graphics, label("breeding.foliage"), top + 117);
         } else if (page == Page.UPGRADES || page == Page.UPGRADES_2 || page == Page.MATERIALS
                 || page == Page.TURRETS || page == Page.TURRET_COMPONENTS) {
             renderUpgradeRecipes(graphics, mouseX, mouseY);
-        } else {
+        } else if (!hasBreedingText()) {
             for (int section = 1; section <= 3; section++) {
                 y = paragraph(graphics, label(pageKey(page) + "." + section), y) + 6;
             }
@@ -238,7 +265,7 @@ public final class GuideScreen extends Screen {
 
     private void renderUpgradeRecipes(GuiGraphics graphics, int mouseX, int mouseY) {
         hoveredRecipeItem = ItemStack.EMPTY;
-        String station = page == Page.MATERIALS || page == Page.ASCENDED_ETHER || page == Page.TRADING
+        String station = page == Page.MATERIALS || page == Page.ASCENDED_ETHER || page == Page.TRADING || page == Page.BREEDING
                 ? "crafting_station.vanilla" : "crafting_station.crystal";
         graphics.drawString(font, label(station), contentX, top + 52, GOLD, false);
         int firstY = top + 62;
@@ -314,6 +341,11 @@ public final class GuideScreen extends Screen {
 
     private record RecipeDisplay(ItemStack output, List<ItemStack> ingredients, String sourceKey) {}
 
+    private void addTextPanel(Component text, int y, int footer) {
+        addRenderableWidget(new FittingMultiLineTextWidget(contentX, y, innerWidth - 8,
+                Math.max(1, footer - y - 5), text, font).setColor(TEXT));
+    }
+
     private int paragraph(GuiGraphics graphics, Component text, int y) {
         for (var line : font.split(text, innerWidth)) {
             graphics.drawString(font, line, contentX, y, TEXT, false);
@@ -362,6 +394,10 @@ public final class GuideScreen extends Screen {
     }
 
     private static String pageKey(Page page) { return page.name().toLowerCase(Locale.ROOT); }
+
+    private boolean hasBreedingText() {
+        return page == Page.BREEDING_PAIR || page == Page.BREEDING_INHERITANCE || page == Page.BREEDING_GROWTH;
+    }
 
     private static void send(Action action, UUID contract) {
         PacketDistributor.sendToServer(new GuideNetwork.Request(action, contract));

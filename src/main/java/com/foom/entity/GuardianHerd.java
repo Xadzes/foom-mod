@@ -19,7 +19,7 @@ final class GuardianHerd {
         private int nextPath;
 
         Follow(BoneGuardianFoom guardian) {
-            this(guardian, guardian::leader);
+            this(guardian, () -> guardian.isTame() ? null : guardian.leader());
         }
 
         Follow(Caterpillar follower, Supplier<LivingEntity> anchor) {

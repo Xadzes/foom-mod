@@ -18,6 +18,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.Vec3;
 
 public final class CrystalNetworkData extends SavedData {
     private static final Factory<CrystalNetworkData> FACTORY =
@@ -85,6 +86,28 @@ public final class CrystalNetworkData extends SavedData {
 
     public Node station(ServerLevel level, BlockPos beacon) {
         return nodes.get(beacons.get(GlobalPos.of(level.dimension(), beacon)));
+    }
+
+    public Node nearestStation(ResourceKey<Level> dimension, Vec3 position, int radius) {
+        BlockPos center = BlockPos.containing(position);
+        Node nearest = null;
+        double best = (double) radius * radius;
+        for (int x = (center.getX() - radius) >> 4; x <= (center.getX() + radius) >> 4; x++) {
+            for (int z = (center.getZ() - radius) >> 4; z <= (center.getZ() + radius) >> 4; z++) {
+                var nearby = stationChunks.get(GlobalPos.of(dimension, new BlockPos(x, 0, z)));
+                if (nearby == null) continue;
+                for (BlockPos beacon : nearby) {
+                    double distance = position.distanceToSqr(Vec3.atCenterOf(beacon));
+                    if (distance > best) continue;
+                    Node candidate = nodes.get(beacons.get(GlobalPos.of(dimension, beacon)));
+                    if (nearest == null || distance < best || candidate.number() < nearest.number()) {
+                        nearest = candidate;
+                        best = distance;
+                    }
+                }
+            }
+        }
+        return nearest;
     }
 
     public boolean nearStation(ServerLevel level, BlockPos pos) {

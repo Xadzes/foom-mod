@@ -64,6 +64,7 @@ public final class FoomEconomy {
     public static final DeferredItem<Item> FOOM_CRYSTAL = ITEMS.registerSimpleItem("foom_crystal");
     public static final DeferredItem<Item> FOOM_COIN = ITEMS.registerSimpleItem("foom_coin", new Item.Properties().stacksTo(64));
     public static final DeferredItem<Item> LIVING_FOLIAGE = ITEMS.registerSimpleItem("living_foliage");
+    public static final DeferredItem<Item> LIFE_BUD = ITEMS.registerSimpleItem("life_bud", new Item.Properties().stacksTo(64));
     public static final DeferredItem<Item> AETHER_FEATHER = ITEMS.registerSimpleItem("aether_feather");
     public static final DeferredItem<Item> CRYSTAL_CORE = ITEMS.registerSimpleItem("crystal_core");
     public static final DeferredItem<Item> TURRET_MOUNT = ITEMS.registerSimpleItem("turret_mount");

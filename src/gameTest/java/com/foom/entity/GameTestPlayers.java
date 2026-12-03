@@ -13,10 +13,10 @@ import net.minecraft.world.level.GameType;
 import net.neoforged.neoforge.network.connection.ConnectionType;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
-final class GameTestPlayers {
+public final class GameTestPlayers {
     private GameTestPlayers() {}
 
-    static ServerPlayer join(GameTestHelper helper, GameType gameMode) {
+    public static ServerPlayer join(GameTestHelper helper, GameType gameMode) {
         var level = helper.getLevel();
         var profile = new GameProfile(UUID.randomUUID(), "test-mock-player");
         var client = ClientInformation.createDefault();

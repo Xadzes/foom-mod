@@ -49,6 +49,7 @@ final class ContractSavedData extends SavedData {
 
     final Map<UUID, Progress> players = new HashMap<>();
     final ContractGenerator discovery = new ContractGenerator();
+    final ContractRecipientApproach approach = new ContractRecipientApproach();
     final Map<UUID, BlockPos> networkWaiting = new HashMap<>();
     final Map<UUID, BlockPos> guideWaiting = new HashMap<>();
     final ContractVillageDirectory villages = new ContractVillageDirectory();

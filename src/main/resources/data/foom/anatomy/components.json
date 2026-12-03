@@ -20,6 +20,7 @@
     {"id": "CAMOUFLAGE", "ability": "CAMOUFLAGE", "weight": 9, "legacy_bit": 9},
     {"id": "SPRING_LEGS", "ability": "SPRING_LEGS", "weight": 8, "legacy_bit": 10},
     {"id": "SYMBIONT", "ability": "SYMBIONT", "weight": 5, "legacy_bit": 11},
+    {"id": "FUR_BED", "ability": "FUR_BED", "weight": 8},
     {"id": "WINGS", "ability": "WINGS", "legacy_bit": 12}
   ]
 }

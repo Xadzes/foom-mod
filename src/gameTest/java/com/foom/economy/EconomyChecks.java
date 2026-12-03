@@ -52,6 +52,31 @@ public final class EconomyChecks {
     private static final String TEMPLATE = "caterpillar_check";
 
     @GameTest(template = TEMPLATE)
+    public static void lifeBudCraftsAtVanillaWorkbenchAndAppearsInCreativeTab(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var recipes = level.getRecipeManager();
+        var foliage = new ItemStack(FoomEconomy.LIVING_FOLIAGE.get());
+        var crystal = new ItemStack(Foom.SMALL_MAGIC_CRYSTAL.get());
+        var empty = ItemStack.EMPTY;
+        var input = CraftingInput.of(3, 3, List.of(empty, foliage, empty, foliage, crystal, foliage, empty, foliage, empty));
+        var id = FoomEconomy.id("life_bud");
+        var recipe = recipes.getRecipeFor(RecipeType.CRAFTING, input, level);
+        helper.assertTrue(recipe.isPresent() && recipe.get().id().equals(id), "The cross did not match the Life Bud recipe");
+        var result = recipe.orElseThrow().value().assemble(input, level.registryAccess());
+        helper.assertTrue(result.is(FoomEconomy.LIFE_BUD.get()) && result.getCount() == 1 && result.getMaxStackSize() == 64,
+                "The Life Bud recipe produced the wrong item, count or stack size");
+        var incomplete = CraftingInput.of(3, 3, List.of(empty, foliage, empty, foliage, crystal, foliage, empty, empty, empty));
+        var offCenter = CraftingInput.of(3, 3, List.of(empty, crystal, empty, foliage, foliage, foliage, empty, foliage, empty));
+        helper.assertTrue(!recipe.get().value().matches(incomplete, level) && !recipe.get().value().matches(offCenter, level),
+                "Life Bud accepted missing foliage or an off-center crystal");
+        CreativeModeTabs.tryRebuildTabContents(level.enabledFeatures(), false, level.registryAccess());
+        var tab = BuiltInRegistries.CREATIVE_MODE_TAB.get(FoomEconomy.id("foom"));
+        helper.assertTrue(tab.getDisplayItems().stream().anyMatch(stack -> stack.is(FoomEconomy.LIFE_BUD.get())),
+                "Life Bud is missing from the FOOM creative tab");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
     public static void recipesAreIsolatedAndWorkbenchConsumesOnlyOneCraft(GameTestHelper helper) {
         var level = helper.getLevel();
         var manager = level.getRecipeManager();

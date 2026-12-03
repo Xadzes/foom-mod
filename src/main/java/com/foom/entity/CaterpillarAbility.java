@@ -14,6 +14,7 @@ public enum CaterpillarAbility {
     CAMOUFLAGE(0),
     SPRING_LEGS(160),
     SYMBIONT(200),
+    FUR_BED(0),
     WINGS(0);
 
     private final int interval;

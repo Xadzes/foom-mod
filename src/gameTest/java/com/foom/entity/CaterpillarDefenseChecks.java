@@ -56,11 +56,40 @@ public final class CaterpillarDefenseChecks {
             });
             helper.runAfterDelay(50, () -> {
                 mount.defense().tick(helper.getLevel());
-                helper.assertTrue(!mount.areHornsCharged() && mount.saveWithoutId(new CompoundTag()).getInt("DefenseCooldown") == 50,
-                        "Stinger did not release after 50 ticks");
+                var volley = helper.getLevel().getEntitiesOfClass(CrystallixShard.class,
+                        mount.getBoundingBox().inflate(10), shard -> shard.getOwner() == mount);
+                helper.assertTrue(!mount.areHornsCharged() && volley.size() == 5
+                        && volley.stream().map(CrystallixShard::getDeltaMovement).distinct().count() == 5
+                        && mount.saveWithoutId(new CompoundTag()).getInt("DefenseCooldown") == 25,
+                        "Tamed guardian did not release five spread shards with a 25-tick cooldown");
                 helper.succeed();
             });
         });
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void tamedGuardianFollowsAndDefendsOwnerInMelee(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var guardian = helper.spawn(Foom.BONE_GUARDIAN_FOOM.get(), 2, 1, 4);
+        keepStill(guardian);
+        var owner = GameTestPlayers.join(helper, GameType.SURVIVAL);
+        try {
+            guardian.tame(owner);
+            owner.setPos(guardian.position().add(7, 0, 0));
+            helper.assertTrue(new CaterpillarFollowOwner.GoalImpl(guardian).canUse(), "Guardian did not follow its owner");
+            guardian.setOrderedToSit(true);
+            helper.assertTrue(!new CaterpillarFollowOwner.GoalImpl(guardian).canUse(), "Sitting guardian followed its owner");
+            guardian.setOrderedToSit(false);
+            var zombie = helper.spawn(EntityType.ZOMBIE, 4, 1, 4);
+            keepStill(zombie);
+            zombie.setTarget(owner);
+            guardian.defense().tick(level);
+            helper.assertTrue(zombie.getHealth() < zombie.getMaxHealth() && !guardian.areHornsCharged(),
+                    "Guardian did not defend its owner with a melee hit");
+            helper.succeed();
+        } finally {
+            level.getServer().getPlayerList().remove(owner);
+        }
     }
 
     @GameTest(template = TEMPLATE, timeoutTicks = 60)

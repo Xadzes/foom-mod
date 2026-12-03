@@ -26,9 +26,10 @@ final class CaterpillarInheritance {
     static InteractionResult feed(Caterpillar foom, Player player, InteractionHand hand) {
         var stack = player.getItemInHand(hand);
         boolean client = foom.level().isClientSide();
-        if (!player.isSecondaryUseActive() || player.isSpectator() || !foom.isOwner(player)
-                || !stack.is(FoomEconomy.LIVING_FOLIAGE.get()) || !eligible(foom)
-                || !client && !foom.canFallInLove()) return InteractionResult.PASS;
+        if (!stack.is(FoomEconomy.LIFE_BUD.get()) || player.isSpectator() || !foom.isOwner(player)
+                || !player.isSecondaryUseActive() || !eligible(foom) || !client && !foom.canFallInLove()) {
+            return InteractionResult.PASS;
+        }
         if (!client) {
             stack.consume(1, player);
             foom.setInLove(player);

@@ -76,7 +76,7 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
         super.render(graphics, mouseX, mouseY, partialTick);
         int index = productAt(mouseX, mouseY);
         if (index >= 0) graphics.renderTooltip(font, goods.get(index).result(), mouseX, mouseY);
-        else if (inside(mouseX, mouseY, WIDTH - 53, 8, 18, 18)) graphics.renderTooltip(font, coin, mouseX, mouseY);
+        else if (inside(mouseX, mouseY, balanceIconX(), 8, 18, 18)) graphics.renderTooltip(font, coin, mouseX, mouseY);
     }
 
     @Override
@@ -92,8 +92,9 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         graphics.drawString(font, title, 10, 12, INK, false);
-        graphics.renderItem(coin, WIDTH - 53, 8);
-        graphics.drawString(font, Integer.toString(menu.balance()), WIDTH - 34, 12, INK, false);
+        int iconX = balanceIconX();
+        graphics.renderItem(coin, iconX, 8);
+        graphics.drawString(font, text("price", menu.balance()), iconX + 19, 12, INK, false);
         for (int row = 0; row < CATEGORY_ROWS && firstCategory + row < categories.size(); row++) {
             String key = categories.get(firstCategory + row);
             int y = LIST_Y + 2 + row * 19;
@@ -144,6 +145,10 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
             return Enchantment.getFullname(enchantment.getKey(), enchantment.getIntValue());
         }
         return stack.getHoverName();
+    }
+
+    private int balanceIconX() {
+        return WIDTH - 29 - font.width(text("price", menu.balance()));
     }
 
     private static Component text(String key, Object... args) {

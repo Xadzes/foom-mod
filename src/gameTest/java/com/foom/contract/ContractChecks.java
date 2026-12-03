@@ -8,6 +8,9 @@ import com.foom.crystal.CrystalRegistry;
 import com.foom.world.VillageStationPiece;
 
 import com.foom.Foom;
+import com.foom.entity.GameTestPlayers;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import com.foom.contract.CargoContract.Status;
 import com.foom.contract.ContractNetwork.Marker;
 import com.foom.entity.Caterpillar;
@@ -832,6 +835,40 @@ public final class ContractChecks {
     }
 
     @GameTest(template = TEMPLATE)
+    public static void settlementAnnouncementUsesCurrentNameAndArrivalHysteresis(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var position = helper.absolutePos(new BlockPos(4, 180, 4));
+        var beacon = new CrystalBeacon(position, CrystalRegistry.BEACON.get().defaultBlockState());
+        beacon.setStation(position.offset(17, 0, 17), "plains");
+        var registry = CrystalNetworkData.get(level);
+        registry.activate(level, beacon);
+        try {
+            var station = registry.station(level, position);
+            var player = new TestPlayer(helper);
+            var visit = new CrystalStationAnnouncements.Visit();
+            var center = net.minecraft.world.phys.Vec3.atCenterOf(position);
+            player.setPos(center.add(60.01, 0, 0));
+            helper.assertTrue(visit.arrival(player) == null, "Station announced outside 60 blocks");
+            registry.rename(station.id(), "Переименованное");
+            player.setPos(center.add(60, 0, 0));
+            var arrival = visit.arrival(player);
+            helper.assertTrue(arrival != null && arrival.number() == station.number()
+                    && arrival.name().equals("Переименованное"), "Announcement lost the station number or current name");
+            player.setPos(center.add(120, 0, 0));
+            visit.arrival(player);
+            player.setPos(center);
+            helper.assertTrue(visit.arrival(player) == null, "Station announced again after a departure of exactly 120 blocks");
+            player.setPos(center.add(120.01, 0, 0));
+            visit.arrival(player);
+            player.setPos(center);
+            helper.assertTrue(visit.arrival(player) != null, "Return after a departure beyond 120 blocks did not announce");
+            helper.succeed();
+        } finally {
+            registry.deactivate(level, position);
+        }
+    }
+
+    @GameTest(template = TEMPLATE)
     public static void stationDeliveryRejectsOtherNodesAndConsumesCargoOnce(GameTestHelper helper) {
         Setup setup = setup(helper);
         var level = helper.getLevel();
@@ -861,6 +898,86 @@ public final class ContractChecks {
         });
     }
 
+    @GameTest(template = TEMPLATE, timeoutTicks = 160)
+    public static void recipientApproachesOnlyTheCourierAndYieldsToDanger(GameTestHelper helper) {
+        var recipient = villager(helper, 6, VillagerProfession.FARMER);
+        var owner = GameTestPlayers.join(helper, net.minecraft.world.level.GameType.SURVIVAL);
+        var stranger = GameTestPlayers.join(helper, net.minecraft.world.level.GameType.SURVIVAL);
+        var data = ContractSavedData.get(owner.server);
+        var progress = data.players.get(owner.getUUID());
+        var contract = createContract(owner, recipient);
+        progress.contract = contract;
+        ContractManager.accept(data, contract);
+        var mount = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 7);
+        mount.tame(owner);
+        mount.setNoAi(true);
+        var approach = data.approach;
+        var target = helper.absoluteVec(new net.minecraft.world.phys.Vec3(1.5, 1, 4.5));
+        recipient.setNoAi(false);
+        owner.setPos(target);
+        var address = new Address(0, Point.TOP);
+        helper.assertTrue(mount.equipment().install(owner, address, new ItemStack(Foom.CARGO_MODULE.get())),
+                "Could not install the cargo module");
+        contract.berth = new CargoContract.Berth(mount.getUUID(), helper.getLevel().dimension().location(), 0);
+        approach.tick(owner, contract);
+        helper.assertTrue(!approach.assigned(contract, recipient), "Recipient followed before cargo was loaded");
+        helper.assertTrue(mount.setContractCargo(0, SealedCargo.seal(contract)), "Could not load cargo");
+        stranger.setPos(recipient.position().add(0, 0, 4));
+        approach.tick(stranger, contract);
+        helper.assertTrue(!approach.assigned(contract, recipient), "Recipient followed another player");
+        approach.tick(owner, contract);
+        helper.assertTrue(approach.assigned(contract, recipient), "Recipient did not select the courier");
+        helper.assertTrue(recipient.getBrain().getMemory(MemoryModuleType.WALK_TARGET).orElseThrow().getTarget()
+                .currentBlockPosition().equals(owner.blockPosition()), "Wrong walking target");
+
+        var other = villager(helper, 8, VillagerProfession.FARMER);
+        helper.assertTrue(!approach.assigned(contract, other), "Unrelated villager followed the courier");
+        var initial = recipient.position();
+        helper.startSequence().thenWaitUntil(() -> {
+            owner.tickCount++;
+            approach.tick(owner, contract);
+            helper.assertTrue(recipient.distanceToSqr(owner) <= 9 && recipient.position().distanceToSqr(initial) > 1,
+                    "Recipient has not walked to within three blocks");
+        }).thenExecute(() -> {
+            helper.assertTrue(recipient.getNavigation().isDone(), "Recipient kept walking during handoff");
+            owner.setItemInHand(HAND, new ItemStack(Items.SADDLE));
+            mount.mobInteract(owner, HAND);
+            owner.setPos(mount.position());
+            helper.assertTrue(owner.startRiding(mount), "Could not mount the courier");
+            mount.setPos(recipient.position().add(0, 0, 5));
+            owner.tickCount += 10;
+            approach.tick(owner, contract);
+            // The villager can refresh its brain while walking if its profession changes.
+            var memory = recipient.getBrain();
+            helper.assertTrue(memory.getMemory(MemoryModuleType.WALK_TARGET)
+                    .filter(walk -> walk.getTarget().currentBlockPosition().equals(mount.blockPosition())).isPresent(),
+                    "Mounted route did not target the foom");
+
+            var threat = EntityType.ZOMBIE.create(helper.getLevel());
+            memory.setMemory(MemoryModuleType.NEAREST_HOSTILE, threat);
+            var flee = new WalkTarget(recipient.blockPosition().west(5), 1.0F, 0);
+            memory.setMemory(MemoryModuleType.WALK_TARGET, flee);
+            approach.tick(owner, contract);
+            helper.assertTrue(memory.getMemory(MemoryModuleType.WALK_TARGET).orElse(null) == flee, "Recipient lost its escape route");
+            memory.eraseMemory(MemoryModuleType.NEAREST_HOSTILE);
+
+            mount.setPos(recipient.position().add(26, 0, 0));
+            owner.setPos(mount.position());
+            approach.tick(owner, contract);
+            helper.assertTrue(!approach.assigned(contract, recipient), "Recipient followed past 25 blocks");
+            mount.setPos(recipient.position().add(3, 0, 0));
+            owner.setPos(mount.position());
+            owner.tickCount += 10 - owner.tickCount % 10;
+            approach.tick(owner, contract);
+            helper.assertTrue(approach.assigned(contract, recipient)
+                    && ContractManager.deliver(owner, recipient, data, progress)
+                    && !approach.assigned(contract, recipient), "Delivery did not end the approach");
+            owner.stopRiding();
+            owner.server.getPlayerList().remove(owner);
+            owner.server.getPlayerList().remove(stranger);
+        }).thenSucceed();
+    }
+
     private static Setup setup(GameTestHelper helper) {
         for (int x = 0; x < 10; x++) {
             for (int z = 0; z < 10; z++) {
@@ -881,7 +998,7 @@ public final class ContractChecks {
         return new Setup(player, data, progress, contract, recipient, mount);
     }
 
-    private static CargoContract createContract(TestPlayer player, Villager recipient) {
+    private static CargoContract createContract(ServerPlayer player, Villager recipient) {
         return new CargoContract(UUID.randomUUID(), player.getUUID(), UUID.randomUUID(), recipient.getUUID(),
                 BlockPos.ZERO, new BlockPos(480, 0, 0), CargoContract.Goods.WHEAT, "farmer", 12, 19);
     }
