@@ -18,14 +18,19 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -94,13 +99,17 @@ public final class TradeChecks {
     public static void terminalSellsBooksAndRejectsRemovedBlock(GameTestHelper helper) {
         var level = helper.getLevel();
         var pos = helper.absolutePos(new net.minecraft.core.BlockPos(4, 1, 4));
-        var terminal = FoomEconomy.CRYSTAL_TRADE_TERMINAL.get().defaultBlockState();
-        level.setBlockAndUpdate(pos, terminal);
+        var terminal = FoomEconomy.CRYSTAL_TRADE_TERMINAL.get();
+        terminal.placeAt(level, pos, Direction.NORTH, 3);
         var player = new ShopPlayer(helper);
         player.setPos(Vec3.atBottomCenterOf(pos.north(2)));
         var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.NORTH, pos, false);
-        helper.assertTrue(terminal.useWithoutItem(level, player, hit).consumesAction()
+        helper.assertTrue(level.getBlockState(pos).useWithoutItem(level, player, hit).consumesAction()
                 && player.containerMenu instanceof TradeMenu, "Terminal did not open its own shop");
+        player.containerMenu = player.inventoryMenu;
+        var upperHit = new BlockHitResult(Vec3.atCenterOf(pos.above()), Direction.NORTH, pos.above(), false);
+        helper.assertTrue(level.getBlockState(pos.above()).useWithoutItem(level, player, upperHit).consumesAction()
+                && player.containerMenu instanceof TradeMenu, "Upper half did not open the terminal shop");
         var offers = TradeCatalog.offers(level.getServer(), TradeCatalog.Shop.MARKET);
         helper.assertTrue(offers.size() == 22 && level.getRecipeManager().byKey(FoomEconomy.id("crystal_trade_terminal")).isPresent(),
                 "Missing vanilla stock or terminal recipe");
@@ -132,6 +141,49 @@ public final class TradeChecks {
                     == TradePurchase.Result.UNAVAILABLE, "Removed terminal still sold items");
             helper.succeed();
         });
+    }
+
+    @GameTest(template = "caterpillar_check")
+    public static void terminalPlacementAndBreakingKeepOneCompleteBlock(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new net.minecraft.core.BlockPos(4, 1, 4));
+        var player = new ShopPlayer(helper);
+        var item = FoomEconomy.CRYSTAL_TRADE_TERMINAL_ITEM.get();
+        player.setPos(Vec3.atBottomCenterOf(pos.west(2)));
+        player.setYRot(-90);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item, 2));
+        level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(pos.above(), Blocks.STONE.defaultBlockState());
+        var hit = new BlockHitResult(Vec3.atBottomCenterOf(pos), Direction.UP, pos.below(), false);
+        var use = new UseOnContext(player, InteractionHand.MAIN_HAND, hit);
+        helper.assertTrue(!item.useOn(use).consumesAction() && level.getBlockState(pos).isAir()
+                && level.getBlockState(pos.above()).is(Blocks.STONE), "Placement overwrote a blocked upper cell");
+        level.setBlockAndUpdate(pos.above(), Blocks.AIR.defaultBlockState());
+
+        for (var broken : new net.minecraft.core.BlockPos[]{pos.above(), pos}) {
+            helper.assertTrue(item.useOn(use).consumesAction(), "Terminal item did not place");
+            var lower = level.getBlockState(pos);
+            var upper = level.getBlockState(pos.above());
+            helper.assertTrue(lower.is(FoomEconomy.CRYSTAL_TRADE_TERMINAL.get())
+                    && lower.getValue(BlockStateProperties.HORIZONTAL_FACING) == Direction.WEST
+                    && lower.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER
+                    && upper == lower.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER)
+                    && lower.getLightEmission() == 12 && upper.getLightEmission() == 12,
+                    "Terminal has mismatched parts, facing or light");
+            var shape = upper.getCollisionShape(level, pos.above());
+            helper.assertTrue(!shape.isEmpty() && shape.max(Direction.Axis.Y) == 1
+                    && !upper.getShape(level, pos.above()).isEmpty(), "Upper terminal lost collision or selection");
+
+            level.destroyBlock(broken, true);
+            helper.assertTrue(level.getBlockState(pos).isAir() && level.getBlockState(pos.above()).isAir(),
+                    "Breaking a half left part of the terminal behind");
+            var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(2),
+                    entity -> entity.getItem().is(item));
+            helper.assertTrue(drops.stream().mapToInt(drop -> drop.getItem().getCount()).sum() == 1,
+                    "Breaking a half must drop one terminal");
+            drops.forEach(ItemEntity::discard);
+        }
+        helper.succeed();
     }
 
     @GameTest(template = "caterpillar_check")

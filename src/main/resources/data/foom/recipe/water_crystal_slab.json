@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "elemental_crystal_slab",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": {
+      "item": "foom:water_crystal_bricks"
+    }
+  },
+  "result": {
+    "id": "foom:water_crystal_slab",
+    "count": 6
+  }
+}

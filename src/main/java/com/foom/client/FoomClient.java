@@ -3,7 +3,9 @@ package com.foom.client;
 import com.foom.Foom;
 import com.foom.FoomSounds;
 import com.foom.economy.FoomEconomy;
+import net.minecraft.client.renderer.entity.VillagerRenderer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -58,6 +60,13 @@ public final class FoomClient {
         event.register(Foom.CARGO_MENU.get(), CargoScreen::new);
         event.register(Foom.EQUIPMENT_MENU.get(), EquipmentScreen::new);
         event.register(Foom.TURRET_MENU.get(), TurretScreen::new);
+    }
+
+    @SubscribeEvent
+    public static void addVillagerLayers(EntityRenderersEvent.AddLayers event) {
+        if (event.getRenderer(EntityType.VILLAGER) instanceof VillagerRenderer renderer) {
+            renderer.addLayer(new FoomMasterAccessoriesLayer(renderer, event.getContext().getResourceManager()));
+        }
     }
 
     @SubscribeEvent

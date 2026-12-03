@@ -2,6 +2,7 @@ package com.foom.crystal;
 
 import com.foom.Foom;
 import com.foom.world.VillageStationPiece;
+import java.util.List;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -46,6 +47,10 @@ public final class CrystalRegistry {
     public static final DeferredItem<Item> WATER_CRYSTAL = ITEMS.registerSimpleItem("water_crystal");
     public static final DeferredItem<Item> WATER_CORE = ITEMS.registerSimpleItem("water_core");
 
+    private static final List<DeferredItem<BlockItem>> ETHER_BUILDING = CrystalBuildingBlocks.registerFamily("ether", BLOCKS, ITEMS);
+    private static final List<DeferredItem<BlockItem>> FIRE_BUILDING = CrystalBuildingBlocks.registerFamily("fire", BLOCKS, ITEMS);
+    private static final List<DeferredItem<BlockItem>> WATER_BUILDING = CrystalBuildingBlocks.registerFamily("water", BLOCKS, ITEMS);
+
     public static final DeferredBlock<CrystalBeaconBlock> BEACON = BLOCKS.register("crystal_beacon",
             () -> new CrystalBeaconBlock(BlockBehaviour.Properties.of().strength(3.0F).noOcclusion()
                     .lightLevel(state -> 10).sound(SoundType.AMETHYST)));
@@ -56,6 +61,18 @@ public final class CrystalRegistry {
             PIECES.register("foom_station", () -> (StructurePieceType.ContextlessType) VillageStationPiece::new);
 
     private CrystalRegistry() {}
+
+    public static List<Item> creativeElementalItems() {
+        var items = new java.util.ArrayList<Item>();
+        items.addAll(List.of(ETHER_CLUSTER_ITEM.get(), ETHER_CRYSTAL.get(), ETHER_CORE.get(),
+                ASCENDED_ETHER_CLUSTER_ITEM.get(), ASCENDED_ETHER_CRYSTAL.get(), ASCENDED_ETHER_CORE.get()));
+        ETHER_BUILDING.forEach(item -> items.add(item.get()));
+        items.addAll(List.of(FIRE_CRYSTAL.get(), FIRE_CORE.get(), FIRE_CLUSTER_ITEM.get()));
+        FIRE_BUILDING.forEach(item -> items.add(item.get()));
+        items.addAll(List.of(WATER_CLUSTER_ITEM.get(), WATER_CRYSTAL.get(), WATER_CORE.get()));
+        WATER_BUILDING.forEach(item -> items.add(item.get()));
+        return List.copyOf(items);
+    }
 
     public static void register(IEventBus bus) {
         BLOCKS.register(bus);

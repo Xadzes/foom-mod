@@ -1,0 +1,23 @@
+{
+  "replace": false,
+  "values": [
+    "foom:ether_crystal_block",
+    "foom:cut_ether_crystal",
+    "foom:ether_crystal_bricks",
+    "foom:ether_crystal_slab",
+    "foom:ether_crystal_stairs",
+    "foom:ether_crystal_pillar",
+    "foom:fire_crystal_block",
+    "foom:cut_fire_crystal",
+    "foom:fire_crystal_bricks",
+    "foom:fire_crystal_slab",
+    "foom:fire_crystal_stairs",
+    "foom:fire_crystal_pillar",
+    "foom:water_crystal_block",
+    "foom:cut_water_crystal",
+    "foom:water_crystal_bricks",
+    "foom:water_crystal_slab",
+    "foom:water_crystal_stairs",
+    "foom:water_crystal_pillar"
+  ]
+}

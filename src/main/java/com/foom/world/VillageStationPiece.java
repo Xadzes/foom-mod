@@ -4,6 +4,7 @@ import com.foom.crystal.CrystalBeacon;
 import com.foom.crystal.CrystalRegistry;
 import com.foom.economy.FoomEconomy;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
@@ -149,12 +150,15 @@ public final class VillageStationPiece extends StructurePiece {
             put(level, limit, center.offset(x, 4, 3), palette.roof);
             put(level, limit, center.offset(x, 4, 2), palette.roof);
         }
-        put(level, limit, center.offset(-2, 1, 2), Blocks.CYAN_STAINED_GLASS);
+        BlockPos terminal = center.offset(-2, 1, 2);
+        if (limit.isInside(terminal) && limit.isInside(terminal.above())) {
+            FoomEconomy.CRYSTAL_TRADE_TERMINAL.get().placeAt(level, terminal, Direction.NORTH, Block.UPDATE_CLIENTS);
+        }
         put(level, limit, center.offset(2, 1, 2), FoomEconomy.CRYSTAL_WORKBENCH.get());
 
         BlockPos beacon = center.above();
-        if (limit.isInside(beacon) && !level.getBlockState(beacon).is(CrystalRegistry.BEACON.get())) {
-            put(level, limit, beacon, CrystalRegistry.BEACON.get());
+        if (limit.isInside(beacon) && limit.isInside(beacon.above())
+                && CrystalRegistry.BEACON.get().placeAt(level, beacon, Block.UPDATE_CLIENTS)) {
             if (level.getBlockEntity(beacon) instanceof CrystalBeacon blockEntity) {
                 blockEntity.setStation(village, style);
             }

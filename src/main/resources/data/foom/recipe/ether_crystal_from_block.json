@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "elemental_crystal_from_block",
+  "ingredients": [
+    {
+      "item": "foom:ether_crystal_block"
+    }
+  ],
+  "result": {
+    "id": "foom:ether_crystal",
+    "count": 9
+  }
+}

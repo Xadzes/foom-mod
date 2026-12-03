@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "foom:cut_ether_crystal"
+  },
+  "result": {
+    "id": "foom:ether_crystal_bricks",
+    "count": 1
+  }
+}

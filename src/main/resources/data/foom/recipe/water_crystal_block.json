@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "elemental_crystal_block",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "item": "foom:water_crystal"
+    }
+  },
+  "result": {
+    "id": "foom:water_crystal_block",
+    "count": 1
+  }
+}

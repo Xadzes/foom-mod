@@ -1,0 +1,28 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_material": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "foom:ether_crystal_bricks"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_material"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "foom:ether_crystal_slab",
+      "foom:ether_crystal_stairs",
+      "foom:ether_crystal_slab_from_stonecutting",
+      "foom:ether_crystal_stairs_from_stonecutting"
+    ]
+  }
+}

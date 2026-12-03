@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "elemental_crystal_bricks",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": {
+      "item": "foom:cut_fire_crystal"
+    }
+  },
+  "result": {
+    "id": "foom:fire_crystal_bricks",
+    "count": 4
+  }
+}

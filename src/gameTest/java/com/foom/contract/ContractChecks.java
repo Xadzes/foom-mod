@@ -3,6 +3,7 @@ package com.foom.contract;
 import com.foom.economy.FoomEconomy;
 import com.foom.economy.FoomMaster;
 import com.foom.crystal.CrystalBeacon;
+import com.foom.crystal.CrystalBeaconBlock;
 import com.foom.crystal.CrystalNetworkData;
 import com.foom.crystal.CrystalRegistry;
 import com.foom.world.VillageStationPiece;
@@ -32,6 +33,7 @@ import java.util.Map;
 import java.util.OptionalInt;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -52,7 +54,13 @@ import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -782,7 +790,6 @@ public final class ContractChecks {
     @GameTest(template = TEMPLATE, timeoutTicks = 120)
     public static void crystalBeaconRegistersAndKeepsOneWorkingMaster(GameTestHelper helper) {
         var level = helper.getLevel();
-        helper.setBlock(4, 1, 4, CrystalRegistry.BEACON.get());
         helper.setBlock(6, 1, 6, FoomEconomy.CRYSTAL_WORKBENCH.get());
         for (int x = 2; x <= 6; x++) {
             for (int z = 2; z <= 6; z++) {
@@ -790,6 +797,7 @@ public final class ContractChecks {
             }
         }
         BlockPos position = helper.absolutePos(new BlockPos(4, 1, 4));
+        helper.assertTrue(CrystalRegistry.BEACON.get().placeAt(level, position, 2), "Station beacon could not be placed");
         BlockPos village = new ChunkPos(position).getMiddleBlockPosition(0);
         CrystalBeacon beacon = (CrystalBeacon) level.getBlockEntity(position);
         beacon.setStation(village, "plains");
@@ -829,9 +837,51 @@ public final class ContractChecks {
                 helper.assertTrue(progress.stationOffer == null, "An invented route was accepted");
                 CrystalNetwork.handle(player, new CrystalNetwork.Request(position, CrystalNetwork.Action.CONTRACTS, offer.villageId));
                 helper.assertTrue(offer.id.equals(progress.stationOffer), "A real board route did not acquire station authorization");
+                level.destroyBlock(position.above(), false);
+                var removed = registry.station(level, position);
+                helper.assertTrue(removed == null || !removed.activated(), "Breaking the apex left the station active");
                 helper.succeed();
             });
         });
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void tallCrystalBeaconPlacementAndDrops(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos base = helper.absolutePos(new BlockPos(4, 1, 4));
+        BlockPos top = base.above();
+        var player = new TestPlayer(helper);
+        player.setPos(Vec3.atBottomCenterOf(base.west(2)));
+        var item = CrystalRegistry.BEACON_ITEM.get();
+        player.setItemInHand(HAND, new ItemStack(item, 2));
+        level.setBlockAndUpdate(base.below(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(top, Blocks.STONE.defaultBlockState());
+        var hit = new BlockHitResult(Vec3.atBottomCenterOf(base), Direction.UP, base.below(), false);
+        var use = new UseOnContext(player, HAND, hit);
+        helper.assertTrue(!item.useOn(use).consumesAction() && level.getBlockState(base).isAir()
+                && level.getBlockState(top).is(Blocks.STONE) && player.getItemInHand(HAND).getCount() == 2,
+                "Blocked apex consumed the item or replaced a block");
+        level.setBlockAndUpdate(top, Blocks.AIR.defaultBlockState());
+
+        for (BlockPos broken : List.of(base, top)) {
+            helper.assertTrue(item.useOn(use).consumesAction(), "Beacon item did not place");
+            var upper = level.getBlockState(top);
+            helper.assertTrue(upper == CrystalRegistry.BEACON.get().defaultBlockState()
+                    .setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER)
+                    && level.getBlockEntity(base) instanceof CrystalBeacon && level.getBlockEntity(top) == null,
+                    "Beacon did not form two halves with a single block entity");
+            helper.assertTrue(upper.getCollisionShape(level, top).max(Direction.Axis.Y) == CrystalBeaconBlock.CRYSTAL_TOP - 1,
+                    "Upper collision did not reach the apex");
+
+            level.destroyBlock(broken, true);
+            helper.assertTrue(level.getBlockState(base).isAir() && level.getBlockState(top).isAir(),
+                    "Breaking a half left a dangling part");
+            var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(base).inflate(2), entity -> entity.getItem().is(item));
+            helper.assertTrue(drops.stream().mapToInt(drop -> drop.getItem().getCount()).sum() == 1,
+                    "Breaking one half must drop one beacon");
+            drops.forEach(ItemEntity::discard);
+        }
+        helper.succeed();
     }
 
     @GameTest(template = TEMPLATE)

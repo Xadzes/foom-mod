@@ -21,7 +21,6 @@ import com.foom.menu.EquipmentMenu;
 import com.foom.menu.TurretMenu;
 import com.foom.world.ClusterWorldgenConfig;
 import com.foom.world.CrystalClusterWorldgen;
-import java.util.List;
 import java.util.Map;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -70,13 +69,7 @@ public final class Foom {
                     .icon(() -> new ItemStack(FoomEconomy.FOOM_CRYSTAL.get()))
                     .displayItems((parameters, output) -> {
                         var legacyOre = FoomEconomy.FOOM_CRYSTAL_ORE_ITEM.get();
-                        var elementalItems = List.of(CrystalRegistry.ETHER_CLUSTER_ITEM.get(),
-                                CrystalRegistry.ETHER_CRYSTAL.get(), CrystalRegistry.ETHER_CORE.get(),
-                                CrystalRegistry.ASCENDED_ETHER_CLUSTER_ITEM.get(), CrystalRegistry.ASCENDED_ETHER_CRYSTAL.get(),
-                                CrystalRegistry.ASCENDED_ETHER_CORE.get(),
-                                CrystalRegistry.FIRE_CRYSTAL.get(), CrystalRegistry.FIRE_CORE.get(),
-                                CrystalRegistry.FIRE_CLUSTER_ITEM.get(), CrystalRegistry.WATER_CLUSTER_ITEM.get(),
-                                CrystalRegistry.WATER_CRYSTAL.get(), CrystalRegistry.WATER_CORE.get());
+                        var elementalItems = CrystalRegistry.creativeElementalItems();
                         BuiltInRegistries.ITEM.entrySet().stream()
                                 .filter(entry -> MOD_ID.equals(entry.getKey().location().getNamespace()))
                                 .map(Map.Entry::getValue)

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "elemental_crystal_stairs",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "item": "foom:ether_crystal_bricks"
+    }
+  },
+  "result": {
+    "id": "foom:ether_crystal_stairs",
+    "count": 4
+  }
+}

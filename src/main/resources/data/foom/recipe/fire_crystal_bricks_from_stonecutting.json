@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "foom:cut_fire_crystal"
+  },
+  "result": {
+    "id": "foom:fire_crystal_bricks",
+    "count": 1
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_material": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "foom:fire_crystal_block"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_material"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "foom:fire_crystal_from_block",
+      "foom:cut_fire_crystal",
+      "foom:cut_fire_crystal_from_stonecutting"
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "elemental_crystal_slab",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": {
+      "item": "foom:fire_crystal_bricks"
+    }
+  },
+  "result": {
+    "id": "foom:fire_crystal_slab",
+    "count": 6
+  }
+}

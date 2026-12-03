@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "foom:block/fire_crystal_slab"
+    },
+    "type=double": {
+      "model": "foom:block/fire_crystal_bricks"
+    },
+    "type=top": {
+      "model": "foom:block/fire_crystal_slab_top"
+    }
+  }
+}

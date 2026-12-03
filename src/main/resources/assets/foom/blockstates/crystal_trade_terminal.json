@@ -1,7 +1,34 @@
 {
   "variants": {
-    "": {
+    "facing=north,half=lower": {
       "model": "foom:block/crystal_trade_terminal"
+    },
+    "facing=north,half=upper": {
+      "model": "foom:block/crystal_trade_terminal_upper"
+    },
+    "facing=east,half=lower": {
+      "model": "foom:block/crystal_trade_terminal",
+      "y": 90
+    },
+    "facing=east,half=upper": {
+      "model": "foom:block/crystal_trade_terminal_upper",
+      "y": 90
+    },
+    "facing=south,half=lower": {
+      "model": "foom:block/crystal_trade_terminal",
+      "y": 180
+    },
+    "facing=south,half=upper": {
+      "model": "foom:block/crystal_trade_terminal_upper",
+      "y": 180
+    },
+    "facing=west,half=lower": {
+      "model": "foom:block/crystal_trade_terminal",
+      "y": 270
+    },
+    "facing=west,half=upper": {
+      "model": "foom:block/crystal_trade_terminal_upper",
+      "y": 270
     }
   }
 }

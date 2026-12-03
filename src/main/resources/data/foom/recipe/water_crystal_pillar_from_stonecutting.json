@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "foom:cut_water_crystal"
+  },
+  "result": {
+    "id": "foom:water_crystal_pillar",
+    "count": 1
+  }
+}

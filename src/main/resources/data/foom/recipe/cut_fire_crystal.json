@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "cut_elemental_crystal",
+  "ingredients": [
+    {
+      "item": "foom:fire_crystal_block"
+    }
+  ],
+  "result": {
+    "id": "foom:cut_fire_crystal",
+    "count": 1
+  }
+}

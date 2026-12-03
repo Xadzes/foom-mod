@@ -1,7 +1,10 @@
 {
   "variants": {
-    "": {
+    "half=lower": {
       "model": "foom:block/crystal_beacon"
+    },
+    "half=upper": {
+      "model": "foom:block/crystal_beacon_upper"
     }
   }
 }

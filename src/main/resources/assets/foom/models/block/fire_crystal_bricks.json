@@ -1,0 +1,199 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "#side",
+    "down": "#end",
+    "up": "#end",
+    "north": "#side",
+    "east": "#side",
+    "south": "#side",
+    "west": "#side",
+    "side": "foom:block/crystal_building/fire/bricks",
+    "end": "foom:block/crystal_building/fire/bricks_top"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "down": {
+          "texture": "#down",
+          "cullface": "down"
+        },
+        "up": {
+          "texture": "#up",
+          "cullface": "up"
+        },
+        "north": {
+          "texture": "#north",
+          "cullface": "north"
+        },
+        "south": {
+          "texture": "#south",
+          "cullface": "south"
+        },
+        "west": {
+          "texture": "#west",
+          "cullface": "west"
+        },
+        "east": {
+          "texture": "#east",
+          "cullface": "east"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        -0.00390625,
+        0
+      ],
+      "to": [
+        16,
+        -0.00390625,
+        16
+      ],
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15,
+        "ambient_occlusion": false
+      },
+      "faces": {
+        "down": {
+          "texture": "foom:block/crystal_building/fire/bricks_top_emissive",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        16.00390625,
+        0
+      ],
+      "to": [
+        16,
+        16.00390625,
+        16
+      ],
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15,
+        "ambient_occlusion": false
+      },
+      "faces": {
+        "up": {
+          "texture": "foom:block/crystal_building/fire/bricks_top_emissive",
+          "cullface": "up"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0,
+        -0.00390625
+      ],
+      "to": [
+        16,
+        16,
+        -0.00390625
+      ],
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15,
+        "ambient_occlusion": false
+      },
+      "faces": {
+        "north": {
+          "texture": "foom:block/crystal_building/fire/bricks_emissive",
+          "cullface": "north"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0,
+        16.00390625
+      ],
+      "to": [
+        16,
+        16,
+        16.00390625
+      ],
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15,
+        "ambient_occlusion": false
+      },
+      "faces": {
+        "south": {
+          "texture": "foom:block/crystal_building/fire/bricks_emissive",
+          "cullface": "south"
+        }
+      }
+    },
+    {
+      "from": [
+        -0.00390625,
+        0,
+        0
+      ],
+      "to": [
+        -0.00390625,
+        16,
+        16
+      ],
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15,
+        "ambient_occlusion": false
+      },
+      "faces": {
+        "west": {
+          "texture": "foom:block/crystal_building/fire/bricks_emissive",
+          "cullface": "west"
+        }
+      }
+    },
+    {
+      "from": [
+        16.00390625,
+        0,
+        0
+      ],
+      "to": [
+        16.00390625,
+        16,
+        16
+      ],
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15,
+        "ambient_occlusion": false
+      },
+      "faces": {
+        "east": {
+          "texture": "foom:block/crystal_building/fire/bricks_emissive",
+          "cullface": "east"
+        }
+      }
+    }
+  ]
+}

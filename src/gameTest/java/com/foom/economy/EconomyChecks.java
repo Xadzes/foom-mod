@@ -32,10 +32,15 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.ShapedRecipe;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -50,6 +55,57 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class EconomyChecks {
     private static final String TEMPLATE = "caterpillar_check";
+
+    @GameTest(template = TEMPLATE)
+    public static void elementalBuildingFamiliesUseVanillaShapesAndRecipes(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var manager = level.getRecipeManager();
+        CreativeModeTabs.tryRebuildTabContents(level.enabledFeatures(), false, level.registryAccess());
+        var tab = BuiltInRegistries.CREATIVE_MODE_TAB.get(FoomEconomy.id("foom"));
+        for (String element : List.of("ether", "fire", "water")) {
+            String prefix = element + "_crystal";
+            String raw = prefix + "_block", cut = "cut_" + prefix, brick = prefix + "_bricks";
+            String slabId = prefix + "_slab", stairId = prefix + "_stairs", pillarId = prefix + "_pillar";
+            for (String name : List.of(raw, cut, brick, slabId, stairId, pillarId)) {
+                var block = BuiltInRegistries.BLOCK.get(FoomEconomy.id(name));
+                helper.assertTrue(block.defaultBlockState().is(BlockTags.MINEABLE_WITH_PICKAXE)
+                        && tab.getDisplayItems().stream().anyMatch(stack -> stack.is(block.asItem())),
+                        "Missing pickaxe tag or creative item for " + name);
+            }
+            var slab = BuiltInRegistries.BLOCK.get(FoomEconomy.id(slabId));
+            var stairs = BuiltInRegistries.BLOCK.get(FoomEconomy.id(stairId));
+            var pillar = BuiltInRegistries.BLOCK.get(FoomEconomy.id(pillarId));
+            helper.assertTrue(slab instanceof SlabBlock && stairs instanceof StairBlock && pillar instanceof RotatedPillarBlock,
+                    "Missing vanilla building shapes for " + element);
+            var doubleSlab = slab.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.DOUBLE);
+            var drops = doubleSlab.getDrops(new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
+                    .withParameter(LootContextParams.TOOL, new ItemStack(Items.WOODEN_PICKAXE)));
+            helper.assertTrue(drops.size() == 1 && drops.getFirst().is(slab.asItem()) && drops.getFirst().getCount() == 2,
+                    "Incorrect double slab drops for " + element);
+
+            var crystal = new ItemStack(BuiltInRegistries.ITEM.get(FoomEconomy.id(prefix)));
+            var rawStack = new ItemStack(BuiltInRegistries.ITEM.get(FoomEconomy.id(raw)));
+            var grid = CraftingInput.of(3, 3, java.util.Collections.nCopies(9, crystal));
+            var packed = manager.getRecipeFor(RecipeType.CRAFTING, grid, level, FoomEconomy.id(raw));
+            helper.assertTrue(packed.isPresent() && packed.get().value().assemble(grid, level.registryAccess()).is(rawStack.getItem()),
+                    "Compression recipe is missing for " + element);
+            var unpack = CraftingInput.of(1, 1, List.of(rawStack));
+            var unpacked = manager.getRecipeFor(RecipeType.CRAFTING, unpack, level, FoomEconomy.id(prefix + "_from_block"));
+            helper.assertTrue(unpacked.isPresent() && ItemStack.matches(unpacked.get().value().assemble(unpack, level.registryAccess()),
+                    new ItemStack(crystal.getItem(), 9)), "Decompression recipe is missing for " + element);
+
+            var bricks = new ItemStack(BuiltInRegistries.ITEM.get(FoomEconomy.id(brick)));
+            var stonecutting = new SingleRecipeInput(bricks);
+            var recipes = manager.getRecipesFor(RecipeType.STONECUTTING, stonecutting, level);
+            helper.assertTrue(recipes.size() == 2
+                    && recipes.stream().map(recipe -> recipe.value().assemble(stonecutting, level.registryAccess()))
+                    .anyMatch(stack -> stack.is(slab.asItem()) && stack.getCount() == 2)
+                    && recipes.stream().map(recipe -> recipe.value().assemble(stonecutting, level.registryAccess()))
+                    .anyMatch(stack -> stack.is(stairs.asItem()) && stack.getCount() == 1),
+                    "Incorrect brick stonecutting options for " + element);
+        }
+        helper.succeed();
+    }
 
     @GameTest(template = TEMPLATE)
     public static void lifeBudCraftsAtVanillaWorkbenchAndAppearsInCreativeTab(GameTestHelper helper) {

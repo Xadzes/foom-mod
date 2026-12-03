@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "elemental_crystal_pillar",
+  "pattern": [
+    "#",
+    "#"
+  ],
+  "key": {
+    "#": {
+      "item": "foom:cut_water_crystal"
+    }
+  },
+  "result": {
+    "id": "foom:water_crystal_pillar",
+    "count": 2
+  }
+}

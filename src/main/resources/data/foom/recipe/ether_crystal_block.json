@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "elemental_crystal_block",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "item": "foom:ether_crystal"
+    }
+  },
+  "result": {
+    "id": "foom:ether_crystal_block",
+    "count": 1
+  }
+}

@@ -39,12 +39,13 @@ public final class FoomEconomy {
             DeferredRegister.create(Registries.RECIPE_SERIALIZER, Foom.MOD_ID);
 
     public static final DeferredBlock<Block> CRYSTAL_WORKBENCH = BLOCKS.register("crystal_workbench",
-            () -> new CrystalWorkbenchBlock(BlockBehaviour.Properties.of().strength(2.5F).sound(SoundType.WOOD)));
+            () -> new CrystalWorkbenchBlock(BlockBehaviour.Properties.of().strength(2.5F).sound(SoundType.WOOD).noOcclusion()));
     public static final DeferredItem<BlockItem> CRYSTAL_WORKBENCH_ITEM =
             ITEMS.registerSimpleBlockItem(CRYSTAL_WORKBENCH);
-    public static final DeferredBlock<Block> CRYSTAL_TRADE_TERMINAL = BLOCKS.register("crystal_trade_terminal",
+    public static final DeferredBlock<CrystalTradeTerminalBlock> CRYSTAL_TRADE_TERMINAL = BLOCKS.register("crystal_trade_terminal",
             () -> new CrystalTradeTerminalBlock(BlockBehaviour.Properties.of().strength(3.0F, 6.0F)
-                    .sound(SoundType.METAL).requiresCorrectToolForDrops()));
+                    .sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion().lightLevel(state -> 12)
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)));
     public static final DeferredItem<BlockItem> CRYSTAL_TRADE_TERMINAL_ITEM =
             ITEMS.registerSimpleBlockItem(CRYSTAL_TRADE_TERMINAL);
     public static final DeferredHolder<MenuType<?>, MenuType<CrystalWorkbenchMenu>> CRYSTAL_MENU =

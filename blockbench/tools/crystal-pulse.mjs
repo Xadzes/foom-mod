@@ -27,7 +27,7 @@ function paeth(left, above, diagonal) {
     return b <= c ? above : diagonal;
 }
 
-function decodeMask(bytes, width, height) {
+export function decodeMask(bytes, width, height) {
     if (bytes[24] !== 8 || bytes[25] !== 6 || bytes[28] !== 0) {
         throw new Error('Crystal glow needs a non-interlaced RGBA8 mask');
     }
