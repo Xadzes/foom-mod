@@ -151,7 +151,7 @@ public final class BanditRaids {
         var primary = preferred == null ? BanditConfig.chooseWeapon(random) : preferred;
         var glow = switch (primary) {
             case CRYSTAL -> CaterpillarMarkings.Color.PURPLE;
-            case FIRE -> CaterpillarMarkings.Color.AMBER;
+            case FIRE, EARTH -> CaterpillarMarkings.Color.AMBER;
             case WATER -> CaterpillarMarkings.Color.TURQUOISE;
         };
         mount.setGenome(new CaterpillarGenome(tier == 0 ? CaterpillarGenome.Body.NARROW : CaterpillarGenome.Body.LARGE,
@@ -201,6 +201,7 @@ public final class BanditRaids {
             case CRYSTAL -> Foom.CRYSTAL_TURRET.get().getDefaultInstance();
             case FIRE -> Foom.FIRE_TURRET.get().getDefaultInstance();
             case WATER -> Foom.WATER_TURRET.get().getDefaultInstance();
+            case EARTH -> Foom.EARTH_TURRET.get().getDefaultInstance();
         };
     }
 

@@ -39,6 +39,8 @@ public final class CrystalClusterWorldgen extends Feature<NoneFeatureConfigurati
             () -> AttachmentType.builder(() -> false).serialize(Codec.BOOL).build());
     static final Supplier<AttachmentType<Boolean>> PENDING_WATER = ATTACHMENTS.register("pending_water_clusters",
             () -> AttachmentType.builder(() -> false).serialize(Codec.BOOL).build());
+    static final Supplier<AttachmentType<Boolean>> PENDING_EARTH = ATTACHMENTS.register("pending_earth_clusters",
+            () -> AttachmentType.builder(() -> false).serialize(Codec.BOOL).build());
     private final boolean fire;
 
     static {
@@ -46,6 +48,7 @@ public final class CrystalClusterWorldgen extends Feature<NoneFeatureConfigurati
         FEATURES.register("fire_cluster", () -> new CrystalClusterWorldgen(true));
         FEATURES.register("ascended_ether_cluster", AscendedEtherClusterFeature::new);
         FEATURES.register("water_cluster", WaterClusterFeature::new);
+        FEATURES.register("earth_cluster", EarthClusterFeature::new);
     }
 
     public static void register(IEventBus modBus) {
@@ -75,7 +78,8 @@ public final class CrystalClusterWorldgen extends Feature<NoneFeatureConfigurati
     // The chunk is still a ProtoChunk, so placement can update heightmaps and queue lighting in place.
     public static void finishDecoration(ServerLevel level, StaticCache2D<GenerationChunkHolder> cache, ChunkAccess access) {
         if (!(access instanceof ProtoChunk chunk) || chunk.getPersistedStatus() != ChunkStatus.INITIALIZE_LIGHT
-                || !(chunk.hasData(PENDING) || chunk.hasData(PENDING_FIRE) || chunk.hasData(PENDING_WATER))) return;
+                || !(chunk.hasData(PENDING) || chunk.hasData(PENDING_FIRE) || chunk.hasData(PENDING_WATER)
+                || chunk.hasData(PENDING_EARTH))) return;
         if (!level.dimension().equals(Level.OVERWORLD) || chunk.isUpgrading()) return;
         if (Boolean.TRUE.equals(chunk.removeData(PENDING))) placeEther(level, chunk);
         if (Boolean.TRUE.equals(chunk.removeData(PENDING_FIRE))) {
@@ -88,6 +92,7 @@ public final class CrystalClusterWorldgen extends Feature<NoneFeatureConfigurati
         if (Boolean.TRUE.equals(chunk.removeData(PENDING_WATER))) {
             WaterClusterFeature.decorate(level.getSeed(), level.getSeaLevel(), chunk, ClusterWorldgenConfig.waterSettings());
         }
+        if (Boolean.TRUE.equals(chunk.removeData(PENDING_EARTH))) EarthClusterFeature.decorate(level.getSeed(), chunk);
     }
 
     private static void placeEther(ServerLevel level, ProtoChunk chunk) {

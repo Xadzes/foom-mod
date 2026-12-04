@@ -18,7 +18,10 @@ public enum CrystalClusterEffects {
     ASCENDED_ETHER(0, FoomSounds.ETHER_CLUSTER_AMBIENT, FoomSounds.ETHER_CLUSTER_HIT, FoomSounds.ETHER_CLUSTER_BREAK,
             0.32F, 10, new DustParticleOptions(new Vector3f(0.25F, 0.66F, 1.0F), 0.64F), null),
     FIRE(12, FoomSounds.FIRE_CLUSTER_AMBIENT, FoomSounds.FIRE_CLUSTER_HIT, FoomSounds.FIRE_CLUSTER_BREAK,
-            0.30F, 13, ParticleTypes.SMALL_FLAME, ParticleTypes.SMOKE);
+            0.30F, 13, ParticleTypes.SMALL_FLAME, ParticleTypes.SMOKE),
+    EARTH(8, FoomSounds.EARTH_CLUSTER_AMBIENT, FoomSounds.EARTH_CLUSTER_HIT, FoomSounds.EARTH_CLUSTER_BREAK,
+            0.29F, 12, new DustParticleOptions(new Vector3f(0.65F, 0.81F, 0.23F), 0.67F),
+            new DustParticleOptions(new Vector3f(1.0F, 0.73F, 0.23F), 0.54F));
 
     private final int light;
     private final Supplier<SoundEvent> ambient;

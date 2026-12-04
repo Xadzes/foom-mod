@@ -1,18 +1,28 @@
 package com.foom.entity;
 
 import com.foom.Foom;
+import com.foom.economy.FoomEconomy;
 import com.foom.equipment.TurretWeapon;
+import java.util.HashMap;
 import java.util.Optional;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.Tags;
+import org.joml.Vector3f;
 
 final class ElementalTurretAttacks {
     static final int FIRE_TICKS = 60;
@@ -22,6 +32,14 @@ final class ElementalTurretAttacks {
     private static final double BURST_RADIUS = 2;
     private static final double BUBBLE_SPEED = 1;
     private static final int LIFT_TICKS = 40;
+    private static final int EARTH_PELLETS = 5;
+    private static final double EARTH_SPREAD = Math.tan(Math.toRadians(15));
+    private static final ResourceKey<DamageType> EARTH_DAMAGE =
+            ResourceKey.create(Registries.DAMAGE_TYPE, FoomEconomy.id("earth_shrapnel"));
+    private static final BlockParticleOption STONE_CHIP =
+            new BlockParticleOption(ParticleTypes.BLOCK, Blocks.TUFF.defaultBlockState());
+    private static final DustParticleOptions EARTH_SPARK =
+            new DustParticleOptions(new Vector3f(1.0F, 0.68F, 0.22F), 0.7F);
 
     private ElementalTurretAttacks() {}
 
@@ -61,6 +79,46 @@ final class ElementalTurretAttacks {
                 level.sendParticles(ray == 0 ? ParticleTypes.SMALL_FLAME : ParticleTypes.FLAME,
                         particle.x, particle.y, particle.z, 1, 0, 0, 0, 0.01);
             }
+        }
+    }
+
+    static void earth(ServerLevel level, Caterpillar mount, Vec3 origin, Vec3 forward) {
+        var weapon = TurretWeapon.EARTH;
+        var hits = new HashMap<LivingEntity, Integer>();
+        Vec3 right = forward.cross(new Vec3(0, 1, 0)).normalize();
+        Vec3 up = right.cross(forward);
+        level.playSound(null, origin.x, origin.y, origin.z, SoundEvents.DEEPSLATE_BREAK,
+                mount.getSoundSource(), 0.9F, 0.65F + level.random.nextFloat() * 0.2F);
+        level.sendParticles(EARTH_SPARK, origin.x, origin.y, origin.z, 7, 0.12, 0.12, 0.12, 0.025);
+        level.sendParticles(STONE_CHIP, origin.x, origin.y, origin.z, 7, 0.11, 0.11, 0.11, 0.08);
+        double phase = level.random.nextDouble() * Math.TAU;
+        for (int pellet = 0; pellet < EARTH_PELLETS; pellet++) {
+            double angle = phase + Math.TAU * pellet / (EARTH_PELLETS - 1);
+            double spread = pellet == 0 ? 0 : EARTH_SPREAD * (0.55 + 0.45 * level.random.nextDouble());
+            Vec3 direction = forward.add(right.scale(Math.cos(angle) * spread))
+                    .add(up.scale(Math.sin(angle) * spread)).normalize();
+            Vec3 end = origin.add(direction.scale(weapon.range));
+            if (!CaterpillarTargets.loaded(level, origin, end)) continue;
+            var impact = CrystalBeam.trace(level, mount, origin, end, 0.06);
+            Vec3 point = impact.end();
+            double length = origin.distanceTo(point);
+            for (double distance = 0.45; distance < length; distance += 1.35) {
+                Vec3 chip = origin.add(direction.scale(distance));
+                level.sendParticles(STONE_CHIP, chip.x, chip.y, chip.z, 1, 0, 0, 0, 0.035);
+            }
+            if (length < weapon.range - 0.01) {
+                level.sendParticles(EARTH_SPARK, point.x, point.y, point.z, 2, 0.05, 0.05, 0.05, 0.01);
+                level.sendParticles(STONE_CHIP, point.x, point.y, point.z, 3, 0.07, 0.07, 0.07, 0.035);
+                level.playSound(null, point.x, point.y, point.z, SoundEvents.TUFF_HIT, mount.getSoundSource(), 0.24F, 1.15F);
+            }
+            if (impact.entity() != null && CaterpillarTargets.turretHostile(mount, impact.entity())) {
+                hits.merge(impact.entity(), 1, Integer::sum);
+            }
+        }
+        if (!hits.isEmpty()) {
+            var type = level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(EARTH_DAMAGE);
+            var source = new DamageSource(type, mount);
+            hits.forEach((target, pellets) -> target.hurt(source, weapon.damage * pellets / EARTH_PELLETS));
         }
     }
 

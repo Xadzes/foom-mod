@@ -28,6 +28,8 @@ final class CaterpillarWeaponController {
     static final int SEARCH_INTERVAL = 10;
     static final int FIRE_TICKS = 60;
     static final int DAMAGE_INTERVAL = 10;
+    private static final int EARTH_SHOT_INTERVAL = 4;
+    private static final int EARTH_LAST_SHOT = 2 * EARTH_SHOT_INTERVAL;
     static final float MAX_YAW_STEP = 8.0F;
     static final float MAX_PITCH_STEP = 5.0F;
     static final float MAX_PITCH = 65.0F;
@@ -109,10 +111,12 @@ final class CaterpillarWeaponController {
             turret.target = null;
             turret.returnToNeutral();
             turret.status = Status.STANDBY;
-        } else if (cooling || turret.cooldown > 0) {
+        } else if (turret.cooldown > 0 || cooling && turret.weapon != TurretWeapon.EARTH) {
             stopCharge(level, turret);
-            turret.target = null;
-            turret.returnToNeutral();
+            if (turret.weapon != TurretWeapon.EARTH) {
+                turret.target = null;
+                turret.returnToNeutral();
+            }
             turret.status = Status.COOLDOWN;
         } else if (turret.energy < turret.weapon.cost && turret.status != Status.FIRING) {
             stopCharge(level, turret);
@@ -144,6 +148,25 @@ final class CaterpillarWeaponController {
             }
             if (turret.fireTicks >= ElementalTurretAttacks.FIRE_TICKS) {
                 stopFire(level, turret);
+                turret.status = Status.COOLDOWN;
+            }
+            return;
+        }
+        if (weapon == TurretWeapon.EARTH && turret.status == Status.FIRING) {
+            turret.fireTicks++;
+            if (turret.target != null && validTarget(weapon, shot.center(), turret.target)) {
+                aimAt(turret, geometry, shot.center(), turret.target);
+                shot = geometry.shot(turret.yaw, turret.pitch);
+            }
+            if (turret.fireTicks % EARTH_SHOT_INTERVAL == 0
+                    && elementalMuzzleClear(level, geometry.socket(), shot.center())) {
+                ElementalTurretAttacks.earth(level, mount, shot.center(), shot.forward());
+            }
+            if (turret.fireTicks == EARTH_LAST_SHOT) {
+                var previous = turret.target;
+                stopFire(level, turret);
+                turret.target = previous;
+                turret.scanTicks = SEARCH_INTERVAL - 1;
                 turret.status = Status.COOLDOWN;
             }
             return;
@@ -261,6 +284,11 @@ final class CaterpillarWeaponController {
                 level.playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.BUBBLE_COLUMN_UPWARDS_AMBIENT,
                         mount.getSoundSource(), 1, 1.2F);
             }
+            case EARTH -> {
+                turret.status = Status.FIRING;
+                turret.fireTicks = 0;
+                ElementalTurretAttacks.earth(level, mount, shot.center(), shot.forward());
+            }
             case CRYSTAL -> throw new IllegalStateException("Crystal turret uses its beam");
         }
     }
@@ -355,7 +383,7 @@ final class CaterpillarWeaponController {
 
     boolean addCrystal(Address address, ItemStack crystal) {
         Turret turret = get(address);
-        if (turret == null || turret.energy > TurretWeapon.CAPACITY - TurretWeapon.ENERGY_PER_CRYSTAL
+        if (turret == null || turret.energy > turret.weapon.capacity() - TurretWeapon.ENERGY_PER_CRYSTAL
                 || !crystal.is(turret.weapon.ammo())) {
             return false;
         }
@@ -412,6 +440,7 @@ final class CaterpillarWeaponController {
         tag.putFloat("pitchOld", turret.pitchOld);
         tag.putInt("charge", turret.chargeTicks);
         tag.putInt("cooldown", turret.cooldown);
+        if (turret.weapon == TurretWeapon.EARTH) tag.putInt("burstTick", turret.fireTicks);
         if (turret.beam != null) {
             CompoundTag beam = new CompoundTag();
             CrystalBeam.putPoint(beam, "left", turret.beam.muzzles.get(0));
@@ -442,7 +471,7 @@ final class CaterpillarWeaponController {
         Turret turret = new Turret(weapon);
         CompoundTag data = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag()
                 .getCompound(STACK_DATA);
-        turret.energy = Mth.clamp(data.getInt("Energy"), 0, TurretWeapon.CAPACITY);
+        turret.energy = Mth.clamp(data.getInt("Energy"), 0, weapon.capacity());
         turret.enabled = !data.contains("Enabled") || data.getBoolean("Enabled");
         turret.cooldown = Mth.clamp(data.getInt("Cooldown"), 0, weapon.cooldown);
         if (data.getBoolean("WasFiring")) {
@@ -452,9 +481,11 @@ final class CaterpillarWeaponController {
     }
 
     static void setInitialEnergy(ItemStack stack, int energy) {
+        var weapon = TurretWeapon.of(stack.getItem());
+        if (weapon == null) return;
         CompoundTag root = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         CompoundTag data = root.getCompound(STACK_DATA);
-        data.putInt("Energy", Mth.clamp(energy, 0, TurretWeapon.CAPACITY));
+        data.putInt("Energy", Mth.clamp(energy, 0, weapon.capacity()));
         root.put(STACK_DATA, data);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
     }
@@ -463,7 +494,7 @@ final class CaterpillarWeaponController {
         boolean firing = turret.status == Status.FIRING;
         CompoundTag root = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         CompoundTag data = new CompoundTag();
-        data.putInt("Energy", Mth.clamp(turret.energy, 0, TurretWeapon.CAPACITY));
+        data.putInt("Energy", Mth.clamp(turret.energy, 0, turret.weapon.capacity()));
         data.putBoolean("Enabled", turret.enabled);
         data.putInt("Cooldown", firing ? turret.weapon.cooldown : turret.cooldown);
         data.putBoolean("WasFiring", firing);

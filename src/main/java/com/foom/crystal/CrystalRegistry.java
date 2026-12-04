@@ -47,6 +47,11 @@ public final class CrystalRegistry {
     public static final DeferredItem<Item> WATER_CRYSTAL = ITEMS.registerSimpleItem("water_crystal");
     public static final DeferredItem<Item> WATER_CORE = ITEMS.registerSimpleItem("water_core");
 
+    public static final DeferredBlock<Block> EARTH_CLUSTER = BLOCKS.register("earth_cluster", EarthClusterBlock::new);
+    public static final DeferredItem<BlockItem> EARTH_CLUSTER_ITEM = ITEMS.registerSimpleBlockItem(EARTH_CLUSTER);
+    public static final DeferredItem<Item> EARTH_CRYSTAL = ITEMS.registerSimpleItem("earth_crystal");
+    public static final DeferredItem<Item> EARTH_CORE = ITEMS.registerSimpleItem("earth_core");
+
     private static final List<DeferredItem<BlockItem>> ETHER_BUILDING = CrystalBuildingBlocks.registerFamily("ether", BLOCKS, ITEMS);
     private static final List<DeferredItem<BlockItem>> FIRE_BUILDING = CrystalBuildingBlocks.registerFamily("fire", BLOCKS, ITEMS);
     private static final List<DeferredItem<BlockItem>> WATER_BUILDING = CrystalBuildingBlocks.registerFamily("water", BLOCKS, ITEMS);
@@ -71,6 +76,7 @@ public final class CrystalRegistry {
         FIRE_BUILDING.forEach(item -> items.add(item.get()));
         items.addAll(List.of(WATER_CLUSTER_ITEM.get(), WATER_CRYSTAL.get(), WATER_CORE.get()));
         WATER_BUILDING.forEach(item -> items.add(item.get()));
+        items.addAll(List.of(EARTH_CLUSTER_ITEM.get(), EARTH_CRYSTAL.get(), EARTH_CORE.get()));
         return List.copyOf(items);
     }
 

@@ -569,5 +569,16 @@
   "block.foom.water_crystal_pillar": "Water Crystal Pillar",
   "foom.guide.crystal_building": "Crystal building blocks",
   "foom.guide.crystal_building.crafting": "Crafting table (ether, fire and water)\n9 crystals → 1 raw block. Only the raw block unpacks into 9 crystals.\n1 raw block → 1 cut block. Arrange 4 cut blocks in a square for 4 bricks, or stack 2 vertically for 2 pillars.\n3 bricks in a row → 6 slabs. Arrange 6 bricks as steps → 4 stairs.",
-  "foom.guide.crystal_building.cutting": "Stonecutter\n1 raw block → 1 cut block.\n1 cut block → 1 brick block or 1 pillar.\n1 brick block → 2 slabs or 1 stair."
+  "foom.guide.crystal_building.cutting": "Stonecutter\n1 raw block → 1 cut block.\n1 cut block → 1 brick block or 1 pillar.\n1 brick block → 2 slabs or 1 stair.",
+  "item.foom.earth_crystal": "Earth Crystal",
+  "item.foom.earth_core": "Earth Core",
+  "block.foom.earth_cluster": "Earth Crystal Cluster",
+  "item.foom.earth_cannon": "Stone Cannon",
+  "foom.turret.bursts": "Bursts: %s",
+  "foom.guide.turrets.4": "The Stone Cannon uses up to four Earth Crystals. Each crystal powers three volleys of stone shards at targets up to 10 blocks away.",
+  "foom.guide.turrets.5": "Craft an Earth Core from three Earth Crystals and an iron ingot. Look for Earth Crystal Clusters on rocky cave floors.",
+  "death.attack.foom.earth_shrapnel": "%1$s was struck by %2$s’s stone cannon",
+  "subtitles.foom.block.earth_cluster.ambient": "Earth crystals resonate",
+  "subtitles.foom.block.earth_cluster.hit": "Earth crystal cluster struck",
+  "subtitles.foom.block.earth_cluster.break": "Earth crystal cluster breaks"
 }

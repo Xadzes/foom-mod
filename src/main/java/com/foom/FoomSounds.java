@@ -20,6 +20,9 @@ public final class FoomSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> ETHER_CLUSTER_AMBIENT = clusterSound("ether", "ambient");
     public static final DeferredHolder<SoundEvent, SoundEvent> ETHER_CLUSTER_HIT = clusterSound("ether", "hit");
     public static final DeferredHolder<SoundEvent, SoundEvent> ETHER_CLUSTER_BREAK = clusterSound("ether", "break");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EARTH_CLUSTER_AMBIENT = clusterSound("earth", "ambient");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EARTH_CLUSTER_HIT = clusterSound("earth", "hit");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EARTH_CLUSTER_BREAK = clusterSound("earth", "break");
     public static final DeferredHolder<SoundEvent, SoundEvent> FIRE_CLUSTER_AMBIENT = clusterSound("fire", "ambient");
     public static final DeferredHolder<SoundEvent, SoundEvent> FIRE_CLUSTER_HIT = clusterSound("fire", "hit");
     public static final DeferredHolder<SoundEvent, SoundEvent> FIRE_CLUSTER_BREAK = clusterSound("fire", "break");

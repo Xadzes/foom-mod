@@ -67,7 +67,8 @@ final class CaterpillarEquipmentRenderer {
                         poses.pushPose();
                         poses.mulPose(frame);
                         turretModel.renderMounted(poses, buffers, light, overlay, yaw, pitch, turret.getString("state"),
-                                turret.getInt("energy"), foom, segment, partialTick);
+                                turret.getInt("energy"), turret.getInt("burstTick"), turret.getInt("cooldown"),
+                                foom, segment, partialTick);
                         poses.popPose();
                         if (turret.contains("beam", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
                             BeamRenderer.render(poses, buffers, turret, turretModel.rig().shotPose(frame, yaw, pitch).muzzles());

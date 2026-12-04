@@ -85,9 +85,11 @@ neoForge {
         // The gametest system is also enabled by default for other run configs under the /test command.
         gameTestServer {
             type = "gameTestServer"
-            gameDirectory = devRuns.map { it.dir('game-test') }
+            def testDirectory = providers.gradleProperty('gameTestDirectory').getOrElse('game-test')
+            gameDirectory = devRuns.map { it.dir(testDirectory) }
             loadedMods.set([gameTestMod])
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            systemProperty 'neoforge.enabledGameTestNamespaces',
+                    providers.gradleProperty('gameTestNamespaces').getOrElse("${project.mod_id},foom_earth")
         }
 
         clusterSurvey {

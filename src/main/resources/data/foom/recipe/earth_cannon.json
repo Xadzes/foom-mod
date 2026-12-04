@@ -1,0 +1,30 @@
+{
+  "type": "foom:crystal_shaped",
+  "category": "equipment",
+  "pattern": [
+    "ICI",
+    "BTB",
+    "IFI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "foom:earth_crystal"
+    },
+    "B": {
+      "item": "foom:earth_core"
+    },
+    "T": {
+      "item": "foom:crystal_turret"
+    },
+    "F": {
+      "item": "foom:foom_crystal"
+    }
+  },
+  "result": {
+    "id": "foom:earth_cannon",
+    "count": 1
+  }
+}

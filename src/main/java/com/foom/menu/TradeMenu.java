@@ -8,6 +8,7 @@ import com.foom.economy.TradeCatalog.Shop;
 import com.foom.economy.TradeNetwork;
 import com.foom.economy.TradePurchase;
 import com.foom.economy.TradePurchase.Result;
+import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -23,8 +24,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.item.ItemStack;
+import org.slf4j.Logger;
 
 public final class TradeMenu extends AbstractContainerMenu {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private final UUID session;
     private final Inventory inventory;
     private final Shop shop;
@@ -70,6 +73,7 @@ public final class TradeMenu extends AbstractContainerMenu {
         if (!player.isAlive() || player.isSpectator() || !access.test(player)) return false;
         var goods = stock == null ? offers.values() : stock.offers();
         if (goods.isEmpty()) {
+            LOGGER.debug("Could not open trade menu: empty {} catalog", stock == null ? shop : "caravan");
             player.displayClientMessage(Component.translatable("foom.trade.unavailable"), true);
             return false;
         }
@@ -85,9 +89,15 @@ public final class TradeMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return access == null || player == inventory.player && player instanceof ServerPlayer serverPlayer
-                && player.isAlive() && !player.isSpectator() && access.test(player)
-                && (stock != null || offers == TradeCatalog.offers(serverPlayer.server, shop));
+        return access == null || invalidAccessReason(player) == null;
+    }
+
+    private String invalidAccessReason(Player player) {
+        if (player != inventory.player || !(player instanceof ServerPlayer serverPlayer)
+                || !player.isAlive() || player.isSpectator()) return "invalid buyer";
+        if (!access.test(player)) return "trader inaccessible";
+        if (stock == null && offers != TradeCatalog.offers(serverPlayer.server, shop)) return "catalog replaced";
+        return null;
     }
 
     @Override
@@ -97,18 +107,28 @@ public final class TradeMenu extends AbstractContainerMenu {
     }
 
     public Result purchase(ServerPlayer player, UUID session, int request, ResourceLocation id) {
-        if (!this.session.equals(session) || access == null || player.containerMenu != this || !stillValid(player)
-                || request <= 0 || request != sequence + 1) return Result.UNAVAILABLE;
+        if (!this.session.equals(session)) return unavailable("session mismatch", request, id);
+        if (access == null || player != inventory.player || player.containerMenu != this) {
+            return unavailable("menu inactive", request, id);
+        }
+        if (request <= 0 || request != sequence + 1) return unavailable("invalid sequence", request, id);
+        // The client advances on every receipt, including access denials.
         sequence = request;
+        var invalidAccess = invalidAccessReason(player);
+        if (invalidAccess != null) return unavailable(invalidAccess, request, id);
         long tick = player.level().getGameTime();
-        if (tick == lastPurchaseTick) return Result.UNAVAILABLE;
+        if (tick == lastPurchaseTick) return unavailable("purchase already attempted this tick", request, id);
         lastPurchaseTick = tick;
         Result result;
         if (stock != null) {
             result = stock.buy(inventory, id);
+            if (result == Result.UNAVAILABLE) return unavailable("caravan offer unavailable", request, id);
         } else {
             var offer = offers.get(id);
-            if (offer == null || !offer.result().getItem().isEnabled(player.level().enabledFeatures())) return Result.UNAVAILABLE;
+            if (offer == null) return unavailable("unknown offer", request, id);
+            if (!offer.result().getItem().isEnabled(player.level().enabledFeatures())) {
+                return unavailable("disabled item", request, id);
+            }
             result = TradePurchase.buy(inventory, offer);
         }
         if (result == Result.SUCCESS) {
@@ -118,6 +138,12 @@ public final class TradeMenu extends AbstractContainerMenu {
             broadcastChanges();
         }
         return result;
+    }
+
+    private Result unavailable(String reason, int request, ResourceLocation offer) {
+        LOGGER.debug("Trade purchase unavailable: {}, menu={}, request={}, last accepted request={}, offer={}",
+                reason, containerId, request, sequence, offer);
+        return Result.UNAVAILABLE;
     }
 
     public UUID session() { return session; }

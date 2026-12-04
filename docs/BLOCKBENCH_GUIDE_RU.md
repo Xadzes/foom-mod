@@ -98,6 +98,19 @@ Studio поддерживает несколько текстур, масшта�
 
 Откройте `equipment/turret/foom_turret.bbmodel`. Для смены места установки правьте pivot пустой группы `turret_anchor`. Для изменения положения дула правьте пустую группу `muzzle_left`, `muzzle_right` или `muzzle_center` внутри одноимённого `barrel_*` под `rotating_base → head`. При смене pivot ствола проверьте маркер вместе с геометрией на наклоне. Сохраните имена и положение групп в дереве. Затем запустите `importTurretModel validateTurretModel` и пересоберите JAR для тестового сервера и клиента. Изменение исходных маркеров в JAR меняет фактические координаты выстрела. Клиентский ресурс-пак влияет на визуальную модель. [Правила преобразования](MODEL_ANCHORS_RU.md)
 
+Каменная пушка использует `equipment/turret/earth_turret.bbmodel`. В `head/indicators` находятся
+четыре группы `charge_crystal_1`–`charge_crystal_4` и `runes`. PNG маски использует те же UV,
+что и основной атлас. `muzzle_center` стоит перед краем полого ствола.
+
+Редактируйте каменную друзу в `blocks/crystals/earth/earth_cluster.bbmodel`. Сохраните порядок
+четырёх текстур в проекте и повторите экспорт после правок.
+
+```powershell
+node blockbench/tools/turret.mjs --model=earth_turret
+node blockbench/tools/crystal-block-export.mjs blockbench/blocks/crystals/earth/earth_cluster.bbmodel earth_cluster src/main/resources/assets/foom
+.\gradlew.bat runGameTestServer -PgameTestNamespaces=foom_earth -PgameTestDirectory=earth-gametest
+```
+
 ## Объёмный предмет из Blockbench
 
 1. Скопируйте `blockbench/templates/item_3d.bbmodel`. В **Java Block/Item** центр предмета находится в `[8, 8, 8]`. Для Generic Model и Modded Entity по умолчанию используется `[0, 0, 0]`. При необходимости укажите `origin` в каталоге. Модель можно собирать из вложенных групп и повёрнутых кубов. Повороты, pivots и масштаб геометрии запекаются до передачи в Minecraft.

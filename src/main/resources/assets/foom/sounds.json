@@ -46,5 +46,8 @@
   "block.fire_cluster.break": {
     "subtitle": "subtitles.foom.block.fire_cluster.break",
     "sounds": [{"name": "foom:block/crystal/fire/break", "attenuation_distance": 16}]
-  }
+  },
+  "block.earth_cluster.ambient": {"subtitle":"subtitles.foom.block.earth_cluster.ambient","sounds":[{"name":"block.amethyst_block.chime","type":"event","pitch":0.58}]},
+  "block.earth_cluster.hit": {"subtitle":"subtitles.foom.block.earth_cluster.hit","sounds":[{"name":"block.tuff.hit","type":"event","pitch":0.84}]},
+  "block.earth_cluster.break": {"subtitle":"subtitles.foom.block.earth_cluster.break","sounds":[{"name":"block.deepslate.break","type":"event","pitch":0.79}]}
 }

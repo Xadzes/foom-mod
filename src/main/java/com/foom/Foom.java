@@ -140,6 +140,9 @@ public final class Foom {
             ITEMS.register("water_turret", () -> new CrystalTurretItem(TurretWeapon.WATER));
     public static final DeferredHolder<MobEffect, BubbleLiftEffect> BUBBLE_LIFT =
             EFFECTS.register("bubble_lift", BubbleLiftEffect::new);
+    public static final DeferredItem<CrystalTurretItem> EARTH_TURRET =
+            ITEMS.register("earth_cannon", () -> new CrystalTurretItem(TurretWeapon.EARTH));
+
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> TURRET_BUBBLE =
             PARTICLES.register("turret_bubble", () -> new SimpleParticleType(false));
 

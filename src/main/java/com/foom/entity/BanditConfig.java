@@ -34,7 +34,8 @@ public final class BanditConfig {
         WEAPON_WEIGHTS = new ModConfigSpec.IntValue[]{
                 builder.defineInRange("crystalTurretWeight", 50, 1, 100),
                 builder.defineInRange("fireTurretWeight", 25, 1, 100),
-                builder.defineInRange("waterTurretWeight", 25, 1, 100)
+                builder.defineInRange("waterTurretWeight", 25, 1, 100),
+                builder.defineInRange("earthTurretWeight", 15, 0, 100)
         };
         TIERS = new Tier[]{tier(builder, "weak", 65, 3, 3, 1, 12, 0, 6, 8),
                 tier(builder, "veteran", 29, 4, 5, 2, 21, 65, 14, 14),
@@ -68,10 +69,13 @@ public final class BanditConfig {
     }
 
     static TurretWeapon chooseWeapon(RandomSource random) {
-        int crystal = WEAPON_WEIGHTS[0].get();
-        int fire = WEAPON_WEIGHTS[1].get();
-        int roll = random.nextInt(crystal + fire + WEAPON_WEIGHTS[2].get());
-        return roll < crystal ? TurretWeapon.CRYSTAL : roll < crystal + fire ? TurretWeapon.FIRE : TurretWeapon.WATER;
+        int total = 0;
+        for (var weight : WEAPON_WEIGHTS) total += weight.get();
+        int roll = random.nextInt(total);
+        for (var weapon : TurretWeapon.values()) {
+            if ((roll -= WEAPON_WEIGHTS[weapon.ordinal()].get()) < 0) return weapon;
+        }
+        throw new IllegalStateException("Invalid bandit weapon weights");
     }
 
     private BanditConfig() {}

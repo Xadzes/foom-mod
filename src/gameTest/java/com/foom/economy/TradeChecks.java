@@ -7,6 +7,7 @@ import com.foom.menu.TradeMenu;
 import java.util.Map;
 import java.util.OptionalInt;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.Direction;
@@ -106,6 +107,13 @@ public final class TradeChecks {
         var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.NORTH, pos, false);
         helper.assertTrue(level.getBlockState(pos).useWithoutItem(level, player, hit).consumesAction()
                 && player.containerMenu instanceof TradeMenu, "Terminal did not open its own shop");
+        var lowerMenu = (TradeMenu) player.containerMenu;
+        var inventory = player.getInventory();
+        inventory.setItem(0, new ItemStack(FoomEconomy.FOOM_COIN.get(), 64));
+        inventory.setItem(1, new ItemStack(FoomEconomy.FOOM_COIN.get(), 44));
+        helper.assertTrue(lowerMenu.purchase(player, lowerMenu.session(), 1, FoomEconomy.id("market/arrow"))
+                == TradePurchase.Result.SUCCESS && lowerMenu.balance() == 100
+                && inventory.countItem(Items.ARROW) == 64, "Lower half did not sell arrows");
         player.containerMenu = player.inventoryMenu;
         var upperHit = new BlockHitResult(Vec3.atCenterOf(pos.above()), Direction.NORTH, pos.above(), false);
         helper.assertTrue(level.getBlockState(pos.above()).useWithoutItem(level, player, upperHit).consumesAction()
@@ -123,9 +131,7 @@ public final class TradeChecks {
                     "Wrong stored enchantment in " + key);
         });
         var menu = (TradeMenu) player.containerMenu;
-        var inventory = player.getInventory();
-        inventory.setItem(0, new ItemStack(FoomEconomy.FOOM_COIN.get(), 64));
-        inventory.setItem(1, new ItemStack(FoomEconomy.FOOM_COIN.get(), 36));
+        helper.assertTrue(!lowerMenu.session().equals(menu.session()), "Reopened terminal reused the old session");
         helper.assertTrue(menu.purchase(player, menu.session(), 1, FoomEconomy.id("master/turret_mount"))
                 == TradePurchase.Result.UNAVAILABLE, "Terminal accepted the other catalog's ID");
         helper.runAfterDelay(1, () -> {
@@ -139,6 +145,73 @@ public final class TradeChecks {
             level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
             helper.assertTrue(!menu.stillValid(player) && menu.purchase(player, menu.session(), 3, FoomEconomy.id("market/arrow"))
                     == TradePurchase.Result.UNAVAILABLE, "Removed terminal still sold items");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "caterpillar_check")
+    public static void stationarySessionRecoversAfterRejectedPurchase(GameTestHelper helper) {
+        var player = new ShopPlayer(helper);
+        var inventory = player.getInventory();
+        var coins = FoomEconomy.FOOM_COIN.get();
+        var id = FoomEconomy.id("master/small_magic_crystal");
+        var product = Foom.SMALL_MAGIC_CRYSTAL.get();
+        var access = new AtomicBoolean(true);
+        helper.assertTrue(TradeMenu.open(player, TradeCatalog.Shop.MASTER, buyer -> access.get()),
+                "Could not open master session");
+        var menu = (TradeMenu) player.containerMenu;
+        var session = menu.session();
+        helper.assertTrue(TradeCatalog.offers(player.server, TradeCatalog.Shop.MASTER).get(id).stock() == -1,
+                "Stationary stock must be unlimited");
+        inventory.setItem(0, new ItemStack(coins, 24));
+        access.set(false);
+        helper.assertTrue(menu.purchase(player, session, 1, id) == TradePurchase.Result.UNAVAILABLE
+                && TradePurchase.balance(inventory) == 24 && inventory.countItem(product) == 0,
+                "Denied request changed the inventory");
+        access.set(true);
+        helper.assertTrue(menu.purchase(player, session, 2, id) == TradePurchase.Result.SUCCESS
+                && menu.balance() == 16 && inventory.countItem(product) == 8,
+                "A temporary access denial stalled the session");
+        helper.runAfterDelay(1, () -> helper.assertTrue(menu.purchase(player, session, 2, id)
+                == TradePurchase.Result.UNAVAILABLE && menu.purchase(player, session, 3, id)
+                == TradePurchase.Result.SUCCESS && menu.balance() == 8 && inventory.countItem(product) == 16,
+                "Replay or second purchase changed the expected balance or reward"));
+        helper.runAfterDelay(2, () -> {
+            inventory.setItem(0, new ItemStack(coins, 7));
+            helper.assertTrue(menu.purchase(player, session, 4, id) == TradePurchase.Result.NOT_ENOUGH_COINS
+                    && TradePurchase.balance(inventory) == 7 && inventory.countItem(product) == 16,
+                    "Insufficient balance changed the inventory");
+        });
+        helper.runAfterDelay(3, () -> {
+            inventory.setItem(0, new ItemStack(coins, 9));
+            for (int slot = 1; slot < inventory.items.size(); slot++) {
+                inventory.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+            }
+            helper.assertTrue(menu.purchase(player, session, 5, id) == TradePurchase.Result.INVENTORY_FULL
+                    && TradePurchase.balance(inventory) == 9 && inventory.countItem(product) == 0,
+                    "Full inventory changed the balance or reward");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "caterpillar_check")
+    public static void caravanSessionSellsLastItemOnlyOnce(GameTestHelper helper) {
+        var player = new ShopPlayer(helper);
+        var inventory = player.getInventory();
+        inventory.setItem(0, new ItemStack(FoomEconomy.FOOM_COIN.get(), 12));
+        var id = FoomEconomy.id("caravan/test_arrow");
+        var stock = new CaravanStock();
+        stock.replace(java.util.List.of(new TradeCatalog.Offer(id, new ItemStack(Items.ARROW, 2), 5, "supplies", 1)));
+        helper.assertTrue(TradeMenu.openCaravan(player, stock, buyer -> true), "Could not open caravan session");
+        var menu = (TradeMenu) player.containerMenu;
+        helper.assertTrue(menu.purchase(player, menu.session(), 1, id) == TradePurchase.Result.SUCCESS
+                && menu.balance() == 7 && inventory.countItem(Items.ARROW) == 2
+                && stock.offers().iterator().next().stock() == 0, "Sale did not consume the last unit of stock");
+        helper.runAfterDelay(1, () -> {
+            helper.assertTrue(menu.purchase(player, menu.session(), 1, id) == TradePurchase.Result.UNAVAILABLE
+                    && menu.purchase(player, menu.session(), 2, id) == TradePurchase.Result.UNAVAILABLE
+                    && TradePurchase.balance(inventory) == 7 && inventory.countItem(Items.ARROW) == 2,
+                    "Replay or exhausted stock changed the inventory");
             helper.succeed();
         });
     }

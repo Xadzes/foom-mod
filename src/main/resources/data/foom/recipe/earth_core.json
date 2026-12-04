@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " C ",
+    "CIC"
+  ],
+  "key": {
+    "C": {
+      "item": "foom:earth_crystal"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    }
+  },
+  "result": {
+    "id": "foom:earth_core",
+    "count": 1
+  }
+}
