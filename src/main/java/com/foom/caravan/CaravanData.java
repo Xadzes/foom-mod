@@ -15,6 +15,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 
 final class CaravanData extends SavedData {
+    String spawnStatus = "ожидание первой попытки";
     private static final Factory<CaravanData> FACTORY = new Factory<>(CaravanData::new, CaravanData::load);
     final Map<UUID, Caravan> caravans = new LinkedHashMap<>();
 

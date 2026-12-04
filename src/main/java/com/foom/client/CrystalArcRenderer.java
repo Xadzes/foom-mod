@@ -1,6 +1,7 @@
 package com.foom.client;
 
 import com.foom.Foom;
+import com.foom.crystal.CrystalArcPath;
 import com.foom.crystal.CrystalBeaconBlock;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -34,15 +35,8 @@ public final class CrystalArcRenderer {
     private static final int CROSS_SECTION_SIDES = 6;
     private static final double SHELL_RADIUS = 0.215;
     private static final double CORE_RADIUS = 0.0525;
-    private static final double[] RING_COS = new double[CROSS_SECTION_SIDES];
-    private static final double[] RING_SIN = new double[CROSS_SECTION_SIDES];
-    static {
-        for (int side = 0; side < CROSS_SECTION_SIDES; side++) {
-            double angle = Math.PI * 2 * side / CROSS_SECTION_SIDES;
-            RING_COS[side] = Math.cos(angle);
-            RING_SIN[side] = Math.sin(angle);
-        }
-    }
+    private static final Vec3 UP = new Vec3(0, 1, 0);
+    private static final Vec3 EAST = new Vec3(1, 0, 0);
     private static final RenderType ARC_LAYER = RenderType.create("foom_crystal_arcs",
             DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.TRIANGLES, 32768,
             RenderType.CompositeState.builder()
@@ -90,14 +84,23 @@ public final class CrystalArcRenderer {
         VertexConsumer vertices = Minecraft.getInstance().renderBuffers().bufferSource().getBuffer(ARC_LAYER);
         PoseStack.Pose pose = poses.last();
 
+        int shell = pulsedColor(0x4600EAD8, pulse);
+        int core = pulsedColor(0xFFE0FFFA, 0.9F + 0.1F * pulse);
+        for (Stem stem : network.stems) {
+            if (distanceToSqr(stem.bounds, camera) > MAX_RENDER_DISTANCE * MAX_RENDER_DISTANCE
+                    || !event.getFrustum().isVisible(stem.bounds)) continue;
+            section(vertices, pose, camera, stem.bottom, stem.top, shell, core);
+        }
         for (Arc arc : network.arcs) {
             if (distanceToSqr(arc.bounds, camera) > MAX_RENDER_DISTANCE * MAX_RENDER_DISTANCE
                     || !event.getFrustum().isVisible(arc.bounds)) continue;
-            int segments = detailFor(arc.length, camera.distanceTo(arc.center));
-            int shell = pulsedColor(0x4600EAD8, pulse);
-            int core = pulsedColor(0xFFE0FFFA, 0.9F + 0.1F * pulse);
+            int segments = detailFor(arc.path.distance(), distanceToSqr(arc.bounds, camera));
             drawArc(vertices, pose, camera, arc, segments, shell, core);
-            drawEnergy(vertices, pose, camera, arc.from, arc.to, arc.height, time, pulse);
+        }
+        for (Arc arc : network.arcs) {
+            if (distanceToSqr(arc.energyBounds, camera) > MAX_RENDER_DISTANCE * MAX_RENDER_DISTANCE
+                    || !event.getFrustum().isVisible(arc.energyBounds)) continue;
+            drawEnergy(vertices, pose, camera, arc.path, time + arc.pulseOffset, pulse);
         }
 
         poses.popPose();
@@ -123,50 +126,55 @@ public final class CrystalArcRenderer {
                         ? new EdgeKey(firstKey, secondKey) : new EdgeKey(secondKey, firstKey);
                 if (!unique.add(key)) continue;
 
-                double length = Math.sqrt(source.distSqr(target));
-                double height = Mth.clamp(length * 0.22, 12.0, 88.0);
                 Vec3 from = endpoint(source);
                 Vec3 to = endpoint(target);
-                AABB bounds = new AABB(from, to).expandTowards(0, height, 0).inflate(1.0);
-                Vec3 direction = to.subtract(from);
-                Vec3 side = direction.cross(new Vec3(0, 1, 0)).normalize();
-                if (side.lengthSqr() == 0) side = new Vec3(1, 0, 0);
-                arcs.add(new Arc(from, to, direction, side, length, height, bounds, bounds.getCenter()));
+                var path = new CrystalArcPath(from, to);
+                Vec3 side = to.subtract(from).cross(UP).normalize();
+                if (side.lengthSqr() == 0) side = EAST;
+                AABB bounds = path.curveBounds();
+                double phase = Math.atan2(UP.cross(side).x, side.x);
+                double period = 2 * Math.PI / CROSS_SECTION_SIDES;
+                double twist = -2 * phase - Math.rint(-2 * phase / period) * period;
+                double pulseOffset = Math.floorMod(key.hashCode(), 180);
+                arcs.add(new Arc(path, side, phase, twist, pulseOffset, bounds,
+                        bounds.minmax(new AABB(from, to).inflate(1.0))));
                 connected.add(firstKey);
                 connected.add(secondKey);
             }
         }
-        return new Network(stations, List.copyOf(arcs), Set.copyOf(connected));
+        List<Stem> stems = stations.stream().filter(pos -> connected.contains(pos.asLong())).map(pos -> {
+            Vec3 from = endpoint(pos);
+            Vec3 to = from.add(0, CrystalArcPath.STEM_LENGTH, 0);
+            return new Stem(ring(from, UP, EAST, 0), ring(to, UP, EAST, 0), new AABB(from, to).inflate(1.0));
+        }).toList();
+        return new Network(stations, List.copyOf(arcs), stems, Set.copyOf(connected));
     }
 
-    private static int detailFor(double length, double cameraDistance) {
-        int base = length < 64 ? 24 : length < 128 ? 16 : 12;
-        if (cameraDistance > 128) return 8;
-        if (cameraDistance > 80) return Math.min(base, 12);
-        if (cameraDistance > 40) return Math.min(base, 16);
-        return base;
+    private static int detailFor(double length, double cameraDistanceSqr) {
+        return Mth.clamp((int) Math.ceil(length / (cameraDistanceSqr > 80 * 80 ? 12 : 5)), 20, 128);
     }
 
     private static Vec3 endpoint(BlockPos station) {
         return new Vec3(station.getX() + 0.5, station.getY() + CrystalBeaconBlock.CRYSTAL_TOP, station.getZ() + 0.5);
     }
 
-    private static Vec3 point(Vec3 from, Vec3 to, double height, double t) {
-        double lift = height * 4 * t * (1 - t);
-        return from.lerp(to, t).add(0, lift, 0);
-    }
-
     private static void drawArc(VertexConsumer vertices, PoseStack.Pose pose, Vec3 camera, Arc arc,
                                 int segments, int shell, int core) {
-        Ring previous = ring(arc, 0);
+        Ring previous = curveRing(arc, 0);
         for (int segment = 1; segment <= segments; segment++) {
-            Ring current = ring(arc, (double) segment / segments);
-            for (int side = 0; side < CROSS_SECTION_SIDES; side++) {
-                int next = (side + 1) % CROSS_SECTION_SIDES;
-                quad(vertices, pose, camera, previous.shell, current.shell, side, next, shell);
-                quad(vertices, pose, camera, previous.core, current.core, side, next, core);
-            }
+            double t = (1 - Math.cos(Math.PI * segment / segments)) * 0.5;
+            Ring current = curveRing(arc, t);
+            section(vertices, pose, camera, previous, current, shell, core);
             previous = current;
+        }
+    }
+
+    private static void section(VertexConsumer vertices, PoseStack.Pose pose, Vec3 camera, Ring first, Ring second,
+                                int shell, int core) {
+        for (int side = 0; side < CROSS_SECTION_SIDES; side++) {
+            int next = (side + 1) % CROSS_SECTION_SIDES;
+            quad(vertices, pose, camera, first.shell, second.shell, side, next, shell);
+            quad(vertices, pose, camera, first.core, second.core, side, next, core);
         }
     }
 
@@ -176,26 +184,30 @@ public final class CrystalArcRenderer {
         triangle(vertices, pose, camera, first[side], second[next], first[next], color);
     }
 
-    private static Ring ring(Arc arc, double t) {
-        Vec3 center = point(arc.from, arc.to, arc.height, t);
-        Vec3 tangent = arc.direction.add(0, arc.height * 4 * (1 - 2 * t), 0);
-        Vec3 normal = tangent.cross(arc.side).normalize();
-        if (normal.lengthSqr() == 0) normal = new Vec3(0, 0, 1);
+    private static Ring curveRing(Arc arc, double t) {
+        // Match the shared stem's ring at both junctions, modulo the symmetry of its cross section.
+        return ring(arc.path.curve(t), arc.path.tangent(t), arc.side, arc.phase + t * arc.twist);
+    }
+
+    private static Ring ring(Vec3 center, Vec3 tangent, Vec3 axis, double phase) {
+        Vec3 normal = tangent.cross(axis).normalize();
+        if (normal.lengthSqr() == 0) normal = UP.cross(axis);
         Vec3[] shell = new Vec3[CROSS_SECTION_SIDES];
         Vec3[] core = new Vec3[CROSS_SECTION_SIDES];
         for (int side = 0; side < CROSS_SECTION_SIDES; side++) {
-            Vec3 offset = arc.side.scale(RING_COS[side]).add(normal.scale(RING_SIN[side]));
+            double angle = phase + 2 * Math.PI * side / CROSS_SECTION_SIDES;
+            Vec3 offset = axis.scale(Math.cos(angle)).add(normal.scale(Math.sin(angle)));
             shell[side] = center.add(offset.x * SHELL_RADIUS, offset.y * SHELL_RADIUS, offset.z * SHELL_RADIUS);
             core[side] = center.add(offset.x * CORE_RADIUS, offset.y * CORE_RADIUS, offset.z * CORE_RADIUS);
         }
         return new Ring(shell, core);
     }
 
-    private static void drawEnergy(VertexConsumer vertices, PoseStack.Pose pose, Vec3 camera, Vec3 from, Vec3 to,
-                                   double height, double time, float pulse) {
+    private static void drawEnergy(VertexConsumer vertices, PoseStack.Pose pose, Vec3 camera, CrystalArcPath path,
+                                   double time, float pulse) {
         for (int blob = 0; blob < 3; blob++) {
             double t = Mth.frac(time / 180.0 + blob / 3.0);
-            Vec3 center = point(from, to, height, t);
+            Vec3 center = path.point(t);
             float fade = (float) Math.min(1, Math.min(t, 1 - t) * 16);
             drawOctahedron(vertices, pose, camera, center, 0.115 + pulse * 0.025, pulsedColor(0xF5C8FFF8, fade));
         }
@@ -248,7 +260,8 @@ public final class CrystalArcRenderer {
 
     private record EdgeKey(long first, long second) {}
     private record Ring(Vec3[] shell, Vec3[] core) {}
-    private record Arc(Vec3 from, Vec3 to, Vec3 direction, Vec3 side, double length, double height, AABB bounds,
-                       Vec3 center) {}
-    private record Network(List<BlockPos> stations, List<Arc> arcs, Set<Long> connected) {}
+    private record Stem(Ring bottom, Ring top, AABB bounds) {}
+    private record Arc(CrystalArcPath path, Vec3 side, double phase, double twist, double pulseOffset,
+                       AABB bounds, AABB energyBounds) {}
+    private record Network(List<BlockPos> stations, List<Arc> arcs, List<Stem> stems, Set<Long> connected) {}
 }

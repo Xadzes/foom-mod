@@ -50,7 +50,7 @@ public final class CaravanEntities {
         group.put(Role.LEADER, leader);
         if (cargo) group.put(Role.CARGO, Foom.CATERPILLAR.get().create(level));
         if (guard) group.put(Role.GUARD, Foom.BONE_GUARDIAN_FOOM.get().create(level));
-        if (group.containsValue(null) || !placeGroup(level, caravan, road, group)) return false;
+        if (group.containsValue(null) || !placeGroup(level, caravan, road, group, true)) return false;
         for (var entry : group.entrySet()) {
             Role role = entry.getKey();
             Entity entity = entry.getValue();
@@ -80,7 +80,7 @@ public final class CaravanEntities {
             group.put(entry.getKey(), entity);
         }
         int previousStep = caravan.step;
-        if (!placeGroup(level, caravan, road, group)) return false;
+        if (!placeGroup(level, caravan, road, group, false)) return false;
         if (add(level, data, caravan, group)) return true;
         caravan.step = previousStep;
         return false;
@@ -114,7 +114,8 @@ public final class CaravanEntities {
         for (Entity entity : group.values()) entity.discard();
     }
 
-    private static boolean placeGroup(ServerLevel level, Caravan caravan, Road road, EnumMap<Role, Entity> group) {
+    private static boolean placeGroup(ServerLevel level, Caravan caravan, Road road, EnumMap<Role, Entity> group,
+                                      boolean avoidPlayers) {
         int spacing = group.containsKey(Role.GUARD) ? Role.GUARD.offset : group.containsKey(Role.CARGO) ? Role.CARGO.offset : 0;
         int preferred = Math.max(caravan.step, spacing);
         for (int adjustment : FORMATION_ADJUSTMENTS) {
@@ -127,7 +128,7 @@ public final class CaravanEntities {
                 BlockPos point = caravan.point(road, index);
                 BlockPos towards = caravan.point(road, index + 1);
                 if (towards.equals(point)) towards = point.offset(point.subtract(caravan.point(road, index - 1)));
-                if (!placeMount(level, entry.getValue(), entry.getKey(), point, towards, occupied)) break;
+                if (!placeMount(level, entry.getValue(), entry.getKey(), point, towards, occupied, avoidPlayers)) break;
             }
             if (occupied.size() != group.size() - 1) continue;
             Entity leader = group.get(Role.LEADER);
@@ -139,7 +140,7 @@ public final class CaravanEntities {
     }
 
     private static boolean placeMount(ServerLevel level, Entity entity, Role role, BlockPos center, BlockPos next,
-                                      List<AABB> occupied) {
+                                      List<AABB> occupied, boolean avoidPlayers) {
         int dx = next.getX() - center.getX();
         int dz = next.getZ() - center.getZ();
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
@@ -149,6 +150,9 @@ public final class CaravanEntities {
             if (!level.isPositionEntityTicking(column)) continue;
             int y = RoadTerrain.surface(level, column.getX(), column.getZ());
             if (y < center.getY() - 1 || y > center.getY() + 1) continue;
+            if (avoidPlayers && level.getNearestPlayer(column.getX() + 0.5, y, column.getZ() + 0.5, 16, false) != null) {
+                continue;
+            }
             entity.moveTo(column.getX() + 0.5, y, column.getZ() + 0.5, yaw, 0);
             var box = entity.getBoundingBox().expandTowards(0, role == Role.LEADER ? 1.9 : 0, 0).deflate(0.001);
             if (!level.hasChunksAt(BlockPos.containing(box.minX, box.minY, box.minZ),

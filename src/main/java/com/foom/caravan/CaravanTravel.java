@@ -54,40 +54,68 @@ public final class CaravanTravel {
                 || level.getGameTime() % PERIOD != 0) return;
         var data = CaravanData.get(level);
         int cap = RoadConfig.MAX_CARAVANS.get();
-        if (cap == 0 && data.caravans.isEmpty() || level.players().isEmpty() && data.caravans.isEmpty()) return;
+        if (level.players().isEmpty() && data.caravans.isEmpty()) return;
         var roads = RoadNetwork.get(level);
         long now = level.getGameTime();
         for (Caravan caravan : List.copyOf(data.caravans.values())) {
             if (data.caravans.size() > cap) CaravanEntities.retire(level, data, caravan);
             else tick(level, data, roads, caravan, now);
         }
-        if (data.caravans.size() < cap && now % SPAWN_PERIOD == 0 && !level.players().isEmpty()
-                && level.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING) && level.getServer().isSpawningAnimals()) {
-            spawn(level, data, roads, now);
+        if (now % SPAWN_PERIOD == 0) {
+            if (data.caravans.size() >= cap) data.spawnStatus = "достигнут лимит";
+            else if (!level.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING) || !level.getServer().isSpawningAnimals()) {
+                data.spawnStatus = "появление мобов отключено";
+            } else {
+                data.spawnStatus = spawn(level, data, roads, now);
+            }
         }
     }
 
-    private static void spawn(ServerLevel level, CaravanData data, RoadNetwork roads, long now) {
-        var player = level.players().get(level.random.nextInt(level.players().size()));
-        if (!player.isAlive() || player.isSpectator()) return;
+    public static String diagnostics(ServerLevel level) {
+        var data = CaravanData.get(level);
+        long abstracted = data.caravans.values().stream().filter(caravan -> caravan.abstracted).count();
+        return "Караваны в мире: " + (data.caravans.size() - abstracted) + ", вне чанков: " + abstracted
+                + ", лимит: " + RoadConfig.MAX_CARAVANS.get() + ". Последняя попытка: " + data.spawnStatus;
+    }
+
+    private static String spawn(ServerLevel level, CaravanData data, RoadNetwork roads, long now) {
+        var players = level.players().stream().filter(player -> player.isAlive() && !player.isSpectator()).toList();
+        if (players.isEmpty()) return "нет подходящих игроков";
+        var player = players.get(level.random.nextInt(players.size()));
         int small = RoadConfig.SMALL_WEIGHT.get();
         int medium = RoadConfig.MEDIUM_WEIGHT.get();
         int guarded = RoadConfig.GUARDED_WEIGHT.get();
-        if (small + medium + guarded == 0) return;
+        if (small + medium + guarded == 0) return "веса составов равны нулю";
         int roll = level.random.nextInt(small + medium + guarded);
-        for (UUID settlement : roads.nearbySettlements(player.blockPosition(), 112)) {
-            if (data.caravans.values().stream().anyMatch(caravan -> caravan.origin.equals(settlement))) continue;
-            List<Road> choices = roads.connections(settlement).stream().filter(CaravanTravel::usable).toList();
-            if (choices.isEmpty()) continue;
-            Road road = choices.get(level.random.nextInt(choices.size()));
-            Caravan caravan = new Caravan(UUID.randomUUID(), settlement, road.key().other(settlement));
-            BlockPos start = caravan.point(road, 0);
+        var sites = roads.nearbyRoutePoints(player.blockPosition(), 28, 112);
+        if (sites.isEmpty()) return "рядом нет обследованного маршрута на расстоянии 28–112 блоков";
+        int first = level.random.nextInt(sites.size());
+        String status = "свободный маршрут не найден";
+        for (int i = 0; i < Math.min(24, sites.size()); i++) {
+            var site = sites.get((first + i) % sites.size());
+            Road road = site.road();
+            if (!usable(road)) {
+                status = "маршрут ждёт расчистки или безопасного перехода";
+                continue;
+            }
+            if (data.caravans.values().stream().anyMatch(caravan -> caravan.road(roads) == road)) continue;
+            BlockPos start = site.position();
+            status = "точка вне активных чанков, слишком близка к игроку или перекрыта";
             if (!level.isPositionEntityTicking(start) || level.getNearestPlayer(start.getX() + 0.5, start.getY(),
-                    start.getZ() + 0.5, 12, false) != null) continue;
+                    start.getZ() + 0.5, 24, false) != null || !RoadTerrain.passable(level, start)) continue;
+            int last = road.points().size() - 1;
+            boolean forward = site.index() < 12 || site.index() <= last - 12 && level.random.nextBoolean();
+            UUID origin = forward ? road.key().first() : road.key().second();
+            Caravan caravan = new Caravan(UUID.randomUUID(), origin, road.key().other(origin));
+            caravan.step = forward ? site.index() : last - site.index();
             caravan.expires = now + LIFETIME;
             caravan.waypointSince = now;
-            if (CaravanEntities.create(level, data, caravan, road, roll >= small, roll >= small + medium)) return;
+            if (CaravanEntities.create(level, data, caravan, road, roll >= small, roll >= small + medium)) {
+                return "караван появился";
+            }
+            status = "нет места для полного состава или создание отклонено";
         }
+        return status;
     }
 
     static void tick(ServerLevel level, CaravanData data, RoadNetwork roads, Caravan caravan, long now) {
@@ -285,7 +313,9 @@ public final class CaravanTravel {
 
     private static void depart(ServerLevel level, CaravanData data, RoadNetwork roads, Caravan caravan, long now) {
         UUID origin = caravan.destination;
-        var options = new ArrayList<>(roads.connections(origin).stream().filter(CaravanTravel::usable).toList());
+        var options = new ArrayList<>(roads.connections(origin).stream().filter(CaravanTravel::usable)
+                .filter(road -> data.caravans.values().stream().noneMatch(other -> other != caravan && other.road(roads) == road))
+                .toList());
         if (options.size() > 1) options.removeIf(road -> road.key().other(origin).equals(caravan.origin));
         if (options.isEmpty()) {
             CaravanEntities.retire(level, data, caravan);
@@ -302,7 +332,7 @@ public final class CaravanTravel {
     }
 
     private static boolean usable(Road road) {
-        return road != null && road.open() && road.points().size() >= MIN_ROAD_POINTS;
+        return road != null && road.navigable() && road.points().size() >= MIN_ROAD_POINTS;
     }
 
     private CaravanTravel() {}

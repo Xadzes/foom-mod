@@ -201,7 +201,7 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                                 danceAccessories.cigarette(headPose, land.head(), true, false, cigarette, light, overlay, smoke);
                             }
                         });
-                CaterpillarEquipmentRenderer.renderSegment(model, land, caterpillar, EquipmentLayout.HEAD, poses,
+                CaterpillarEquipmentRenderer.renderSegment(land, caterpillar, EquipmentLayout.HEAD, poses,
                         buffers, equipmentVertex, light, overlay, partialTick);
             } else {
                 float turning = Mth.clamp(Mth.wrapDegrees(caterpillar.yHeadRot - caterpillar.yHeadRotO) * 0.006F,
@@ -261,7 +261,7 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                                 caterpillar, motion, segment, partialTick, top, left, right);
                     }
                 }
-                CaterpillarEquipmentRenderer.renderSegment(model, land, caterpillar, segment, poses, buffers,
+                CaterpillarEquipmentRenderer.renderSegment(land, caterpillar, segment, poses, buffers,
                         equipmentVertex, light, overlay, partialTick);
                 poses.popPose();
             }

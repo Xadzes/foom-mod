@@ -5,7 +5,6 @@ import com.foom.crystal.CrystalNetworkData;
 import com.foom.road.RoadNetwork.Road;
 import java.util.ArrayDeque;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
@@ -19,23 +18,18 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 @EventBusSubscriber(modid = Foom.MOD_ID)
 public final class RoadConstruction {
-    private static final int MAX_SEARCHES = 4;
-    private static final int SEARCH_LIFETIME = 3600;
     private static final int RETRY_DELAY = 1200;
     private static final Map<ServerLevel, RoadConstruction> LEVELS = new WeakHashMap<>();
 
     private final ArrayDeque<Road> work = new ArrayDeque<>();
-    private final Map<Road, SearchJob> searches = new HashMap<>();
     private final ArrayDeque<CrystalNetworkData.Node> discovered = new ArrayDeque<>();
     private long nextDiscovery;
     private int observedSettlements;
 
-    private record SearchJob(RoadSearch search, long expires) {}
-
     @SubscribeEvent
     public static void onLevelTick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level) || !level.dimension().equals(Level.OVERWORLD)
-                || level.players().isEmpty() || !RoadConfig.BUILD.get()) return;
+                || level.players().isEmpty()) return;
         RoadNetwork network = RoadNetwork.get(level);
         LEVELS.computeIfAbsent(level, key -> new RoadConstruction(network)).tick(level, network);
     }
@@ -74,31 +68,44 @@ public final class RoadConstruction {
             if (now < road.retryAt) continue;
             if (road.points().isEmpty()) {
                 if (!plan(level, network, road, now)) continue;
-            } else {
+            } else if (RoadConfig.BUILD.get()) {
                 build(level, network, road);
+            } else {
+                continue;
             }
             break;
         }
     }
 
     private boolean plan(ServerLevel level, RoadNetwork network, Road road, long now) {
-        SearchJob job = searches.get(road);
-        if (job == null) {
+        if (road.search == null) {
             BlockPos a = network.position(road.key().first());
             BlockPos b = network.position(road.key().second());
-            if (searches.size() >= MAX_SEARCHES || RoadTerrain.loaded(level, a.getX(), a.getZ()) == null
+            if (road.savedSearch == null && RoadTerrain.loaded(level, a.getX(), a.getZ()) == null
                     && RoadTerrain.loaded(level, b.getX(), b.getZ()) == null) return false;
-            job = new SearchJob(new RoadSearch(level, a, b, network.hub(road.key().first()),
-                    network.hub(road.key().second())), now + SEARCH_LIFETIME);
-            searches.put(road, job);
+            road.search = road.savedSearch == null
+                    ? new RoadSearch(level, a, b, network.hub(road.key().first()), network.hub(road.key().second()),
+                            road.failedSurveys % 3)
+                    : RoadSearch.load(level, a, b, road.savedSearch);
+            road.savedSearch = null;
         }
-        var points = job.search().advance();
+        var points = road.search.advance();
+        road.planningStatus = road.search.status();
+        network.setDirty();
         if (!points.isEmpty()) {
-            if (!network.setRoute(road, points)) road.retryAt = now + 40;
-            searches.remove(road);
-        } else if (job.search().failed() || now >= job.expires()) {
-            searches.remove(road);
-            road.retryAt = now + RETRY_DELAY;
+            if (!network.setRoute(road, points)) {
+                road.planningStatus = "изменилась общая стоянка";
+                road.retryAt = now + 40;
+            } else {
+                road.preparation.or(road.search.preparation());
+                road.failedSurveys = 0;
+            }
+            road.search = null;
+        } else if (road.search.failed()) {
+            road.search = null;
+            road.retryAt = now + RETRY_DELAY * (1L << Math.min(4, road.failedSurveys++));
+        } else if (road.search.waiting()) {
+            road.retryAt = now + 20;
         }
         return true;
     }
@@ -108,17 +115,26 @@ public final class RoadConstruction {
         for (int probes = 0; probes < 16 && probes < points.size(); probes++) {
             int index = road.buildCursor++ % points.size();
             if (road.buildCursor == points.size()) road.buildCursor = 0;
-            if (road.finished.get(index)) continue;
             BlockPos point = points.get(index);
-            if (!RoadTerrain.passable(level, point)) continue;
+            if (road.preparation.get(index)
+                    && RoadTerrain.surface(level, point.getX(), point.getZ()) == point.getY()) {
+                road.preparation.clear(index);
+                network.setDirty();
+            }
+            if (road.finished.get(index)) continue;
+            if (!RoadTerrain.canBuildAt(level, point)) continue;
             BlockPos next = index + 1 < points.size() ? points.get(index + 1) : point;
             BlockPos previous = index > 0 ? points.get(index - 1) : point;
             Direction direction = direction(point.equals(next) ? previous : point, next);
-            road.paved |= RoadTerrain.pave(level, point, direction, next.getY() > point.getY());
+            boolean paved = RoadTerrain.pave(level, point, direction, next.getY() > point.getY());
             Direction incoming = direction(previous, point);
             if (direction != incoming && index > 0) {
-                road.paved |= RoadTerrain.pave(level, point, incoming, false);
+                paved |= RoadTerrain.pave(level, point, incoming, false);
             }
+            if (paved) road.surfaced.set(index);
+            road.paved |= paved;
+            if (road.preparation.get(index)
+                    && RoadTerrain.surface(level, point.getX(), point.getZ()) == point.getY()) road.preparation.clear(index);
             RoadTerrain.roadside(level, network, point, direction.getClockWise(), index == 0 || index == points.size() - 1);
             road.finished.set(index);
             network.setDirty();

@@ -14,6 +14,7 @@ import com.foom.entity.CaterpillarMood;
 import com.foom.entity.CaterpillarVariant;
 import com.foom.entity.CrystallixVariant;
 import com.foom.item.CargoModuleItem;
+import com.foom.equipment.TurretWeapon;
 import com.google.gson.Gson;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -123,8 +124,10 @@ public final class StudioPreviews {
             profiles.add(new Profile("phenotypes/" + form.name().toLowerCase(Locale.ROOT), genome, false));
         }
         TurretGeometry turret = null;
+        ModelPart cargo = null;
         if (resources != null) {
-            turret = TurretGeometry.load(resources);
+            turret = TurretGeometry.load(resources, TurretWeapon.CRYSTAL);
+            cargo = CaterpillarEquipmentRenderer.loadCargo(resources, CargoModuleItem.Type.IRON);
             VisualClips.load(resources, "turret", turret.root(), 1, TurretModel::visualGroup);
             for (var mutation : CaterpillarGenome.Organ.values()) {
                 if (mutation.spawnChance <= 0) continue;
@@ -176,9 +179,7 @@ public final class StudioPreviews {
                 if (top) {
                     pose.pushPose();
                     if (index == 0) {
-                        var anchor = LandGeometry.anchor(land.segment(), "cargo_anchor");
-                        pose.translate(anchor.x, anchor.y - 14.5 / 16, anchor.z);
-                        model.renderCargo(pose, segmentDetail, 0, 0, CargoModuleItem.Type.IRON);
+                        CaterpillarEquipmentRenderer.renderCargo(land, cargo, pose, segmentDetail, 0, 0);
                     } else {
                         pose.mulPose(turret.rig().mountFrame(LandGeometry.attachment(land.segment(), "dorsal_anchor")));
                         turret.root().render(pose, sink(segmentVertices, turret.texture().toString()), 0, 0);

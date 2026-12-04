@@ -5,7 +5,9 @@
     "particle": "#side",
     "side": "foom:block/crystal_building/ether/bricks",
     "top": "foom:block/crystal_building/ether/bricks_top",
-    "bottom": "foom:block/crystal_building/ether/bricks_top"
+    "bottom": "foom:block/crystal_building/ether/bricks_top",
+    "glow_bricks_top": "foom:block/crystal_building/ether/bricks_top_emissive",
+    "glow_bricks": "foom:block/crystal_building/ether/bricks_emissive"
   },
   "elements": [
     {
@@ -168,7 +170,7 @@
             16,
             16
           ],
-          "texture": "foom:block/crystal_building/ether/bricks_top_emissive",
+          "texture": "#glow_bricks_top",
           "cullface": "down"
         }
       }
@@ -198,7 +200,7 @@
             16,
             16
           ],
-          "texture": "foom:block/crystal_building/ether/bricks_top_emissive"
+          "texture": "#glow_bricks_top"
         }
       }
     },
@@ -227,7 +229,7 @@
             16,
             16
           ],
-          "texture": "foom:block/crystal_building/ether/bricks_emissive",
+          "texture": "#glow_bricks",
           "cullface": "north"
         }
       }
@@ -257,7 +259,7 @@
             16,
             16
           ],
-          "texture": "foom:block/crystal_building/ether/bricks_emissive",
+          "texture": "#glow_bricks",
           "cullface": "south"
         }
       }
@@ -287,7 +289,7 @@
             16,
             16
           ],
-          "texture": "foom:block/crystal_building/ether/bricks_emissive",
+          "texture": "#glow_bricks",
           "cullface": "west"
         }
       }
@@ -317,7 +319,7 @@
             16,
             16
           ],
-          "texture": "foom:block/crystal_building/ether/bricks_emissive",
+          "texture": "#glow_bricks",
           "cullface": "east"
         }
       }
@@ -347,7 +349,7 @@
             16,
             16
           ],
-          "texture": "foom:block/crystal_building/ether/bricks_top_emissive",
+          "texture": "#glow_bricks_top",
           "cullface": "up"
         }
       }
@@ -377,7 +379,7 @@
             8,
             8
           ],
-          "texture": "foom:block/crystal_building/ether/bricks_emissive"
+          "texture": "#glow_bricks"
         }
       }
     },
@@ -406,7 +408,7 @@
             16,
             8
           ],
-          "texture": "foom:block/crystal_building/ether/bricks_emissive",
+          "texture": "#glow_bricks",
           "cullface": "south"
         }
       }
@@ -436,7 +438,7 @@
             16,
             8
           ],
-          "texture": "foom:block/crystal_building/ether/bricks_emissive"
+          "texture": "#glow_bricks"
         }
       }
     },
@@ -465,7 +467,7 @@
             8,
             8
           ],
-          "texture": "foom:block/crystal_building/ether/bricks_emissive",
+          "texture": "#glow_bricks",
           "cullface": "east"
         }
       }

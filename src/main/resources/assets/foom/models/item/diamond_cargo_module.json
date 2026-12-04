@@ -1,3 +1,1 @@
-{
-  "parent": "minecraft:block/diamond_block"
-}
+{"parent":"minecraft:item/generated","textures":{"layer0":"foom:item/diamond_cargo_module"}}

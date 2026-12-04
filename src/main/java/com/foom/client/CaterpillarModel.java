@@ -8,7 +8,6 @@ import com.foom.entity.CaterpillarMood;
 import com.foom.entity.CaterpillarVariant;
 import com.foom.entity.CaterpillarVariant.Palette;
 import com.foom.entity.CaterpillarVisualTrait;
-import com.foom.item.CargoModuleItem.Type;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -27,9 +26,6 @@ final class CaterpillarModel {
     private static final int LEATHER = 0xFF8D5830;
     private static final int STRAP = 0xFF5D3B26;
     private static final int BUCKLE = 0xFFB59862;
-    private static final CargoColors WOOD_CARGO = new CargoColors(0xFFAC7544, 0xFF67452E, 0xFF9D998A);
-    private static final CargoColors IRON_CARGO = new CargoColors(0xFF838D97, 0xFF454C55, 0xFFD1D6D9);
-    private static final CargoColors DIAMOND_CARGO = new CargoColors(0xFF316C71, 0xFF21434F, 0xFF78E7D9);
 
     private final ModelPart root;
     private final ModelPart runnerParts;
@@ -154,18 +150,6 @@ final class CaterpillarModel {
         add(parts, "saddle_buckles", CubeListBuilder.create().texOffs(0, 0)
                 .addBox(-8.08F, 8.45F, -4.9F, 0.35F, 1.45F, 2.05F)
                 .addBox(7.73F, 8.45F, -4.9F, 0.35F, 1.45F, 2.05F));
-        add(parts, "cargo_box", CubeListBuilder.create().texOffs(0, 0)
-                .addBox(-5.0F, 14.65F, -4.0F, 10.0F, 5.0F, 8.0F));
-        add(parts, "cargo_frame", CubeListBuilder.create().texOffs(0, 0)
-                .addBox(-5.35F, 14.2F, -4.35F, 10.7F, 0.75F, 8.7F)
-                .addBox(-5.35F, 19.35F, -4.35F, 10.7F, 0.75F, 8.7F)
-                .addBox(-6.55F, 12.7F, -1.1F, 1.6F, 2.2F, 2.2F)
-                .addBox(4.95F, 12.7F, -1.1F, 1.6F, 2.2F, 2.2F));
-        add(parts, "cargo_fittings", CubeListBuilder.create().texOffs(0, 0)
-                .addBox(-4.15F, 14.95F, 4.0F, 0.85F, 4.4F, 0.25F)
-                .addBox(3.3F, 14.95F, 4.0F, 0.85F, 4.4F, 0.25F)
-                .addBox(-0.8F, 17.6F, -4.25F, 1.6F, 1.8F, 0.3F));
-
         root = LayerDefinition.create(mesh, 128, 64).bakeRoot();
         runnerParts = root;
     }
@@ -303,17 +287,6 @@ final class CaterpillarModel {
         draw("saddle_buckles", poses, vertices, light, overlay, BUCKLE);
     }
 
-    void renderCargo(PoseStack poses, VertexConsumer vertices, int light, int overlay, Type type) {
-        CargoColors colors = switch (type) {
-            case WOOD -> WOOD_CARGO;
-            case IRON -> IRON_CARGO;
-            case DIAMOND -> DIAMOND_CARGO;
-        };
-        draw("cargo_box", poses, vertices, light, overlay, colors.box);
-        draw("cargo_frame", poses, vertices, light, overlay, colors.frame);
-        draw("cargo_fittings", poses, vertices, light, overlay, colors.fittings);
-    }
-
     private void renderBody(PoseStack poses, VertexConsumer vertices, int light, int overlay,
                             Palette palette, String shell, int shellColor, String fur, String spots, int traits, boolean eclipse) {
         draw(shell, poses, vertices, light, overlay, shellColor);
@@ -330,5 +303,4 @@ final class CaterpillarModel {
         root.getChild(part).render(poses, vertices, light, overlay, color);
     }
 
-    private record CargoColors(int box, int frame, int fittings) {}
 }

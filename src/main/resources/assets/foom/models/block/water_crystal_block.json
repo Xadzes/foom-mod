@@ -9,7 +9,8 @@
     "east": "#all",
     "south": "#all",
     "west": "#all",
-    "all": "foom:block/crystal_building/water/raw"
+    "all": "foom:block/crystal_building/water/raw",
+    "glow_raw": "foom:block/crystal_building/water/raw_emissive"
   },
   "elements": [
     {
@@ -69,7 +70,7 @@
       },
       "faces": {
         "down": {
-          "texture": "foom:block/crystal_building/water/raw_emissive",
+          "texture": "#glow_raw",
           "cullface": "down"
         }
       }
@@ -93,7 +94,7 @@
       },
       "faces": {
         "up": {
-          "texture": "foom:block/crystal_building/water/raw_emissive",
+          "texture": "#glow_raw",
           "cullface": "up"
         }
       }
@@ -117,7 +118,7 @@
       },
       "faces": {
         "north": {
-          "texture": "foom:block/crystal_building/water/raw_emissive",
+          "texture": "#glow_raw",
           "cullface": "north"
         }
       }
@@ -141,7 +142,7 @@
       },
       "faces": {
         "south": {
-          "texture": "foom:block/crystal_building/water/raw_emissive",
+          "texture": "#glow_raw",
           "cullface": "south"
         }
       }
@@ -165,7 +166,7 @@
       },
       "faces": {
         "west": {
-          "texture": "foom:block/crystal_building/water/raw_emissive",
+          "texture": "#glow_raw",
           "cullface": "west"
         }
       }
@@ -189,7 +190,7 @@
       },
       "faces": {
         "east": {
-          "texture": "foom:block/crystal_building/water/raw_emissive",
+          "texture": "#glow_raw",
           "cullface": "east"
         }
       }

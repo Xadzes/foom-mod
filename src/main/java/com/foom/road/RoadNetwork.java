@@ -20,8 +20,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 
 /** Persistent, undirected road graph for a single dimension. */
 public final class RoadNetwork extends SavedData {
-    static final int MAX_LINK_DISTANCE = 768;
-    static final int MAX_POINTS = 1536;
+    static final int MAX_POINTS = 8192;
     private static final int CELL_SIZE = 256;
     private static final int MAX_CONNECTIONS = 3;
     private static final Factory<RoadNetwork> FACTORY = new Factory<>(RoadNetwork::new, RoadNetwork::load);
@@ -47,23 +46,35 @@ public final class RoadNetwork extends SavedData {
         }
     }
 
+    public record RoutePoint(Road road, int index) {
+        public BlockPos position() { return road.points().get(index); }
+    }
+
     public static final class Road {
         private final Key key;
         private List<BlockPos> points = List.of();
         // Missing bits still need a construction attempt. Some verified routes use natural ground.
         final BitSet finished = new BitSet();
+        final BitSet surfaced = new BitSet();
+        final BitSet preparation = new BitSet();
         final BitSet restored = new BitSet();
         final BitSet improved = new BitSet();
         boolean paved;
         transient long retryAt;
         transient int buildCursor;
+        int failedSurveys;
+        RoadSearch search;
+        CompoundTag savedSearch;
+        String planningStatus = "ожидание исследованных окраин";
 
         Road(Key key) { this.key = key; }
 
         public Key key() { return key; }
         public List<BlockPos> points() { return points; }
         public boolean open() { return paved && !points.isEmpty() && finished.cardinality() == points.size(); }
-        boolean needsWork() { return points.isEmpty() || finished.cardinality() < points.size(); }
+        public boolean surveyed() { return !points.isEmpty(); }
+        public boolean navigable() { return surveyed() && preparation.isEmpty(); }
+        boolean needsWork() { return !navigable() || finished.cardinality() < points.size(); }
         public Condition condition(int point) {
             if (improved.get(point)) return Condition.IMPROVED;
             return restored.get(point) ? Condition.RESTORED : Condition.RUINED;
@@ -76,6 +87,7 @@ public final class RoadNetwork extends SavedData {
     private final Map<UUID, BlockPos> hubs = new HashMap<>();
     private final Map<Long, List<UUID>> spatial = new HashMap<>();
     private final Map<Long, BitSet> centerLines = new HashMap<>();
+    private final Map<Long, List<RoutePoint>> routeSamples = new HashMap<>();
     private int lastSettlement;
 
     public static RoadNetwork get(ServerLevel level) {
@@ -83,6 +95,7 @@ public final class RoadNetwork extends SavedData {
     }
 
     public Road road(Key key) { return roads.get(key); }
+    int settlementCount() { return settlements.size(); }
     public List<Road> connections(UUID settlement) {
         return List.copyOf(connections.getOrDefault(settlement, List.of()));
     }
@@ -95,7 +108,7 @@ public final class RoadNetwork extends SavedData {
         if (settlements.containsKey(node.id())) return;
         BlockPos position = node.village();
         index(node.id(), position);
-        var nearby = nearbySettlements(position, MAX_LINK_DISTANCE);
+        var nearby = nearbySettlements(position, RoadConfig.LINK_DISTANCE.get());
         for (UUID id : nearby) {
             if (degree(node.id()) == MAX_CONNECTIONS) break;
             if (!id.equals(node.id())) connect(new Key(node.id(), id));
@@ -124,17 +137,34 @@ public final class RoadNetwork extends SavedData {
         hubs.put(road.key.first(), first);
         hubs.put(road.key.second(), second);
         road.points = List.copyOf(points);
-        indexCenterLine(points);
+        indexRoute(road);
         setDirty();
         return true;
     }
 
-    private void indexCenterLine(List<BlockPos> points) {
-        for (BlockPos point : points) {
+    private void indexRoute(Road road) {
+        for (int i = 0; i < road.points().size(); i++) {
+            BlockPos point = road.points().get(i);
             long chunk = ChunkPos.asLong(point);
             int column = (point.getX() & 15) | (point.getZ() & 15) << 4;
             centerLines.computeIfAbsent(chunk, ignored -> new BitSet(256)).set(column);
+            if (i % 4 == 0 || i == road.points().size() - 1) {
+                routeSamples.computeIfAbsent(chunk, ignored -> new ArrayList<>()).add(new RoutePoint(road, i));
+            }
         }
+    }
+
+    public List<RoutePoint> nearbyRoutePoints(BlockPos position, int minimum, int maximum) {
+        List<RoutePoint> samples = new ArrayList<>();
+        for (int x = (position.getX() - maximum) >> 4; x <= (position.getX() + maximum) >> 4; x++) {
+            for (int z = (position.getZ() - maximum) >> 4; z <= (position.getZ() + maximum) >> 4; z++) {
+                for (RoutePoint point : routeSamples.getOrDefault(ChunkPos.asLong(x, z), List.of())) {
+                    long distance = horizontalDistance(position, point.position());
+                    if (distance >= minimum * minimum && distance <= maximum * maximum) samples.add(point);
+                }
+            }
+        }
+        return samples;
     }
 
     public boolean inCorridor(BlockPos pos) {
@@ -189,9 +219,15 @@ public final class RoadNetwork extends SavedData {
             entry.putUUID("B", road.key.second());
             entry.putLongArray("Points", road.points.stream().mapToLong(BlockPos::asLong).toArray());
             entry.putLongArray("Finished", road.finished.toLongArray());
+            entry.putLongArray("Surfaced", road.surfaced.toLongArray());
+            entry.putLongArray("Preparation", road.preparation.toLongArray());
             entry.putLongArray("Restored", road.restored.toLongArray());
             entry.putLongArray("Improved", road.improved.toLongArray());
             entry.putBoolean("Paved", road.paved);
+            if (road.search != null) entry.put("Survey", road.search.save());
+            else if (road.savedSearch != null) entry.put("Survey", road.savedSearch);
+            entry.putString("PlanningStatus", road.planningStatus);
+            entry.putInt("FailedSurveys", road.failedSurveys);
             links.add(entry);
         }
         tag.put("Roads", links);
@@ -222,11 +258,18 @@ public final class RoadNetwork extends SavedData {
             List<BlockPos> positions = new ArrayList<>(points.length);
             for (long point : points) positions.add(BlockPos.of(point));
             road.points = List.copyOf(positions);
-            network.indexCenterLine(positions);
+            network.indexRoute(road);
             road.finished.or(BitSet.valueOf(entry.getLongArray("Finished")).get(0, points.length));
+            road.surfaced.or(BitSet.valueOf(entry.getLongArray("Surfaced")).get(0, points.length));
+            road.preparation.or(BitSet.valueOf(entry.getLongArray("Preparation")).get(0, points.length));
             road.restored.or(BitSet.valueOf(entry.getLongArray("Restored")).get(0, points.length));
             road.improved.or(BitSet.valueOf(entry.getLongArray("Improved")).get(0, points.length));
             road.paved = entry.getBoolean("Paved");
+            if (points.length == 0 && entry.contains("Survey", Tag.TAG_COMPOUND)) {
+                road.savedSearch = entry.getCompound("Survey");
+            }
+            if (entry.contains("PlanningStatus", Tag.TAG_STRING)) road.planningStatus = entry.getString("PlanningStatus");
+            road.failedSurveys = entry.getInt("FailedSurveys");
         }
         return network;
     }

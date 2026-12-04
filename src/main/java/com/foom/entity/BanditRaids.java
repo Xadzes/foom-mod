@@ -45,6 +45,7 @@ public final class BanditRaids {
     private static final class Population extends SavedData {
         private static final Factory<Population> FACTORY = new Factory<>(Population::new, Population::load);
         final LinkedHashMap<UUID, Patrol> patrols = new LinkedHashMap<>();
+        String spawnStatus = "ожидание первой попытки";
 
         static Population get(ServerLevel level) {
             return level.getDataStorage().computeIfAbsent(FACTORY, "foom_bandits");
@@ -98,29 +99,51 @@ public final class BanditRaids {
             discard(level.getEntity(entry.getKey()));
             discard(level.getEntity(patrol.mount()));
         }
-        if (data.patrols.size() >= limit || !level.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)
-                || !level.getServer().isSpawningMonsters() || level.random.nextInt(100) >= BanditConfig.CHANCE.get()) return;
+        if (limit == 0) data.spawnStatus = "мирная сложность или нулевой лимит";
+        else if (data.patrols.size() >= limit) data.spawnStatus = "достигнут лимит";
+        else if (!level.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)
+                || !level.getServer().isSpawningMonsters()) data.spawnStatus = "появление мобов отключено";
+        else if (level.random.nextInt(100) >= BanditConfig.CHANCE.get()) data.spawnStatus = "проверка вероятности";
+        else data.spawnStatus = spawnPatrol(level, data, limit);
+    }
+
+    public static String diagnostics(ServerLevel level) {
+        var data = Population.get(level);
+        long loaded = data.patrols.keySet().stream().filter(id -> level.getEntity(id) instanceof BanditRider rider
+                && rider.isAlive()).count();
+        return "Разбойники в мире: " + loaded + ", патрулей в учёте: " + data.patrols.size()
+                + ", лимит: " + BanditConfig.LIMIT.get() + ". Последняя попытка: " + data.spawnStatus;
+    }
+
+    private static String spawnPatrol(ServerLevel level, Population data, int limit) {
         var players = level.players().stream().filter(player -> player.isAlive() && !player.isSpectator() && !player.isCreative()).toList();
+        if (players.isEmpty()) return "нет путешествующих игроков";
+        var player = players.get(level.random.nextInt(players.size()));
         BlockPos focus = level.random.nextBoolean() ? CaravanTravel.ambushPosition(level) : null;
-        if (focus == null && !players.isEmpty()) focus = players.get(level.random.nextInt(players.size())).blockPosition();
-        if (focus == null) return;
+        if (focus == null || focus.distSqr(player.blockPosition()) > 112 * 112) focus = player.blockPosition();
         int spacing = BanditConfig.DENSITY_RADIUS.get();
         int tier = BanditConfig.chooseTier(level.random);
-        if (tier < 0) return;
+        if (tier < 0) return "веса уровней равны нулю";
         var roads = RoadNetwork.get(level);
-        for (int attempt = 0; attempt < 16; attempt++) {
-            BlockPos probe = focus.offset(level.random.nextIntBetweenInclusive(-40, 40), 0,
-                    level.random.nextIntBetweenInclusive(-40, 40));
-            if (probe.distSqr(focus) < 14 * 14 || !roads.inCorridor(probe)
-                    || data.patrols.values().stream().anyMatch(patrol -> patrol.camp().distSqr(probe) < spacing * spacing)) continue;
+        var candidates = roads.nearbyRoutePoints(focus, 18, 88);
+        if (candidates.isEmpty()) return "рядом нет обследованных участков дороги";
+        int first = level.random.nextInt(candidates.size());
+        String status = "точки заняты ближайшими патрулями";
+        for (int attempt = 0; attempt < Math.min(20, candidates.size()); attempt++) {
+            BlockPos probe = candidates.get((first + attempt) % candidates.size()).position();
+            if (data.patrols.values().stream().anyMatch(patrol -> patrol.camp().distSqr(probe) < spacing * spacing)) continue;
+            status = "точки в неактивных чанках, у деревни, рядом с игроком или перекрыты";
             BlockPos site = site(level, roads, probe);
-            if (site == null || spawn(level, site, tier, null) == null) continue;
+            if (site == null || !RoadTerrain.passable(level, site)) continue;
+            status = "нет места для всадника или создание отклонено";
+            if (spawn(level, site, tier, null) == null) continue;
             if (tier == 2 && data.patrols.size() < limit && level.random.nextInt(100) < BanditConfig.ACCOMPANIMENT.get()) {
                 BlockPos escort = site(level, roads, site.offset(5, 0, 0));
                 if (escort != null) spawn(level, escort, 0, null);
             }
-            return;
+            return "патруль появился";
         }
+        return status;
     }
 
     private static BlockPos site(ServerLevel level, RoadNetwork roads, BlockPos probe) {
@@ -129,7 +152,7 @@ public final class BanditRaids {
         if (y < level.getMinBuildHeight()) return null;
         BlockPos site = probe.atY(y);
         if (level.isVillage(site) || !roads.nearbySettlements(site, BanditConfig.SETTLEMENT_RADIUS.get()).isEmpty()
-                || level.getNearestPlayer(site.getX() + 0.5, site.getY(), site.getZ() + 0.5, 12, false) != null) return null;
+                || level.getNearestPlayer(site.getX() + 0.5, site.getY(), site.getZ() + 0.5, 18, false) != null) return null;
         return site;
     }
 

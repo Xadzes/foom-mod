@@ -1,0 +1,1 @@
+{"materials":{"cargo":{"texture":"foom:textures/entity/equipment/cargo/diamond_cargo_module.png","mode":"cutout","tint":"white","layers":[{"texture":"foom:textures/entity/equipment/cargo/diamond_cargo_module_emissive.png","emissive":true}]}}}

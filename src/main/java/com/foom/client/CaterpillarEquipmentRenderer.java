@@ -6,14 +6,17 @@ import com.foom.equipment.EquipmentLayout.Address;
 import com.foom.equipment.EquipmentLayout.Mount;
 import com.foom.equipment.EquipmentLayout.Point;
 import com.foom.equipment.TurretWeapon;
+import com.foom.item.CargoModuleItem.Type;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -22,6 +25,7 @@ import net.minecraft.world.phys.Vec3;
 
 final class CaterpillarEquipmentRenderer {
     private static final Map<TurretWeapon, TurretModel> TURRET_MODELS = TurretModel.variants();
+    private static Map<Type, ModelPart> cargoModels = Map.of();
 
     private static final Map<Point, Attachment> ATTACHMENTS = Map.of(
             Point.TOP, new Attachment(0, 14.5F / 16, 0, 0),
@@ -30,12 +34,31 @@ final class CaterpillarEquipmentRenderer {
 
     private CaterpillarEquipmentRenderer() {}
 
-    static void reload(net.minecraft.server.packs.resources.ResourceManager resources) {
+    static void reload(ResourceManager resources) {
         TURRET_MODELS.values().forEach(model -> model.reload(resources));
+        cargoModels = Map.of(Type.WOOD, loadCargo(resources, Type.WOOD),
+                Type.IRON, loadCargo(resources, Type.IRON), Type.DIAMOND, loadCargo(resources, Type.DIAMOND));
     }
 
-    static void renderSegment(CaterpillarModel model, LandGeometry geometry, Caterpillar foom, int segment, PoseStack poses,
-                              MultiBufferSource buffers, VertexConsumer details, int light, int overlay, float partialTick) {
+    static ModelPart loadCargo(ResourceManager resources, Type type) {
+        return LandGeometry.studio(resources, switch (type) {
+            case WOOD -> "cargo_module";
+            case IRON -> "iron_cargo_module";
+            case DIAMOND -> "diamond_cargo_module";
+        });
+    }
+
+    static void renderCargo(LandGeometry geometry, ModelPart cargo, PoseStack poses, VertexConsumer equipment,
+                            int light, int overlay) {
+        Vec3 anchor = LandGeometry.anchor(geometry.segment(), "cargo_anchor");
+        poses.pushPose();
+        poses.translate(anchor.x, anchor.y, anchor.z);
+        cargo.render(poses, equipment, light, overlay);
+        poses.popPose();
+    }
+
+    static void renderSegment(LandGeometry geometry, Caterpillar foom, int segment, PoseStack poses,
+                              MultiBufferSource buffers, VertexConsumer equipment, int light, int overlay, float partialTick) {
         var definition = foom.equipment().layout().segment(segment);
         if (definition == null) {
             return;
@@ -47,11 +70,7 @@ final class CaterpillarEquipmentRenderer {
             }
             var cargo = slot.point() == Point.TOP ? foom.getCargoModuleType(segment) : null;
             if (cargo != null) {
-                Vec3 offset = LandGeometry.anchor(geometry.segment(), "cargo_anchor").add(0, -14.5 / 16, 0);
-                poses.pushPose();
-                poses.translate(offset.x, offset.y, offset.z);
-                model.renderCargo(poses, details, light, overlay, cargo);
-                poses.popPose();
+                renderCargo(geometry, cargoModels.get(cargo), poses, equipment, light, overlay);
             } else if (!foom.isInvisible()) {
                 var visual = foom.equipment().visualItem(new Address(segment, slot.point()));
                 if (visual != null) {

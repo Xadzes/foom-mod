@@ -116,7 +116,8 @@ public final class EarthElementChecks {
                 @Override
                 public boolean hurt(DamageSource source, float damage) {
                     if (!super.hurt(source, damage)) return false;
-                    helper.assertTrue(damage >= 1 && damage <= 5, "A volley should deal one to five HP");
+                    helper.assertTrue(damage >= 1.5F && damage <= 7.5F && damage % 1.5F == 0,
+                            "A volley should deal 1.5 HP per pellet");
                     hits.add(level().getGameTime());
                     return true;
                 }
@@ -176,7 +177,12 @@ public final class EarthElementChecks {
         helper.assertTrue(ally.getHealth() == 100 && near.getHealth() == 100, "An ally was hit or pierced");
         ally.discard();
         ElementalTurretAttacks.earth(level, foom, origin, axis);
-        helper.assertTrue(near.getHealth() < 100 && far.getHealth() == 100, "Unobstructed pellets should only hit in range");
+        helper.assertTrue(near.getHealth() == 98.5F && far.getHealth() == 100,
+                "Only the center pellet should land at four blocks for 1.5 HP");
+        var pointBlank = slime(helper, origin.add(0.75, 0, 0));
+        ElementalTurretAttacks.earth(level, foom, origin, axis);
+        helper.assertTrue(pointBlank.getHealth() == 92.5F && near.getHealth() == 98.5F,
+                "All five pellets should hit the close target for 7.5 HP total");
         helper.succeed();
     }
 

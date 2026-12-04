@@ -4,6 +4,7 @@ import com.foom.Foom;
 import com.foom.crystal.CrystalNetworkData;
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.HashMap;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -11,12 +12,33 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 @GameTestHolder(Foom.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class RoadNetworkChecks {
+    @GameTest(template = "caterpillar_check")
+    public static void linksSettlementsBeyondTheOldRange(GameTestHelper helper) {
+        var network = new RoadNetwork();
+        var level = helper.getLevel();
+        var from = new BlockPos(0, 64, 0);
+        var to = new BlockPos(2990, 64, 0);
+        var beyond = new BlockPos(-3010, 64, 0);
+        var points = List.of(from, to, beyond);
+        for (int index = 0; index < points.size(); index++) {
+            var pos = points.get(index);
+            network.discover(new CrystalNetworkData.Node(CrystalNetworkData.nodeId(level.dimension(), pos),
+                    index + 1, level.dimension(), pos, null, "", 0));
+        }
+        helper.assertTrue(network.roads.size() == 1 && network.lastSettlement() == 3,
+                "Road graph did not respect the configured 3000-block range");
+        helper.succeed();
+    }
+
     @GameTest(template = "caterpillar_check")
     public static void closestSettlementsConnectOnceAndRoundTrip(GameTestHelper helper) {
         RoadNetwork network = new RoadNetwork();
@@ -78,6 +100,44 @@ public final class RoadNetworkChecks {
             helper.assertTrue(RoadNetwork.horizontalDistance(before, after) == 1
                     && Math.abs(before.getY() - after.getY()) <= 1 && RoadTerrain.passable(level, after),
                     "The resulting route contains an unsafe step");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "caterpillar_check")
+    public static void shallowsNeedASafeDeckBeforeTravel(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos center = helper.absolutePos(new BlockPos(5, 1, 5)).atY(112);
+        var columns = new HashMap<LevelChunk, BitSet>();
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                var ground = center.offset(dx, -1, dz);
+                var chunk = RoadTerrain.loaded(level, ground.getX(), ground.getZ());
+                helper.assertTrue(chunk != null, "Bridge fixture crosses an unloaded test chunk");
+                if (!columns.containsKey(chunk)) columns.put(chunk, chunk.hasData(RoadTerrain.FRESH)
+                        ? chunk.getData(RoadTerrain.FRESH) : null);
+                level.setBlockAndUpdate(ground.below(), Blocks.STONE.defaultBlockState());
+                level.setBlockAndUpdate(ground,
+                        (Math.abs(dx) <= 1 ? Blocks.WATER : Blocks.STONE).defaultBlockState());
+            }
+        }
+        try {
+            columns.keySet().forEach(chunk -> chunk.setData(RoadTerrain.FRESH, new BitSet()));
+            helper.assertTrue(RoadTerrain.surveySurface(level, center.getX(), center.getZ()) == center.getY()
+                            && !RoadTerrain.passable(level, center), "Shallows should require construction before passage");
+            for (int dx = -1; dx <= 1; dx++) {
+                helper.assertTrue(RoadTerrain.pave(level, center.east(dx), Direction.EAST, false),
+                        "A bridge row could not be built");
+            }
+            var deck = level.getBlockState(center.below());
+            helper.assertTrue(deck.is(Blocks.STONE_BRICK_SLAB) && deck.getValue(SlabBlock.TYPE) == SlabType.TOP
+                            && deck.getValue(SlabBlock.WATERLOGGED) && RoadTerrain.passable(level, center),
+                    "The crossing did not retain water under a passable deck");
+        } finally {
+            columns.forEach((chunk, data) -> {
+                if (data == null) chunk.removeData(RoadTerrain.FRESH);
+                else chunk.setData(RoadTerrain.FRESH, data);
+            });
         }
         helper.succeed();
     }

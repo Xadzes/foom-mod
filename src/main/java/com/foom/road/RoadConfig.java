@@ -5,6 +5,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public final class RoadConfig {
     public static final ModConfigSpec SPEC;
     static final ModConfigSpec.BooleanValue BUILD;
+    static final ModConfigSpec.IntValue LINK_DISTANCE;
     public static final ModConfigSpec.IntValue MAX_CARAVANS;
     public static final ModConfigSpec.IntValue SMALL_WEIGHT;
     public static final ModConfigSpec.IntValue MEDIUM_WEIGHT;
@@ -12,8 +13,10 @@ public final class RoadConfig {
 
     static {
         var builder = new ModConfigSpec.Builder();
-        BUILD = builder.comment("Build roads on verified terrain in newly generated chunks.")
+        BUILD = builder.comment("Lay physical road surfaces on verified natural terrain.")
                 .define("automaticConstruction", true);
+        LINK_DISTANCE = builder.comment("Maximum horizontal distance between linked settlements.")
+                .defineInRange("maximumLinkDistance", 3000, 128, 3000);
         builder.push("caravans");
         MAX_CARAVANS = builder.comment("Maximum active caravans in the Overworld. Set to 0 to disable.")
                 .defineInRange("maximumActive", 4, 0, 24);
