@@ -36,15 +36,16 @@ public final class TurretModel {
     }
 
     void renderMounted(PoseStack poses, MultiBufferSource buffers, int light, int overlay, float yaw, float pitch,
-                       String state, int energy, int burstTick, int cooldown, Caterpillar foom, int segment, float partialTick) {
+                       String state, int energy, int burstTick, int cooldown, Caterpillar foom, int segment, float partialTick,
+                       boolean fitted) {
         if (clips == null) {
-            render(poses, buffers, light, overlay, yaw, pitch, state, energy, burstTick, cooldown);
+            render(poses, buffers, light, overlay, yaw, pitch, state, energy, burstTick, cooldown, fitted);
             return;
         }
         var previous = VisualPose.current();
         try {
             clips.push(foom, segment, clipState(state), (foom.tickCount + (double) partialTick) / 20);
-            render(poses, buffers, light, overlay, yaw, pitch, state, energy);
+            render(poses, buffers, light, overlay, yaw, pitch, state, energy, burstTick, cooldown, fitted);
         } finally {
             VisualPose.restore(previous);
         }
@@ -74,16 +75,15 @@ public final class TurretModel {
 
     public void render(PoseStack poses, MultiBufferSource buffers, int light, int overlay,
                        float yaw, float pitch, String state, int energy) {
-        render(poses, buffers, light, overlay, yaw, pitch, state, energy, 0, 0);
+        render(poses, buffers, light, overlay, yaw, pitch, state, energy, 0, 0, false);
     }
 
     private void render(PoseStack poses, MultiBufferSource buffers, int light, int overlay,
-                        float yaw, float pitch, String state, int energy, int burstTick, int cooldown) {
+                        float yaw, float pitch, String state, int energy, int burstTick, int cooldown, boolean fitted) {
         if (geometry == null) return;
         var head = aim(geometry.root(), yaw, pitch);
         var indicators = head.getChild("indicators");
-        geometry.root().render(poses, buffers.getBuffer(RenderType.entityCutout(geometry.texture())),
-                light, overlay);
+        geometry.render(poses, buffers.getBuffer(RenderType.entityCutout(geometry.texture())), light, overlay, fitted);
         int color = switch (state) {
             case "FIRING" -> 0xFFF5D9FF;
             case "CHARGING" -> 0xFFE6A2FF;

@@ -1,0 +1,149 @@
+package com.foom.client;
+
+import com.foom.Foom;
+import com.foom.entity.CaterpillarGenome;
+import com.foom.entity.CaterpillarAbility;
+import com.foom.entity.CaterpillarMotion;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.logging.LogUtils;
+import com.mojang.math.Axis;
+import net.minecraft.util.Mth;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
+/** Client anatomy fitted to the same interpolated frames used by the segment renderer. */
+record PolygonAnatomy(PolygonModel head, PolygonFace face, PolygonModel segment, PolygonModel joint, PolygonModel tail,
+                      BodyModule middle, BodyModule rear, PolygonMarkings markings) {
+    private static final float UNIT = 1F / 16F;
+    private static final float NECK_Y = 9.25F * UNIT;
+    private static final float NECK_Z = -5.75F * UNIT;
+    private static final float BODY_SOCKET_Y = PolygonSocket.JOINT_FRONT.y * UNIT;
+    private static final float JOINT_REACH = PolygonSocket.JOINT_FRONT.z * UNIT;
+
+    record BodyModule(PolygonModel mesh, PolygonMarkings markings) {
+        BodyModule(PolygonModel mesh) { this(mesh, new PolygonMarkings(mesh)); }
+    }
+
+    static PolygonAnatomy load(ResourceManager resources) {
+        try {
+            PolygonPalette.validate(resources);
+            var head = load(resources, "head");
+            var segment = load(resources, "segment");
+            return new PolygonAnatomy(head, new PolygonFace(head), segment, load(resources, "joint"),
+                    load(resources, "tail"), new BodyModule(load(resources, "segment_middle")),
+                    new BodyModule(load(resources, "segment_rear")), new PolygonMarkings(segment));
+        } catch (RuntimeException error) {
+            LogUtils.getLogger().warn("Cannot load polygon anatomy; using the standard foom anatomy", error);
+            return null;
+        }
+    }
+
+    private static PolygonModel load(ResourceManager resources, String part) {
+        return PolygonModel.load(resources, ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID,
+                "anatomy/polygon/foom_base_" + part + ".json"));
+    }
+
+    static Matrix4f headFrame(float neckYaw, float headYaw, float dancePitch, float sway, float handLean,
+                              float scale, float width, float seated, CaterpillarMotion motion) {
+        return new Matrix4f().rotateY(neckYaw * Mth.DEG_TO_RAD)
+                .translate(sway * Mth.sin(motion.gaitPhase(-1)), -motion.squat() * seated, 0)
+                .translate(0, NECK_Y * scale, NECK_Z * scale)
+                .rotateY((headYaw - neckYaw) * Mth.DEG_TO_RAD + motion.actionYaw())
+                .rotateX(dancePitch + motion.pitch() * seated)
+                .rotateZ(motion.roll() * seated)
+                .rotateX(0.23F * motion.petting())
+                .rotateZ(handLean * motion.petting())
+                .translate(0, -NECK_Y * scale, -NECK_Z * scale)
+                .scale(scale * width, scale, scale);
+    }
+
+    void renderJoint(PoseStack poses, StudioRender studio, int light, int overlay,
+                     Matrix4f front, Matrix4f rear, boolean neck, PolygonPalette palette) {
+        var frame = jointFrame(front, rear, neck);
+        if (frame == null) return;
+        poses.pushPose();
+        poses.mulPose(frame);
+        palette.render(joint, poses, studio, light, overlay, PolygonModel.REST, false);
+        poses.popPose();
+    }
+
+    static Matrix4f jointFrame(Matrix4f front, Matrix4f rear, boolean neck) {
+        // The 12.8-unit shell ends at ±6.4. The connector reaches past the chamfer into its full section.
+        var a = front.transformPosition(0, neck ? NECK_Y : BODY_SOCKET_Y,
+                neck ? -5.9F * UNIT : -JOINT_REACH, new Vector3f());
+        var b = rear.transformPosition(0, BODY_SOCKET_Y, JOINT_REACH, new Vector3f());
+        var forward = new Vector3f(a).sub(b);
+        float distance = forward.length();
+        if (distance < 0.015F) return null;
+        forward.div(distance);
+        var widthAxis = rear.transformDirection(1, 0, 0, new Vector3f());
+        var upAxis = rear.transformDirection(0, 1, 0, new Vector3f());
+        float width = Math.min(widthAxis.length(), front.transformDirection(1, 0, 0, new Vector3f()).length());
+        float height = Math.min(upAxis.length(), front.transformDirection(0, 1, 0, new Vector3f()).length());
+        var right = front.transformDirection(0, 1, 0, new Vector3f()).add(upAxis).cross(forward);
+        if (right.lengthSquared() < 1e-5F) {
+            right.set(widthAxis).fma(-widthAxis.dot(forward), forward);
+            if (right.lengthSquared() < 1e-5F) right.set(upAxis).cross(forward);
+        }
+        right.normalize();
+        var up = new Vector3f(forward).cross(right);
+        // Keep the exposed connector inside the silhouette of the shell end caps on a straight trail.
+        right.mul(width * 0.87F);
+        up.mul(height * 0.68F);
+        forward.mul(distance / (3 * UNIT));
+        var middle = a.lerp(b, 0.5F);
+        return new Matrix4f(right.x, right.y, right.z, 0, up.x, up.y, up.z, 0,
+                forward.x, forward.y, forward.z, 0, middle.x, middle.y, middle.z, 1);
+    }
+
+    PolygonModel segment(int index, int count) {
+        if (index == 0) return segment;
+        return (index == count - 1 ? rear : middle).mesh();
+    }
+
+    PolygonMarkings markings(int index, int count) {
+        if (index == 0) return markings;
+        return (index == count - 1 ? rear : middle).markings();
+    }
+
+    void renderSegment(PoseStack poses, StudioRender studio, int light, int overlay, int index, int count,
+                       CaterpillarMotion motion, CaterpillarGenome genome, PolygonPalette palette) {
+        boolean last = index == count - 1;
+        var legs = PolygonFoomParts.replacesLegs(genome, index) ? (PolygonModel.Motion) (channel, part) -> false
+                : legMotion(index, motion);
+        palette.render(segment(index, count), poses, studio, light, overlay, legs, last);
+        if (last && !genome.supports(CaterpillarAbility.SPRING_LEGS)) {
+            poses.pushPose();
+            PolygonSocket.TAIL.translate(poses, 1);
+            palette.render(tail, poses, studio, light, overlay, (channel, part) -> {
+                float phase = motion.gaitPhase(index + 1);
+                float stride = motion.footfall() * (1 - motion.rest());
+                part.mulPose(Axis.YP.rotation(Mth.sin(phase) * stride * 0.14F
+                        + motion.stroke() * 0.20F + motion.roll() * 0.32F));
+                part.mulPose(Axis.XP.rotation(Mth.cos(phase) * stride * 0.06F - motion.rest() * 0.19F
+                        - motion.springLand() * 0.12F));
+                return true;
+            }, true);
+            poses.popPose();
+        }
+    }
+
+    static PolygonModel.Motion legMotion(int index, CaterpillarMotion motion) {
+        return (channel, part) -> {
+            boolean left = channel.equals("leg_left");
+            if (left || channel.equals("leg_right")) {
+                float phase = motion.gaitPhase(index) + (left ? 0 : Mth.PI);
+                float stroke = Mth.sin(phase) * motion.footfall() * (1 - motion.rest());
+                float tuck = motion.rest() + motion.springCompress() * 0.55F + motion.springAir() * 0.7F;
+                float side = left ? 1 : -1;
+                part.mulPose(Axis.YP.rotation(side * stroke * 0.15F));
+                part.mulPose(Axis.XP.rotation(stroke * (0.17F + motion.run() * 0.10F)));
+                part.mulPose(Axis.ZP.rotation(side
+                        * (Math.max(0, stroke) * 0.21F + tuck * 0.30F + motion.stroke() * 0.17F)));
+            }
+            return true;
+        };
+    }
+}

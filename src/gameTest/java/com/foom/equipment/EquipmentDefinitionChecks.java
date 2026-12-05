@@ -15,7 +15,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-@GameTestHolder(Foom.MOD_ID)
+@GameTestHolder("foom_equipment")
 @PrefixGameTestTemplate(false)
 public final class EquipmentDefinitionChecks {
     @GameTest(template = "caterpillar_check")

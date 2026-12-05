@@ -5,6 +5,9 @@ import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {loadPng} from './model-import.mjs';
 import {parseStudioProject, bakeStudioPart} from './studio-component.mjs';
+import {polygonResources, writePolygonResources} from './polygon-export.mjs';
+import {decodeMask as decodeRgba8} from './crystal-pulse.mjs';
+import {image, png} from './crystal-atlas.mjs';
 import {boxCorners, corners, normals, subtract, unit, uvCorners, zero} from './model-math.mjs';
 
 const catalog = read('blockbench/studio-catalog.json');
@@ -288,6 +291,38 @@ function prepareProbe() {
     write('build/blockbench/probe-client/resourcepacks/foom-probe/assets/foom/anatomy/studio/foom.json',model);
 }
 
+function polygonAnatomy(checkOnly) {
+    const {file, textureNames, textureOverrides, modules} = catalog.polygonAnatomy;
+    const source = modelPath({file});
+    const project = read(source);
+    const outputs = new Map();
+    for (const [name, options] of Object.entries(modules)) {
+        for (const [resource, bytes] of polygonResources(project, source, name, {...options, textureNames, textureOverrides})) {
+            requireThat(!outputs.has(resource) || outputs.get(resource).equals(bytes), 'Conflicting resource ' + resource);
+            outputs.set(resource, bytes);
+        }
+    }
+    const textureDir = 'textures/entity/polygon/';
+    for (const part of ['head', 'segment']) {
+        const source = outputs.get(textureDir + 'foom_base_' + part + '.png');
+        const width = source.readUInt32BE(16), height = source.readUInt32BE(20);
+        const result = image(width, height);
+        const pixels = decodeRgba8(source, width, height);
+        for (let i = 0; i < pixels.length; i += 4) {
+            // Use the brightest channel to preserve the painted shadows without the sand hue.
+            const shade = Math.max(pixels[i], pixels[i + 1], pixels[i + 2]);
+            result.pixels.fill(shade, i, i + 3);
+            result.pixels[i + 3] = pixels[i + 3];
+        }
+        outputs.set(textureDir + 'foom_neutral_' + part + '.png', png(result));
+    }
+    const white = image(1, 1);
+    white.pixels.fill(255);
+    outputs.set(textureDir + 'foom_surface.png', png(white));
+    writePolygonResources(outputs, checkOnly);
+    console.log(`Polygon anatomy: ${outputs.size} resources ${checkOnly ? 'verified' : 'exported'}`);
+}
+
 const action=process.argv[2];
 if (action === 'seed' || action === 'check') {
     const capture=read(jsonPath);
@@ -324,6 +359,8 @@ if (action === 'seed' || action === 'check') {
     items(action==='check-items');
 } else if (action==='probe') {
     prepareProbe();
+} else if (action==='bake-polygons' || action==='check-polygons') {
+    polygonAnatomy(action==='check-polygons');
 } else {
-    throw Error('Expected studio seed, check, bake, check-bake, preview, check-previews, items, check-items or probe');
+    throw Error('Expected studio seed, check, bake, check-bake, preview, check-previews, items, check-items, probe, bake-polygons or check-polygons');
 }

@@ -4,6 +4,8 @@ import com.foom.Foom;
 import com.foom.economy.FoomEconomy;
 import com.foom.entity.CaterpillarGenome.Body;
 import com.foom.entity.CaterpillarGenome.Form;
+import com.foom.entity.CaterpillarGenome.Lineage;
+import com.foom.entity.CaterpillarGenome.MutationSlot;
 import com.foom.entity.CaterpillarGenome.Organ;
 import com.foom.entity.CaterpillarMarkings.Color;
 import com.foom.entity.CaterpillarMarkings.Pattern;
@@ -11,14 +13,13 @@ import com.foom.equipment.EquipmentLayout.Address;
 import com.foom.equipment.EquipmentLayout.Point;
 import com.google.gson.JsonParser;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
@@ -27,9 +28,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-@GameTestHolder(Foom.MOD_ID)
+@GameTestHolder(CaterpillarGeneticsChecks.NAMESPACE)
 @PrefixGameTestTemplate(false)
 public final class CaterpillarGeneticsChecks {
+    static final String NAMESPACE = "foom_genetics";
     private static final String TEMPLATE = "caterpillar_check";
     static final List<Form> STOCK_FORMS = List.of(Form.LAND, Form.SPRINTER, Form.AQUATIC, Form.FLYING, Form.ARMORED, Form.BOMBARDIER);
     static final List<Organ> STOCK_ORGANS = List.of(Organ.ARMOR, Organ.GILLS, Organ.FINS, Organ.FRONT_CLAWS,
@@ -37,7 +39,7 @@ public final class CaterpillarGeneticsChecks {
             Organ.CAMOUFLAGE, Organ.SPRING_LEGS, Organ.SYMBIONT, Organ.WINGS);
 
     @GameTest(template = TEMPLATE)
-    public static void ancestryCatalogKeepsPublishedIdsWeightsAndLegacyNbt(GameTestHelper helper) {
+    public static void ancestryCatalogKeepsIdsWeightsAndRoundTripsCurrentNbt(GameTestHelper helper) {
         helper.assertTrue(Arrays.stream(Form.values()).filter(STOCK_FORMS::contains).map(Form::name).toList().equals(
                         List.of("LAND", "SPRINTER", "AQUATIC", "FLYING", "ARMORED", "BOMBARDIER")),
                 "Published form IDs or roll order changed");
@@ -48,39 +50,30 @@ public final class CaterpillarGeneticsChecks {
                         new int[]{0, 0, 0, 8, 8, 10, 0, 6, 7, 9, 8, 5, 0}),
                 "Published weights or mutation roll order changed");
         var innate = Map.of(Form.AQUATIC, Set.of(Organ.GILLS, Organ.FINS), Form.FLYING, Set.of(Organ.WINGS),
-                Form.ARMORED, Set.of(Organ.ARMOR), Form.BOMBARDIER, Set.of(Organ.BOMBARDIER));
+                Form.ARMORED, Set.of(Organ.ARMOR), Form.BOMBARDIER, Set.of(Organ.BOMBARDIER),
+                Form.SPRINTER, Set.of(Organ.RUNNER_LEGS));
         for (var form : STOCK_FORMS) {
             helper.assertTrue(form.intrinsicOrgans().equals(innate.getOrDefault(form, Set.of())),
                     "Built-in form changed its intrinsic organs: " + form);
         }
-        for (int bit = 0; bit < STOCK_ORGANS.size(); bit++) {
-            helper.assertTrue(STOCK_ORGANS.get(bit).bit() == 1 << bit, "A published organ bit changed");
-        }
         for (var form : Form.values()) {
             for (var organ : Organ.values()) {
-                var genome = new CaterpillarGenome(Body.LARGE, form, organ, 1.05F, Pattern.RINGS, Color.BLUE, Color.PINK);
+                var genome = form == Form.FLYING ? ascended(organ)
+                        : new CaterpillarGenome(Body.LARGE, form, organ, 1.05F, Pattern.RINGS, Color.BLUE, Color.PINK);
                 helper.assertTrue(Form.byId(form.name()) == form && Organ.byId(organ.name()) == organ
                                 && genome.equals(CaterpillarGenome.load(genome.save())),
                         "Registered form or mutation did not round trip: " + form + "/" + organ);
             }
         }
 
-        var legacy = new CompoundTag();
-        legacy.putString("Form", "LAND");
-        var organs = new ListTag();
-        for (String id : List.of("SYMBIONT", "INVALID_ORGAN", "DIGGING_JAWS", "SCANNER", "BOMBARDIER")) {
-            organs.add(StringTag.valueOf(id));
-        }
-        legacy.put("Organs", organs);
-        var restored = CaterpillarGenome.load(legacy).save();
-        helper.assertTrue(restored.getString("Form").equals("BOMBARDIER")
-                        && restored.getString("Mutation").equals("SCANNER") && !restored.contains("Organs"),
-                "Old Organs list changed precedence or write format");
         var unknown = new CompoundTag();
         unknown.putString("Form", "REMOVED_FORM");
-        unknown.putString("Mutation", "REMOVED_MUTATION");
-        helper.assertTrue(CaterpillarGenome.load(unknown).equals(CaterpillarGenome.LEGACY),
-                "Unknown registry IDs did not fall back to the legacy genome");
+        unknown.putString("Element", "REMOVED_ELEMENT");
+        var slots = new CompoundTag();
+        slots.putString("ELEMENTAL", "REMOVED_MUTATION");
+        unknown.put("Mutations", slots);
+        helper.assertTrue(CaterpillarGenome.load(unknown).equals(CaterpillarGenome.DEFAULT),
+                "Unknown registry IDs did not fall back to the default genome");
         helper.succeed();
     }
 
@@ -100,12 +93,21 @@ public final class CaterpillarGeneticsChecks {
         var genome = new CaterpillarGenome(Body.STANDARD, form, mutation, 1, Pattern.NONE, Color.NATURAL, Color.NATURAL);
         helper.assertTrue(genome.body() == Body.NARROW && form.fixedSegments == 2 && form.sprinter()
                         && genome.supports(CaterpillarAbility.FINS) && genome.supports(CaterpillarAbility.SCANNER)
-                        && mutation.interval() == 3600 && mutation.bit() == 0
+                        && mutation.interval() == 3600 && mutation.slot() == MutationSlot.NON_ELEMENTAL
                         && !CaterpillarGenome.compatible(form, variants.get("SOIL_JAW")),
                 "A new definition did not reuse its ability, cooldown or compatibility");
         helper.assertTrue(genome.save().getString("Form").equals("RIDGE_RUNNER")
-                        && genome.save().getString("Mutation").equals("MIST_SCANNER"),
+                        && genome.save().getCompound("Mutations").getString("NON_ELEMENTAL").equals("MIST_SCANNER"),
                 "A new definition was not saved by its own ID");
+        var sameAbility = variants.get("MIST_SCANNER");
+        var crossSlotConflict = CaterpillarDefinitions.organs(JsonParser.parseString("""
+                [{"id":"ELECTRIC_SENSOR","ability":"ELECTRIC_SPINES","weight":6,"excludes":["SCANNER"]}]
+                """).getAsJsonArray()).get("ELECTRIC_SENSOR");
+        var mixed = new CaterpillarGenome(CaterpillarElement.LIGHT, Lineage.COMMON, Body.STANDARD, Form.LAND,
+                Map.of(MutationSlot.ELEMENTAL, crossSlotConflict, MutationSlot.NON_ELEMENTAL, sameAbility),
+                1, Pattern.NONE, Color.NATURAL, Color.NATURAL);
+        helper.assertTrue(sameAbility.conflictsWith(Organ.SCANNER) && mixed.has(crossSlotConflict)
+                        && !mixed.has(sameAbility), "Duplicate abilities or conflicting sockets were accepted");
         try {
             CaterpillarDefinitions.forms(JsonParser.parseString("""
                     [{"id":"BAD_FORM","organs":["MISSING_ORGAN"]}]
@@ -126,12 +128,152 @@ public final class CaterpillarGeneticsChecks {
             var genome = CaterpillarGenome.random(random);
             checkSlots(helper, genome);
             int category = genome.form() == Form.LAND ? 0 : 2;
-            counts[category + (genome.mutation() == null ? 0 : 1)]++;
+            helper.assertTrue(genome.mutations().size() <= 1, "Natural mutation presence changed");
+            counts[category + (genome.mutations().isEmpty() ? 0 : 1)]++;
         }
         for (int category = 0; category < counts.length; category++) {
             helper.assertTrue(Math.abs(counts[category] / 400.0 - expected[category]) < 1,
                     "Natural category " + category + " fell outside the expected range: " + counts[category]);
         }
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void elementalSelectionAndPaletteAffinityUseSeparatePools(GameTestHelper helper) {
+        int samples = 4000;
+        var random = RandomSource.create(61945);
+        var light = RandomSource.create(532);
+        var neutral = RandomSource.create(532);
+        var lightOrgans = new HashSet<Organ>();
+        var colors = new HashSet<CaterpillarVariant>();
+        var nativeColors = Set.of("sand", "obsidian");
+        int earth = 0, nativePalette = 0;
+        for (int i = 0; i < samples; i++) {
+            var organ = CaterpillarGenome.randomMutation(Form.LAND, CaterpillarElement.EARTH, MutationSlot.ELEMENTAL, Map.of(), random);
+            if (organ.element() == CaterpillarElement.EARTH) earth++;
+            var universal = CaterpillarGenome.randomMutation(Form.LAND, CaterpillarElement.LIGHT, MutationSlot.ELEMENTAL, Map.of(), light);
+            var unbiased = CaterpillarGenome.randomMutation(Form.LAND, CaterpillarElement.NEUTRAL, MutationSlot.ELEMENTAL, Map.of(), neutral);
+            helper.assertTrue(universal == unbiased && universal != Organ.WINGS, "Light favored an element or rolled wings");
+            lightOrgans.add(universal);
+            var color = CaterpillarVariant.random(random, nativeColors);
+            if (nativeColors.contains(color.id())) nativePalette++;
+            colors.add(color);
+        }
+        helper.assertTrue(Math.abs(earth - samples * 0.65) < 120 && Math.abs(nativePalette - samples * 0.65) < 120,
+                "65/35 affinity outside expected range: mutation=" + earth + ", palette=" + nativePalette);
+        helper.assertTrue(lightOrgans.equals(Set.of(Organ.DIGGING_JAWS, Organ.CAMOUFLAGE, Organ.ELECTRIC_SPINES))
+                && colors.size() == CaterpillarVariant.values().length, "A compatible organ or palette was unreachable");
+        for (var element : CaterpillarElement.values()) {
+            var a = RandomSource.create(387);
+            var b = RandomSource.create(387);
+            for (int i = 0; i < 100; i++) {
+                var ordinary = CaterpillarGenome.randomMutation(Form.LAND, CaterpillarElement.NEUTRAL, MutationSlot.NON_ELEMENTAL, Map.of(), a);
+                var candidate = CaterpillarGenome.randomMutation(Form.LAND, element, MutationSlot.NON_ELEMENTAL, Map.of(), b);
+                helper.assertTrue(ordinary != null && ordinary == candidate, "An element changed a non-elemental choice");
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void crossElementBreedingCopiesEachSlotAndDoesNotRerollElement(GameTestHelper helper) {
+        var first = new CaterpillarGenome(CaterpillarElement.FIRE, Lineage.COMMON, Body.NARROW, Form.LAND,
+                Map.of(MutationSlot.ELEMENTAL, Organ.ELECTRIC_SPINES), 0.95F, Pattern.RINGS, Color.NATURAL, Color.PINK);
+        var second = new CaterpillarGenome(CaterpillarElement.WATER, Lineage.COMMON, Body.LARGE, Form.LAND,
+                Map.of(MutationSlot.NON_ELEMENTAL, Organ.SYMBIONT), 1.05F, Pattern.NONE, Color.AMBER, Color.WHITE);
+        var random = RandomSource.create(67743);
+        int fire = 0, withBoth = 0, discordant = 0;
+        for (int i = 0; i < 4000; i++) {
+            var child = CaterpillarInheritance.inherit(first, second, random);
+            helper.assertTrue(child.element() == CaterpillarElement.FIRE || child.element() == CaterpillarElement.WATER,
+                    "A child gained an element absent from its parents");
+            if (child.element() == CaterpillarElement.FIRE) fire++;
+            if (child.has(Organ.ELECTRIC_SPINES) && child.has(Organ.SYMBIONT)) withBoth++;
+            if (child.pattern() == Pattern.NONE && child.glowColor() == Color.NATURAL) discordant++;
+            helper.assertTrue(CaterpillarInheritance.inherit(first, first, random).element() == CaterpillarElement.FIRE,
+                    "Identical parent elements were rerolled");
+        }
+        helper.assertTrue(Math.abs(fire - 2000) < 125 && withBoth > 690 && discordant > 650,
+                "Inheritance was biased or linked: fire=" + fire + ", dual=" + withBoth + ", cosmetics=" + discordant);
+
+        var entity = Foom.CATERPILLAR.get().create(helper.getLevel());
+        var genome = new CaterpillarGenome(CaterpillarElement.LIGHT, Lineage.COMMON, Body.NARROW, Form.LAND,
+                Map.of(MutationSlot.ELEMENTAL, Organ.DIGGING_JAWS, MutationSlot.NON_ELEMENTAL, Organ.GLOW_TIPS),
+                1.03F, Pattern.RINGS, Color.NATURAL, Color.BLUE);
+        entity.setGenome(genome);
+        entity.setAppearance(CaterpillarVariant.OBSIDIAN, CaterpillarVisualTrait.CRYSTAL_HORNS.bit());
+        entity.setEyeShape(CaterpillarEyeShape.HOODED);
+        entity.setTemperament(CaterpillarHabits.Temperament.CAUTIOUS);
+        var copy = Foom.CATERPILLAR.get().create(helper.getLevel());
+        copy.load(entity.saveWithoutId(new CompoundTag()));
+        helper.assertTrue(copy.genome().equals(genome) && genome.bodyGene() == Body.NARROW && genome.body() == Body.STANDARD
+                        && copy.getVariant() == CaterpillarVariant.OBSIDIAN && copy.getEyeShape() == CaterpillarEyeShape.HOODED
+                        && copy.hasVisualTrait(CaterpillarVisualTrait.CRYSTAL_HORNS)
+                        && copy.temperament() == CaterpillarHabits.Temperament.CAUTIOUS,
+                "The genome or an independent appearance/temperament trait changed during reload");
+        var replica = Foom.CATERPILLAR.get().create(helper.getLevel());
+        replica.getEntityData().assignValues(entity.getEntityData().getNonDefaultValues());
+        helper.assertTrue(replica.genome().equals(genome) && replica.genome().supports(CaterpillarAbility.DIGGING_JAWS)
+                        && replica.genome().supports(CaterpillarAbility.GLOW_TIPS), "The two slots did not synchronize");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void innateFlightRequiresAscendedEther(GameTestHelper helper) {
+        var random = RandomSource.create(3198);
+        for (int i = 0; i < 400; i++) {
+            var ordinary = CaterpillarGenome.randomNatural(random, false);
+            var ascended = CaterpillarGenome.randomNatural(random, true);
+            helper.assertTrue(ordinary.element() == CaterpillarElement.NEUTRAL && ordinary.lineage() == Lineage.COMMON
+                    && !ordinary.supports(CaterpillarAbility.WINGS), "A regular birth produced an elemental or winged foom");
+            helper.assertTrue(ascended.element() == CaterpillarElement.ETHER && ascended.lineage() == Lineage.ASCENDED_ETHER
+                    && ascended.supports(CaterpillarAbility.WINGS) && !ascended.mutations().containsValue(Organ.WINGS)
+                    && ascended.equals(CaterpillarGenome.load(ascended.save())), "Natural End flight or persistence was lost");
+        }
+        for (var element : CaterpillarElement.values()) {
+            var invalid = ascended(null).save();
+            invalid.putString("Element", element.name());
+            invalid.putString("Lineage", Lineage.COMMON.name());
+            var slots = new CompoundTag();
+            slots.putString("ELEMENTAL", "WINGS");
+            invalid.put("Mutations", slots);
+            helper.assertTrue(!CaterpillarGenome.load(invalid).supports(CaterpillarAbility.WINGS), "Wings bypassed their lineage");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void transferredOrgansWorkInSlotsAndKeepPublishedFormStats(GameTestHelper helper) {
+        for (var organ : List.of(Organ.BOMBARDIER, Organ.GILLS, Organ.FINS, Organ.ARMOR,
+                Organ.DIGGING_JAWS, Organ.ELECTRIC_SPINES, Organ.CAMOUFLAGE)) {
+            var genome = new CaterpillarGenome(CaterpillarElement.LIGHT, Lineage.COMMON, Body.STANDARD, Form.LAND,
+                    Map.of(MutationSlot.ELEMENTAL, organ, MutationSlot.NON_ELEMENTAL, Organ.SYMBIONT),
+                    1, Pattern.RINGS, Color.GREEN, Color.PINK);
+            helper.assertTrue(genome.has(organ) && genome.has(Organ.SYMBIONT) && genome.equals(CaterpillarGenome.load(genome.save())),
+                    "Compatible transferred organ lost its slot or persistence: " + organ);
+        }
+        var runner = new CaterpillarGenome(Body.STANDARD, Form.LAND, Organ.RUNNER_LEGS, 1);
+        var sprinter = new CaterpillarGenome(Body.STANDARD, Form.SPRINTER, null, 1);
+        var fins = new CaterpillarGenome(Body.STANDARD, Form.LAND, Organ.FINS, 1);
+        var aquatic = new CaterpillarGenome(Body.STANDARD, Form.AQUATIC, null, 1);
+        helper.assertTrue(runner.has(Organ.RUNNER_LEGS) && runner.form() == Form.LAND && runner.body() == Body.STANDARD
+                        && CaterpillarStats.of(runner).equals(CaterpillarStats.of(sprinter))
+                        && CaterpillarStats.sprintDrainPerSecond(runner) == CaterpillarStats.sprintDrainPerSecond(sprinter)
+                        && CaterpillarStats.sprintMultiplier(runner) == CaterpillarStats.sprintMultiplier(sprinter),
+                "Runner legs lost their independent ability or original balance");
+        helper.assertTrue(CaterpillarStats.of(fins).equals(CaterpillarStats.of(aquatic)) && !fins.has(Organ.GILLS)
+                        && !CaterpillarGenome.compatible(Form.AQUATIC, Organ.FINS)
+                        && !CaterpillarGenome.compatible(Form.AQUATIC, Organ.RUNNER_LEGS),
+                "Fins lost their swim bonus or duplicated a limb socket");
+        RandomSource random = RandomSource.create(451);
+        int inherited = 0;
+        for (int i = 0; i < 500; i++) {
+            if (CaterpillarInheritance.inherit(runner, runner, random).has(Organ.RUNNER_LEGS)) inherited++;
+            var candidate = CaterpillarGenome.randomMutation(Form.LAND, random);
+            helper.assertTrue(candidate != Organ.RUNNER_LEGS && candidate != Organ.WINGS && candidate != Organ.BOMBARDIER,
+                    "Previously intrinsic organs leaked into spontaneous mutation selection");
+        }
+        helper.assertTrue(inherited > 405 && inherited < 480, "Runner legs changed the slot inheritance roll: " + inherited);
         helper.succeed();
     }
 
@@ -145,7 +287,8 @@ public final class CaterpillarGeneticsChecks {
                 && CaterpillarGenome.compatible(Form.SPRINTER, Organ.GLOW_TIPS), "Compatibility table disagrees with the forms");
         for (Form form : Form.values()) {
             for (Organ organ : Organ.values()) {
-                checkSlots(helper, new CaterpillarGenome(Body.STANDARD, form, organ, 1, Pattern.RINGS, Color.AMBER, Color.BLUE));
+                checkSlots(helper, form == Form.FLYING ? ascended(organ)
+                        : new CaterpillarGenome(Body.STANDARD, form, organ, 1, Pattern.RINGS, Color.AMBER, Color.BLUE));
             }
         }
         var mount = Foom.CATERPILLAR.get().create(helper.getLevel());
@@ -155,7 +298,7 @@ public final class CaterpillarGeneticsChecks {
         mount.setPos(enemy.position().add(2, 0, 0));
         enemy.setTarget(mount);
         mount.defense().tick(helper.getLevel());
-        helper.assertTrue(mount.genome().mutation() == null && enemy.getHealth() == enemy.getMaxHealth()
+        helper.assertTrue(mount.genome().mutations().isEmpty() && enemy.getHealth() == enemy.getMaxHealth()
                 && !mount.areHornsCharged(), "Decorative traits let a foom fight without a mutation");
         helper.succeed();
     }
@@ -163,27 +306,29 @@ public final class CaterpillarGeneticsChecks {
     @GameTest(template = TEMPLATE)
     public static void inheritanceRollsAnEmptySlotAndCosmeticGenesIndependently(GameTestHelper helper) {
         var first = new CaterpillarGenome(Body.STANDARD, Form.LAND, null, 0.85F, Pattern.RINGS, Color.AMBER, Color.WHITE);
-        var second = new CaterpillarGenome(Body.STANDARD, Form.FLYING, Organ.SYMBIONT, 1.15F,
+        var second = new CaterpillarGenome(CaterpillarElement.ETHER, Lineage.ASCENDED_ETHER, Body.STANDARD, Form.FLYING,
+                CaterpillarGenome.slots(Organ.SYMBIONT), 1.15F,
                 Pattern.SPECKLES, Color.PINK, Color.BLUE);
         var random = RandomSource.create(51801);
         int nulls = 0, mixedCosmetics = 0, flyers = 0;
         for (int sample = 0; sample < 8000; sample++) {
             var genome = CaterpillarInheritance.inherit(first, second, random);
             checkSlots(helper, genome);
-            if (genome.mutation() == null) nulls++;
+            if (genome.mutations().isEmpty()) nulls++;
             if (genome.form() == Form.FLYING) flyers++;
             if (genome.pattern() == Pattern.RINGS && genome.glowColor() == Color.PINK) mixedCosmetics++;
             helper.assertTrue(genome.scale() >= 0.95F && genome.scale() <= 1.05F, "Child scale did not average the parents");
         }
-        helper.assertTrue(nulls > 3600 && nulls < 4500 && flyers > 3350 && flyers < 3950 && mixedCosmetics > 1300,
+        helper.assertTrue(nulls > 3600 && nulls < 4500 && flyers > 1630 && flyers < 1980 && mixedCosmetics > 1300,
                 "Inheritance frequencies or independent cosmetics failed: " + nulls + ", " + flyers + ", " + mixedCosmetics);
         helper.succeed();
     }
 
     @GameTest(template = TEMPLATE)
     public static void offspringReplaceIncompatibleParentMutation(GameTestHelper helper) {
-        var flyer = new CaterpillarGenome(Body.STANDARD, Form.FLYING, Organ.SYMBIONT, 1, Pattern.NONE, Color.NATURAL, Color.NATURAL);
-        var jumper = new CaterpillarGenome(Body.STANDARD, Form.LAND, Organ.SPRING_LEGS, 1, Pattern.NONE, Color.NATURAL, Color.NATURAL);
+        var flyer = ascended(Organ.SYMBIONT);
+        var jumper = new CaterpillarGenome(CaterpillarElement.ETHER, Lineage.COMMON, Body.STANDARD, Form.LAND,
+                CaterpillarGenome.slots(Organ.SPRING_LEGS), 1, Pattern.NONE, Color.NATURAL, Color.NATURAL);
         RandomSource random = RandomSource.create(57145);
         int flyingHealers = 0;
         for (int sample = 0; sample < 4000; sample++) {
@@ -243,6 +388,8 @@ public final class CaterpillarGeneticsChecks {
             var copy = Foom.CATERPILLAR.get().create(level);
             copy.load(child.saveWithoutId(new CompoundTag()));
             helper.assertTrue(copy.isBaby() && copy.isOwner(owner) && copy.genome().equals(child.genome())
+                    && copy.temperament() == child.temperament() && copy.getVariant() == child.getVariant()
+                    && copy.getEyeShape() == child.getEyeShape() && copy.getVisualTraitMask() == child.getVisualTraitMask()
                     && copy.getSegmentCount() == child.getSegmentCount(), "The child's inherited profile changed on reload");
         });
     }
@@ -274,11 +421,16 @@ public final class CaterpillarGeneticsChecks {
     }
 
     private static void checkSlots(GameTestHelper helper, CaterpillarGenome genome) {
-        var mutation = genome.mutation();
-        helper.assertTrue(mutation == null || CaterpillarGenome.compatible(genome.form(), mutation), "Invalid additional mutation");
+        genome.mutations().forEach((slot, organ) -> helper.assertTrue(slot == organ.slot()
+                && CaterpillarGenome.compatible(genome.form(), organ), "Invalid additional mutation"));
         for (Organ organ : Organ.values()) {
-            helper.assertTrue(genome.has(organ) == (organ == mutation || genome.form().intrinsicOrgans().contains(organ)),
+            helper.assertTrue(genome.has(organ) == (genome.mutations().containsValue(organ) || genome.form().intrinsicOrgans().contains(organ)),
                     "The foom has an organ outside its form and mutation slot");
         }
+    }
+
+    static CaterpillarGenome ascended(Organ organ) {
+        return new CaterpillarGenome(CaterpillarElement.ETHER, Lineage.ASCENDED_ETHER, Body.STANDARD, Form.FLYING,
+                CaterpillarGenome.slots(organ), 1, Pattern.NONE, Color.NATURAL, Color.NATURAL);
     }
 }

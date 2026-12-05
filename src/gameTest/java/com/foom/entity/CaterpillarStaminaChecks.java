@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-@GameTestHolder(Foom.MOD_ID)
+@GameTestHolder(CaterpillarGeneticsChecks.NAMESPACE)
 @PrefixGameTestTemplate(false)
 public final class CaterpillarStaminaChecks {
     private static final String TEMPLATE = "caterpillar_check";
@@ -28,7 +28,7 @@ public final class CaterpillarStaminaChecks {
     @GameTest(template = TEMPLATE)
     public static void sprintUsesRiderInputAndEachFormHasOneSpeedBonus(GameTestHelper helper) {
         for (Form form : new Form[]{Form.LAND, Form.SPRINTER}) {
-            var foom = mount(helper, form, 0);
+            var foom = mount(helper, form, null);
             var owner = rider(helper, foom);
             var stranger = helper.makeMockPlayer(GameType.SURVIVAL);
             float base = (float) foom.getAttributeValue(Attributes.MOVEMENT_SPEED);
@@ -58,7 +58,7 @@ public final class CaterpillarStaminaChecks {
 
     @GameTest(template = TEMPLATE)
     public static void sprintLoadUsesInstalledStorageAndContractVolume(GameTestHelper helper) {
-        var foom = mount(helper, Form.LAND, 0);
+        var foom = mount(helper, Form.LAND, null);
         var owner = rider(helper, foom);
         var address = new Address(0, Point.TOP);
         helper.assertTrue(foom.equipment().install(owner, address, new ItemStack(Foom.CARGO_MODULE.get())), "Test cargo module did not install");
@@ -83,7 +83,7 @@ public final class CaterpillarStaminaChecks {
 
     @GameTest(template = TEMPLATE, timeoutTicks = 170)
     public static void exhaustionAndRecoveryDelayPersist(GameTestHelper helper) {
-        var foom = mount(helper, Form.LAND, 0);
+        var foom = mount(helper, Form.LAND, null);
         var owner = rider(helper, foom);
         owner.zza = 1;
         foom.requestSprint(owner, true);
@@ -118,7 +118,7 @@ public final class CaterpillarStaminaChecks {
 
     @GameTest(template = TEMPLATE)
     public static void springRejectsLowRoofSleepAndInsufficientStamina(GameTestHelper helper) {
-        var foom = mount(helper, Form.LAND, Organ.SPRING_LEGS.bit());
+        var foom = mount(helper, Form.LAND, Organ.SPRING_LEGS);
         var owner = rider(helper, foom);
         var level = helper.getLevel();
         setUnits(foom, 24 * 400);
@@ -138,8 +138,8 @@ public final class CaterpillarStaminaChecks {
 
     @GameTest(template = TEMPLATE)
     public static void tailHalvesFallDamageWithoutCancelingIt(GameTestHelper helper) {
-        var ordinary = mount(helper, Form.LAND, 0);
-        var tail = mount(helper, Form.LAND, Organ.SPRING_LEGS.bit());
+        var ordinary = mount(helper, Form.LAND, null);
+        var tail = mount(helper, Form.LAND, Organ.SPRING_LEGS);
         float before = ordinary.getHealth();
         float tailBefore = tail.getHealth();
         ordinary.causeFallDamage(7, 1, ordinary.damageSources().fall());
@@ -149,9 +149,9 @@ public final class CaterpillarStaminaChecks {
         helper.succeed();
     }
 
-    private static Caterpillar mount(GameTestHelper helper, Form form, int organs) {
+    private static Caterpillar mount(GameTestHelper helper, Form form, Organ organ) {
         var mount = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
-        mount.setGenome(new CaterpillarGenome(Body.STANDARD, form, organs, 1));
+        mount.setGenome(new CaterpillarGenome(Body.STANDARD, form, organ, 1));
         mount.setSegmentCounts(3, 3);
         mount.setHealth(mount.getMaxHealth());
         mount.setNoAi(true);

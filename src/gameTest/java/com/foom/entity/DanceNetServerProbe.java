@@ -59,9 +59,9 @@ public final class DanceNetServerProbe {
                 var foom=Foom.CATERPILLAR.get().create(level);
                 foom.moveTo(origin.getX()+0.5+(i-1)*4.6,origin.getY()+1,origin.getZ()+4.5,0,0);
                 if (i == 0) {
-                    foom.setGenome(new CaterpillarGenome(CaterpillarGenome.Body.NARROW, CaterpillarGenome.Form.SPRINTER, 0, 0.85F));
+                    foom.setGenome(new CaterpillarGenome(CaterpillarGenome.Body.NARROW, CaterpillarGenome.Form.SPRINTER, null, 0.85F));
                 } else if (i == 2) {
-                    foom.setGenome(new CaterpillarGenome(CaterpillarGenome.Body.LARGE, CaterpillarGenome.Form.ARMORED, 0, 1.15F));
+                    foom.setGenome(new CaterpillarGenome(CaterpillarGenome.Body.LARGE, CaterpillarGenome.Form.ARMORED, null, 1.15F));
                 }
                 foom.setSegmentCounts(i == 2 ? 5 : 3, i == 2 ? 5 : 3);
                 if (i == 2) foom.setSaddle(Items.SADDLE.getDefaultInstance());

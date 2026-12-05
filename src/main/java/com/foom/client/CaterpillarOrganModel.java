@@ -22,6 +22,10 @@ final class CaterpillarOrganModel {
         this.root = root;
     }
 
+    ModelPart part(String name) { return root.getChild(name); }
+
+    ModelPart furBed(boolean occupied) { return furBed.getChild(occupied ? "rim" : "cushion"); }
+
     CaterpillarOrganModel() {
         var mesh = new MeshDefinition();
         var parts = mesh.getRoot();
@@ -115,12 +119,8 @@ final class CaterpillarOrganModel {
         }
         if (genome.supports(CAMOUFLAGE)) draw("camouflage", pose, buffer, light, overlay, 0xFF52653D);
         if (genome.supports(FINS)) {
-            var leftFin = root.getChild("fin_left");
-            var rightFin = root.getChild("fin_right");
-            leftFin.yRot = -0.46F - motion.stroke() * 0.47F;
-            rightFin.yRot = 0.46F + motion.stroke() * 0.47F;
-            leftFin.zRot = 0.12F + motion.stroke() * 0.31F;
-            rightFin.zRot = -0.12F - motion.stroke() * 0.31F;
+            poseFin(part("fin_left"), -1, motion);
+            poseFin(part("fin_right"), 1, motion);
             pair("fin", pose, buffer, light, overlay, 0xFF6BBBAB);
         }
         if (genome.supports(FRONT_CLAWS) && index == 0) {
@@ -130,13 +130,7 @@ final class CaterpillarOrganModel {
         }
         if (genome.supports(SPRING_LEGS) && index == count - 1) {
             var tail = root.getChild("spring_tail");
-            var flex = tail.getChild("flex");
-            tail.xRot = -0.22F - 0.44F * motion.springCompress() + 0.25F * motion.springRelease()
-                    + 0.22F * motion.springAir() - 0.25F * motion.springLand();
-            tail.yRot = motion.roll() * -0.34F;
-            flex.xRot = -0.24F + 0.45F * motion.springCompress() + 0.22F * motion.springRelease()
-                    + 0.19F * motion.springAir();
-            flex.getChild("tip").xRot = -0.43F + 0.52F * motion.springCompress() + 0.36F * motion.springRelease();
+            poseSpring(tail, motion);
             tail.render(pose, buffer, light, overlay, 0xFF86646D);
         }
         if (genome.supports(WINGS) && index < 2) {
@@ -161,6 +155,21 @@ final class CaterpillarOrganModel {
             draw("symbiont", pose, buffer, crystalLight, overlay, 0xFF54E7C1);
             pose.popPose();
         }
+    }
+
+    static void poseFin(ModelPart fin, int side, CaterpillarMotion motion) {
+        fin.yRot = side * (0.46F + motion.stroke() * 0.47F);
+        fin.zRot = -side * (0.12F + motion.stroke() * 0.31F);
+    }
+
+    static void poseSpring(ModelPart tail, CaterpillarMotion motion) {
+        var flex = tail.getChild("flex");
+        tail.xRot = -0.22F - 0.44F * motion.springCompress() + 0.25F * motion.springRelease()
+                + 0.22F * motion.springAir() - 0.25F * motion.springLand();
+        tail.yRot = motion.roll() * -0.34F;
+        flex.xRot = -0.24F + 0.45F * motion.springCompress() + 0.22F * motion.springRelease()
+                + 0.19F * motion.springAir();
+        flex.getChild("tip").xRot = -0.43F + 0.52F * motion.springCompress() + 0.36F * motion.springRelease();
     }
 
     private static ModelPart createFurBed() {

@@ -7,6 +7,7 @@ import com.foom.equipment.EquipmentLayout.Category;
 import com.foom.equipment.EquipmentLayout.Mount;
 import com.foom.equipment.EquipmentLayout.Point;
 import com.foom.equipment.EquipmentLayout.Segment;
+import com.foom.equipment.TurretWeapon;
 import com.foom.menu.CargoMenu;
 import com.foom.menu.EquipmentMenu;
 import com.foom.menu.TurretMenu;
@@ -24,6 +25,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.util.Mth;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -39,7 +41,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.joml.Matrix4f;
 
-@GameTestHolder(Foom.MOD_ID)
+@GameTestHolder("foom_equipment")
 @PrefixGameTestTemplate(false)
 public final class CaterpillarEquipmentChecks {
     private static final String TEMPLATE = "caterpillar_check";
@@ -190,7 +192,7 @@ public final class CaterpillarEquipmentChecks {
     @GameTest(template = TEMPLATE)
     public static void equipmentProfilesKeepFlightRulesAndSavedItemIds(GameTestHelper helper) {
         var mount = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
-        mount.setGenome(mount.genome().withForm(CaterpillarGenome.Form.FLYING));
+        mount.setGenome(CaterpillarGeneticsChecks.ascended(null));
         mount.setSegmentCounts(3, 3);
         var owner = player(helper);
         mount.tame(owner);
@@ -340,7 +342,7 @@ public final class CaterpillarEquipmentChecks {
         Caterpillar foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
         foom.setNoAi(true);
         foom.setNoGravity(true);
-        foom.setGenome(CaterpillarGenome.LEGACY);
+        foom.setGenome(CaterpillarGenome.DEFAULT);
         foom.yBodyRot = foom.yBodyRotO = 0;
         Player owner = mount(helper, foom);
         Address address = new Address(0, Point.TOP);
@@ -464,6 +466,61 @@ public final class CaterpillarEquipmentChecks {
         helper.assertTrue(moved.origin().distanceTo(previous.origin()) > 1
                         && Math.abs(moved.shot(0, 0).forward().dot(initialDirection)) < 0.01,
                 "Turret frame did not follow the translated and turned carrier");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void fittedGearKeepsRiderAndShotFramesOnShortAndLongMounts(GameTestHelper helper) {
+        var foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
+        var rider = mount(helper, foom);
+        var land = com.foom.model.AttachmentPose.packaged("anatomy/land.json").getAsJsonObject("segment");
+        var dorsal = com.foom.model.AttachmentPose.read(land.getAsJsonObject("dorsal_anchor"));
+        var pivot = com.foom.model.AttachmentPose.read(land.getAsJsonObject("segment_front")).pivot()
+                .lerp(com.foom.model.AttachmentPose.read(land.getAsJsonObject("segment_back")).pivot(), 0.5);
+        var types = TurretWeapon.values();
+        var rigs = new TurretRig[types.length];
+        for (TurretWeapon type : types) {
+            rigs[type.ordinal()] = new TurretRig(com.foom.model.AttachmentPose.packaged("anatomy/" + type.model + ".json")
+                    .getAsJsonObject("root"));
+        }
+        // Exercise both fixed forms and the maximum live body. The client check also renders six segments.
+        for (int count : new int[]{1, 2, 3, Caterpillar.MAX_BODY_SEGMENTS}) {
+            var form = switch (count) {
+                case 1 -> CaterpillarGenome.Form.AQUATIC;
+                case 2 -> CaterpillarGenome.Form.SPRINTER;
+                default -> CaterpillarGenome.Form.ARMORED;
+            };
+            foom.setGenome(new CaterpillarGenome(CaterpillarGenome.Body.STANDARD, form, null, count <= 2 ? 0.85F : 1.15F));
+            foom.setSegmentCounts(count, count);
+            helper.assertTrue(foom.getSegmentCount() == count, "Fixture length changed for " + form.name() + " at " + count);
+            for (float yaw : new float[]{0, 68}) {
+                foom.setPos(foom.getX() + 0.3, foom.getY() + 0.1, foom.getZ() - 0.5);
+                foom.setYRot(yaw);
+                foom.yBodyRot = foom.yBodyRotO = yaw;
+                foom.resetTrailHistory();
+                var riderOffset = new Vec3(0, Caterpillar.HEAD_HEIGHT, -0.48).scale(foom.bodyScale())
+                        .yRot(-yaw * Mth.DEG_TO_RAD);
+                helper.assertTrue(foom.getPassengerRidingPosition(rider).subtract(foom.position()).distanceTo(riderOffset) < 0.0001,
+                        "Fitting changed the physical rider attachment");
+                var motion = CaterpillarMotion.sample(foom, 1);
+                for (int segment = 0; segment < count; segment++) {
+                    var body = CaterpillarSegmentPose.sample(foom, segment, 1, pivot, motion);
+                    for (TurretWeapon type : types) {
+                        var rig = rigs[type.ordinal()];
+                        var oldShot = rig.shotPose(body.localToOrigin().mul(rig.mountFrame(dorsal)), -29, 21);
+                        var newShot = TurretGeometryData.mounted(foom, segment, motion, type).shot(-29, 21);
+                        helper.assertTrue(oldShot.forward().distanceTo(newShot.forward()) < 0.0001,
+                                "Fitting changed shot aim for " + type);
+                        for (int muzzle = 0; muzzle < oldShot.muzzles().size(); muzzle++) {
+                            helper.assertTrue(oldShot.muzzles().get(muzzle).add(body.origin()).distanceTo(newShot.muzzles().get(muzzle))
+                                            < 0.0001,
+                                    "Fitting changed the world muzzle for " + type + " on segment " + segment);
+                        }
+                    }
+                }
+            }
+        }
+        rider.stopRiding();
         helper.succeed();
     }
 

@@ -26,18 +26,22 @@ final class TurretGeometry {
     private final ResourceLocation texture;
     private final ModelPart root;
     private final TurretRig rig;
+    private final ModelPart foundation;
+    private final org.joml.Matrix4f foundationFit;
 
-    private TurretGeometry(JsonObject data) {
+    private TurretGeometry(JsonObject data, TurretWeapon weapon) {
         JsonObject root = data.getAsJsonObject("root");
         this.texture = ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, data.get("texture").getAsString() + ".png");
         this.root = part(root);
         this.rig = new TurretRig(root);
+        foundation = this.root.getChild(weapon == TurretWeapon.EARTH ? "mount" : "base");
+        foundationFit = PolygonEquipmentFit.foundation(weapon, this.root.getChild("rotating_base").getInitialPose().y);
     }
 
     static TurretGeometry load(ResourceManager resources, TurretWeapon weapon) {
         ResourceLocation model = ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, "anatomy/" + weapon.model + ".json");
         try (Reader reader = resources.openAsReader(model)) {
-            return new TurretGeometry(JsonParser.parseReader(reader).getAsJsonObject());
+            return new TurretGeometry(JsonParser.parseReader(reader).getAsJsonObject(), weapon);
         } catch (IOException e) {
             throw new IllegalStateException("Cannot load " + model, e);
         }
@@ -53,6 +57,26 @@ final class TurretGeometry {
 
     TurretRig rig() {
         return rig;
+    }
+
+    void render(PoseStack poses, VertexConsumer target, int light, int overlay, boolean fitted) {
+        if (!fitted || !foundation.visible) {
+            root.render(poses, target, light, overlay);
+            return;
+        }
+        poses.pushPose();
+        root.translateAndRotate(poses);
+        poses.mulPose(foundationFit);
+        foundation.render(poses, target, light, overlay);
+        poses.popPose();
+
+        // The rotor, gun and emitter markers keep their authored transforms.
+        foundation.visible = false;
+        try {
+            root.render(poses, target, light, overlay);
+        } finally {
+            foundation.visible = true;
+        }
     }
 
     private static ModelPart part(JsonObject json) {

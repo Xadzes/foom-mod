@@ -28,7 +28,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-@GameTestHolder(Foom.MOD_ID)
+@GameTestHolder(CaterpillarGeneticsChecks.NAMESPACE)
 @PrefixGameTestTemplate(false)
 public final class CaterpillarVariantChecks {
     @GameTest(template = "caterpillar_check")
@@ -77,9 +77,11 @@ public final class CaterpillarVariantChecks {
         var color = foom.getVariant();
         int traits = foom.getVisualTraitMask();
         var eyes = foom.getEyeShape();
+        var element = foom.genome().element();
         for (int sample = 0; sample < 20; sample++) {
             foom.finalizeSpawn(level, level.getCurrentDifficultyAt(grass), MobSpawnType.NATURAL, null);
-            helper.assertTrue(foom.getVariant() == color && foom.getVisualTraitMask() == traits && foom.getEyeShape() == eyes,
+            helper.assertTrue(foom.getVariant() == color && foom.getVisualTraitMask() == traits && foom.getEyeShape() == eyes
+                            && foom.genome().element() == element,
                     "An existing entity rerolled its appearance");
         }
         helper.succeed();
@@ -91,11 +93,14 @@ public final class CaterpillarVariantChecks {
         var copy = Foom.CATERPILLAR.get().create(helper.getLevel());
         var legacy = source.saveWithoutId(new CompoundTag());
         legacy.remove("EyeShape");
-        legacy.remove("BombardierOrgan");
+        legacy.remove("Genome");
         for (var shape : CaterpillarEyeShape.values()) {
             var anatomy = legacy.copy();
             anatomy.putString("EyeShape", shape.id());
-            anatomy.putBoolean("BombardierOrgan", shape == CaterpillarEyeShape.HOODED);
+            if (shape == CaterpillarEyeShape.HOODED) {
+                var bombardier = new CaterpillarGenome(CaterpillarGenome.Body.STANDARD, CaterpillarGenome.Form.BOMBARDIER, null, 1);
+                anatomy.put("Genome", bombardier.save());
+            }
             source.load(anatomy);
             copy.load(source.saveWithoutId(new CompoundTag()));
             helper.assertTrue(copy.getEyeShape() == shape && copy.hasBombardierOrgan() == source.hasBombardierOrgan(),

@@ -1,0 +1,11 @@
+{
+  "group": "root/head",
+  "space": "project",
+  "parts": {
+    "skull": {"tint": "skin"},
+    "eye_left": {"tint": "white"},
+    "eye_right": {"tint": "white"},
+    "antenna_left": {"motion": "antenna_left", "pivotElement": "antenna_left_base"},
+    "antenna_right": {"motion": "antenna_right", "pivotElement": "antenna_right_base"}
+  }
+}

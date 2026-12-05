@@ -26,7 +26,7 @@ record StudioRender(MultiBufferSource buffers, RenderType fallback, boolean outl
 
         static Colors of(Caterpillar foom) {
             var variant = foom.getVariant();
-            int glow = foom.genome().glowColor().rgb;
+            int glow = foom.genome().visibleGlowColor().rgb;
             int eyes = foom.genome().eyeColor().rgb;
             return new Colors(variant.palette().middle(), glow == 0 ? variant.palette().spots() : glow,
                     eyes == 0 ? variant.headPalette().iris() : eyes, -1);
@@ -40,6 +40,13 @@ record StudioRender(MultiBufferSource buffers, RenderType fallback, boolean outl
     VertexConsumer baseBuffer(ResourceLocation texture, StudioMaterial.Mode mode) {
         if (preview != null && texture != null) return preview.buffer(texture, false);
         return texture == null ? fallbackBuffer() : buffers.getBuffer(mode.renderType(texture, outlined, opacity < 1));
+    }
+
+    VertexConsumer polygonBuffer(ResourceLocation texture, boolean translucent) {
+        if (preview != null) return preview.buffer(texture, false);
+        var type = outlined ? RenderType.outline(texture)
+                : translucent || opacity < 1 ? RenderType.entityTranslucentCull(texture) : RenderType.entityCutout(texture);
+        return buffers.getBuffer(type);
     }
 
     VertexConsumer layerBuffer(StudioMaterial.Layer layer) {

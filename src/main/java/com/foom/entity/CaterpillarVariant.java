@@ -1,8 +1,10 @@
 package com.foom.entity;
 
+import com.foom.FoomGeneticsConfig;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.util.RandomSource;
 
 public enum CaterpillarVariant {
@@ -69,6 +71,34 @@ public enum CaterpillarVariant {
     static CaterpillarVariant random(RandomSource random) {
         int roll = random.nextInt(100);
         return roll < RARE_WEIGHT ? pick(RARE, roll) : pick(BASE, random.nextInt(BASE_WEIGHT));
+    }
+
+    static CaterpillarVariant random(RandomSource random, CaterpillarElement element) {
+        return random(random, FoomGeneticsConfig.nativePalettes(element));
+    }
+
+    static CaterpillarVariant random(RandomSource random, Set<String> nativePalettes) {
+        if (nativePalettes.isEmpty()) return random(random);
+        int nativeWeight = 0;
+        int otherWeight = 0;
+        for (var variant : values()) {
+            if (nativePalettes.contains(variant.id)) nativeWeight += variant.poolWeight();
+            else otherWeight += variant.poolWeight();
+        }
+        if (nativeWeight == 0 || otherWeight == 0) return random(random);
+        boolean nativePool = CaterpillarElement.preferNative(random);
+        int roll = random.nextInt(nativePool ? nativeWeight : otherWeight);
+        for (var variant : values()) {
+            if (nativePalettes.contains(variant.id) == nativePool) {
+                roll -= variant.poolWeight();
+                if (roll < 0) return variant;
+            }
+        }
+        throw new IllegalStateException("Invalid foom palette weights");
+    }
+
+    private int poolWeight() {
+        return weight * (rare ? BASE_WEIGHT : 100 - RARE_WEIGHT);
     }
 
     private static CaterpillarVariant pick(CaterpillarVariant[] pool, int roll) {

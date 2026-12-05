@@ -7,12 +7,17 @@ import com.foom.equipment.EquipmentLayout.Mount;
 import com.foom.equipment.EquipmentLayout.Point;
 import com.foom.equipment.TurretWeapon;
 import com.foom.item.CargoModuleItem.Type;
+import com.foom.model.FoomEquipmentAnchors;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -25,6 +30,7 @@ import net.minecraft.world.phys.Vec3;
 
 final class CaterpillarEquipmentRenderer {
     private static final Map<TurretWeapon, TurretModel> TURRET_MODELS = TurretModel.variants();
+    private static final ModelPart UPGRADE_BRACKET = upgradeBracket();
     private static Map<Type, ModelPart> cargoModels = Map.of();
 
     private static final Map<Point, Attachment> ATTACHMENTS = Map.of(
@@ -50,15 +56,25 @@ final class CaterpillarEquipmentRenderer {
 
     static void renderCargo(LandGeometry geometry, ModelPart cargo, PoseStack poses, VertexConsumer equipment,
                             int light, int overlay) {
-        Vec3 anchor = LandGeometry.anchor(geometry.segment(), "cargo_anchor");
+        renderCargo(geometry, cargo, poses, equipment, light, overlay, false);
+    }
+
+    static void renderCargo(LandGeometry geometry, ModelPart cargo, PoseStack poses, VertexConsumer equipment,
+                            int light, int overlay, boolean polygon) {
         poses.pushPose();
-        poses.translate(anchor.x, anchor.y, anchor.z);
+        if (polygon) {
+            PolygonEquipmentFit.cargo(poses);
+        } else {
+            Vec3 anchor = LandGeometry.anchor(geometry.segment(), "cargo_anchor");
+            poses.translate(anchor.x, anchor.y, anchor.z);
+        }
         cargo.render(poses, equipment, light, overlay);
         poses.popPose();
     }
 
     static void renderSegment(LandGeometry geometry, Caterpillar foom, int segment, PoseStack poses,
-                              MultiBufferSource buffers, VertexConsumer equipment, int light, int overlay, float partialTick) {
+                              MultiBufferSource buffers, VertexConsumer equipment, int light, int overlay, float partialTick,
+                              boolean polygon) {
         var definition = foom.equipment().layout().segment(segment);
         if (definition == null) {
             return;
@@ -70,7 +86,7 @@ final class CaterpillarEquipmentRenderer {
             }
             var cargo = slot.point() == Point.TOP ? foom.getCargoModuleType(segment) : null;
             if (cargo != null) {
-                renderCargo(geometry, cargoModels.get(cargo), poses, equipment, light, overlay);
+                renderCargo(geometry, cargoModels.get(cargo), poses, equipment, light, overlay, polygon);
             } else if (!foom.isInvisible()) {
                 var visual = foom.equipment().visualItem(new Address(segment, slot.point()));
                 if (visual != null) {
@@ -82,12 +98,12 @@ final class CaterpillarEquipmentRenderer {
                         if (weapon == TurretWeapon.CRYSTAL) TurretSoundManager.update(foom, address, turret);
                         float yaw = Mth.rotLerp(partialTick, turret.getFloat("yawOld"), turret.getFloat("yaw"));
                         float pitch = Mth.lerp(partialTick, turret.getFloat("pitchOld"), turret.getFloat("pitch"));
-                        var frame = turretModel.rig().mountFrame(LandGeometry.attachment(geometry.segment(), "dorsal_anchor"));
+                        var frame = turretModel.rig().mountFrame(FoomEquipmentAnchors.dorsal());
                         poses.pushPose();
                         poses.mulPose(frame);
                         turretModel.renderMounted(poses, buffers, light, overlay, yaw, pitch, turret.getString("state"),
                                 turret.getInt("energy"), turret.getInt("burstTick"), turret.getInt("cooldown"),
-                                foom, segment, partialTick);
+                                foom, segment, partialTick, polygon);
                         poses.popPose();
                         if (turret.contains("beam", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
                             BeamRenderer.render(poses, buffers, turret, turretModel.rig().shotPose(frame, yaw, pitch).muzzles());
@@ -95,15 +111,22 @@ final class CaterpillarEquipmentRenderer {
                     } else {
                         BuiltInRegistries.ITEM.getOptional(visual).ifPresent(item -> {
                             poses.pushPose();
-                            float armorOffset = foom instanceof BoneGuardianFoom ? Math.signum(attachment.x) * 0.07F : 0;
-                            if (slot.point() == Point.TOP) {
-                                Vec3 dorsal = LandGeometry.anchor(geometry.segment(), "dorsal_anchor");
-                                poses.translate(dorsal.x, dorsal.y, dorsal.z);
+                            if (polygon && slot.point() != Point.TOP) {
+                                mountUpgrade(poses, equipment, light, overlay, slot.point());
+                            } else if (polygon) {
+                                PolygonSocket.SEGMENT_TOP.translate(poses, 1);
+                                poses.scale(0.33F, 0.33F, 0.33F);
                             } else {
-                                poses.translate(attachment.x + armorOffset, attachment.y, attachment.z);
+                                float armorOffset = foom instanceof BoneGuardianFoom ? Math.signum(attachment.x) * 0.07F : 0;
+                                if (slot.point() == Point.TOP) {
+                                    Vec3 dorsal = LandGeometry.anchor(geometry.segment(), "dorsal_anchor");
+                                    poses.translate(dorsal.x, dorsal.y, dorsal.z);
+                                } else {
+                                    poses.translate(attachment.x + armorOffset, attachment.y, attachment.z);
+                                }
+                                poses.mulPose(Axis.YP.rotationDegrees(attachment.yaw));
+                                poses.scale(0.33F, 0.33F, 0.33F);
                             }
-                            poses.mulPose(Axis.YP.rotationDegrees(attachment.yaw));
-                            poses.scale(0.33F, 0.33F, 0.33F);
                             renderEquipmentItem(new ItemStack(item), light, overlay, poses, buffers, foom.level(), foom.getId());
                             poses.popPose();
                         });
@@ -111,6 +134,20 @@ final class CaterpillarEquipmentRenderer {
                 }
             }
         }
+    }
+
+    static void mountUpgrade(PoseStack poses, VertexConsumer target, int light, int overlay, Point point) {
+        PolygonEquipmentFit.side(poses, point == Point.LEFT ? -1 : 1);
+        UPGRADE_BRACKET.render(poses, target, light, overlay, 0xFF766452);
+        poses.translate(0, 0, 1.02F * PolygonSocket.UNIT);
+        poses.scale(0.27F, 0.27F, 0.27F);
+    }
+
+    private static ModelPart upgradeBracket() {
+        var mesh = new MeshDefinition();
+        mesh.getRoot().addOrReplaceChild("strap_mount", CubeListBuilder.create().texOffs(0, 0)
+                .addBox(-1.85F, -1.65F, 0, 3.7F, 3.3F, 0.86F), PartPose.ZERO);
+        return LayerDefinition.create(mesh, 128, 64).bakeRoot();
     }
 
     static void renderEquipmentItem(ItemStack stack, int light, int overlay, PoseStack poses,

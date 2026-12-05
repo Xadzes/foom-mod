@@ -50,7 +50,7 @@ final class CaterpillarAppearance {
     static void write(Caterpillar caterpillar, CompoundTag tag) {
         tag.putString("Variant", caterpillar.getVariant().id());
         tag.putString("EyeShape", caterpillar.getEyeShape().id());
-        if (!caterpillar.genome().equals(CaterpillarGenome.LEGACY)) {
+        if (!caterpillar.genome().equals(CaterpillarGenome.DEFAULT)) {
             tag.put("Genome", caterpillar.genome().save());
         }
         ListTag traits = new ListTag();
@@ -75,7 +75,6 @@ final class CaterpillarAppearance {
         caterpillar.setAppearance(CaterpillarVariant.byId(tag.getString("Variant")), mask);
         var genome = CaterpillarGenome.load(tag.getCompound("Genome"));
         caterpillar.setEyeShape(CaterpillarEyeShape.byId(tag.getString("EyeShape")));
-        if (tag.getBoolean("BombardierOrgan")) genome = genome.withBombardier(true);
         int fixed = genome.form().fixedSegments;
         if (fixed != 0 && (hasEquipmentPast(tag, "CargoModules", fixed)
                 || hasEquipmentPast(tag, "MountedEquipment", fixed))) {

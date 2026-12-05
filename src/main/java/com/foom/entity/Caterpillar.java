@@ -130,7 +130,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     private CaterpillarDance dancer;
     private CaterpillarDancePose dancePose = CaterpillarDancePose.NONE;
     private boolean appearanceInitialized;
-    private CaterpillarGenome genome = CaterpillarGenome.LEGACY;
+    private CaterpillarGenome genome = CaterpillarGenome.DEFAULT;
     private int pendingNaturalPackSize;
 
     public Caterpillar(EntityType<? extends Caterpillar> type, Level level) {
@@ -209,26 +209,24 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     @Override
     public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
                                         MobSpawnType spawnType, SpawnGroupData group) {
-        CaterpillarVariant variant = appearanceInitialized ? null : CaterpillarVariant.random(getRandom());
         boolean natural = spawnType == MobSpawnType.NATURAL || spawnType == MobSpawnType.CHUNK_GENERATION;
         int roll = getRandom().nextInt(10);
         int maxSegments = roll < 6 ? 3 : roll < 9 ? 4 : 5;
         setSegmentCounts(MIN_BODY_SEGMENTS, maxSegments);
-        if (variant != null) {
-            setAppearance(variant, CaterpillarAppearance.randomTraits(getRandom()));
-            if (getType() == Foom.CATERPILLAR.get() && naturalHerdLeader == null && natural) {
-                pendingNaturalPackSize = CaterpillarPack.roll(getRandom());
-                pendingHerdChecks = 3;
-                pendingLocalHerd = spawnType == MobSpawnType.CHUNK_GENERATION;
-            }
-            if (getType() == Foom.CATERPILLAR.get()) {
-                setEyeShape(CaterpillarEyeShape.random(getRandom()));
-                if (natural) {
-                    boolean outerEnd = com.foom.world.OuterEndHabitat.contains(level, blockPosition());
-                    setGenome(CaterpillarGenome.randomNatural(getRandom(), outerEnd));
-                } else {
-                    setGenome(CaterpillarGenome.random(getRandom()));
+        if (!appearanceInitialized) {
+            boolean foom = getType() == Foom.CATERPILLAR.get();
+            if (foom) {
+                boolean outerEnd = natural && com.foom.world.OuterEndHabitat.contains(level, blockPosition());
+                setGenome(CaterpillarGenome.randomNatural(getRandom(), outerEnd));
+                if (natural && naturalHerdLeader == null) {
+                    pendingNaturalPackSize = CaterpillarPack.roll(getRandom());
+                    pendingHerdChecks = 3;
+                    pendingLocalHerd = spawnType == MobSpawnType.CHUNK_GENERATION;
                 }
+            }
+            setAppearance(CaterpillarVariant.random(getRandom(), genome().element()), CaterpillarAppearance.randomTraits(getRandom()));
+            if (foom) {
+                setEyeShape(CaterpillarEyeShape.random(getRandom()));
                 setSegmentCounts(MIN_BODY_SEGMENTS, maxSegments);
                 setHealth(getMaxHealth());
             }
@@ -370,12 +368,12 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
 
     public CaterpillarGenome genome() {
         // Minecraft may query dimensions before subclass fields are initialized.
-        return genome == null ? CaterpillarGenome.LEGACY : genome;
+        return genome == null ? CaterpillarGenome.DEFAULT : genome;
     }
 
     void setGenome(CaterpillarGenome value) {
         if (this instanceof BoneGuardianFoom) return;
-        entityData.set(GENOME, value.equals(CaterpillarGenome.LEGACY) ? new CompoundTag() : value.save());
+        entityData.set(GENOME, value.equals(CaterpillarGenome.DEFAULT) ? new CompoundTag() : value.save());
         if (!level().isClientSide()) CaterpillarStats.of(value).apply(this);
     }
 

@@ -4,7 +4,10 @@ import com.foom.FoomGeneticsConfig;
 import com.foom.entity.CaterpillarMarkings.Color;
 import com.foom.entity.CaterpillarMarkings.Pattern;
 import java.util.Arrays;
-import java.util.Comparator;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -14,8 +17,13 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 
-public record CaterpillarGenome(Body body, Form form, Organ mutation, float scale,
+public record CaterpillarGenome(CaterpillarElement element, Lineage lineage, Body bodyGene, Form form,
+                                Map<MutationSlot, Organ> mutations, float scale,
                                 Pattern pattern, Color glowColor, Color eyeColor) {
+
+    public enum Lineage { COMMON, ASCENDED_ETHER }
+
+    public enum MutationSlot { ELEMENTAL, NON_ELEMENTAL }
 
     public enum Body {
         STANDARD(1, 1), NARROW(0.83F, 1.08F), LARGE(1.11F, 1.04F);
@@ -57,6 +65,12 @@ public record CaterpillarGenome(Body body, Form form, Organ mutation, float scal
             this.organs = organs;
             this.abilities = organs.stream().map(organ -> organ.ability).collect(Collectors.toUnmodifiableSet());
             this.excluded = excluded;
+            for (Organ organ : organs) {
+                if (excluded.contains(organ.ability)
+                        || organs.stream().anyMatch(other -> other != organ && organ.conflictsWith(other))) {
+                    throw new IllegalArgumentException("Conflicting intrinsic organ " + organ.name());
+                }
+            }
         }
 
         public static Form byId(String id) { return REGISTRY.get(id); }
@@ -64,6 +78,7 @@ public record CaterpillarGenome(Body body, Form form, Organ mutation, float scal
         public String name() { return id; }
         public String key() { return "foom.anatomy.form." + id.toLowerCase(Locale.ROOT); }
         public boolean sprinter() { return sprinter; }
+        public boolean winged() { return abilities.contains(CaterpillarAbility.WINGS); }
         Set<Organ> intrinsicOrgans() { return organs; }
 
         private static Form registered(String id) {
@@ -84,6 +99,7 @@ public record CaterpillarGenome(Body body, Form form, Organ mutation, float scal
         public static final Organ SCANNER = registered("SCANNER");
         public static final Organ GLOW_TIPS = registered("GLOW_TIPS");
         public static final Organ BOMBARDIER = registered("BOMBARDIER");
+        public static final Organ RUNNER_LEGS = registered("RUNNER_LEGS");
         public static final Organ ELECTRIC_SPINES = registered("ELECTRIC_SPINES");
         public static final Organ DIGGING_JAWS = registered("DIGGING_JAWS");
         public static final Organ CAMOUFLAGE = registered("CAMOUFLAGE");
@@ -94,22 +110,31 @@ public record CaterpillarGenome(Body body, Form form, Organ mutation, float scal
 
         private final String id;
         private final CaterpillarAbility ability;
-        private final int legacyBit;
+        private final Set<CaterpillarAbility> excluded;
+        private final boolean slotEnabled;
         public final int spawnChance;
 
-        Organ(String id, CaterpillarAbility ability, int spawnChance, int legacyBit) {
+        Organ(String id, CaterpillarAbility ability, int spawnChance, Set<CaterpillarAbility> excluded, boolean slotEnabled) {
             this.id = id;
             this.ability = ability;
             this.spawnChance = spawnChance;
-            this.legacyBit = legacyBit;
+            this.excluded = excluded;
+            this.slotEnabled = slotEnabled;
         }
 
         public static Organ byId(String id) { return REGISTRY.get(id); }
         public static Organ[] values() { return REGISTRY.values().toArray(Organ[]::new); }
         public String name() { return id; }
-        int bit() { return legacyBit; }
+        public CaterpillarElement element() { return ability.element(); }
+        public MutationSlot slot() {
+            return element() == CaterpillarElement.NEUTRAL ? MutationSlot.NON_ELEMENTAL : MutationSlot.ELEMENTAL;
+        }
         public int interval() { return ability.interval(); }
         public String key() { return "foom.anatomy." + id.toLowerCase(Locale.ROOT); }
+
+        boolean conflictsWith(Organ other) {
+            return ability == other.ability || excluded.contains(other.ability) || other.excluded.contains(ability);
+        }
 
         private static Organ registered(String id) {
             Organ organ = byId(id);
@@ -121,87 +146,102 @@ public record CaterpillarGenome(Body body, Form form, Organ mutation, float scal
     }
 
     private static final Form[] SPECIAL_FORMS = Arrays.stream(Form.values())
-            .filter(form -> form != Form.LAND && form.weight > 0).toArray(Form[]::new);
+            .filter(form -> form != Form.LAND && form.weight > 0 && !form.winged())
+            .toArray(Form[]::new);
     private static final Organ[] MUTATIONS = Arrays.stream(Organ.values()).filter(organ -> organ.spawnChance > 0)
             .toArray(Organ[]::new);
-    private static final Organ[] LEGACY_MUTATIONS = Arrays.stream(MUTATIONS).filter(organ -> organ.bit() != 0)
-            .sorted(Comparator.comparingInt(organ -> Integer.numberOfTrailingZeros(organ.bit()))).toArray(Organ[]::new);
-    public static final CaterpillarGenome LEGACY = new CaterpillarGenome(Body.STANDARD, Form.LAND, 0, 1);
+    public static final CaterpillarGenome DEFAULT = new CaterpillarGenome(Body.STANDARD, Form.LAND, null, 1);
 
     public CaterpillarGenome {
-        if (form.body != null) body = form.body;
+        if (element != CaterpillarElement.ETHER) lineage = Lineage.COMMON;
+        if (lineage != Lineage.ASCENDED_ETHER && form.winged()) form = Form.LAND;
         scale = Float.isFinite(scale) ? Mth.clamp(scale, 0.85F, 1.15F) : 1;
-        if (mutation != null && !compatible(form, mutation)) mutation = null;
-        if (pattern != Pattern.NONE && glowColor == Color.NATURAL) glowColor = Color.BLUE;
-    }
-
-    CaterpillarGenome(Body body, Form form, int organs, float scale) {
-        this(body, primary(form, organs), firstCompatible(primary(form, organs), organs), scale,
-                Pattern.NONE, Color.NATURAL, Color.NATURAL);
-    }
-
-    private static Form primary(Form form, int organs) {
-        if (form != Form.LAND) return form;
-        if ((organs & Organ.BOMBARDIER.bit()) != 0) return Form.BOMBARDIER;
-        return (organs & Organ.ARMOR.bit()) != 0 ? Form.ARMORED : Form.LAND;
-    }
-
-    private static Organ firstCompatible(Form form, int organs) {
-        for (var organ : LEGACY_MUTATIONS) {
-            if ((organs & organ.bit()) != 0 && compatible(form, organ)) return organ;
+        var accepted = new EnumMap<MutationSlot, Organ>(MutationSlot.class);
+        for (MutationSlot slot : MutationSlot.values()) {
+            Organ organ = mutations.get(slot);
+            if (organ != null && organ.slot() == slot && compatible(form, organ, accepted)) accepted.put(slot, organ);
         }
-        return null;
+        mutations = Collections.unmodifiableMap(accepted);
     }
 
-    public static boolean compatible(Form form, Organ mutation) {
-        return mutation.spawnChance > 0
-                && !form.abilities.contains(mutation.ability) && !form.excluded.contains(mutation.ability);
+    CaterpillarGenome(Body body, Form form, Organ mutation, float scale) {
+        this(body, form, mutation, scale, Pattern.NONE, Color.NATURAL, Color.NATURAL);
     }
 
-    public boolean has(Organ organ) { return organ == mutation || organ != null && form.intrinsicOrgans().contains(organ); }
+    CaterpillarGenome(Body body, Form form, Organ mutation, float scale, Pattern pattern, Color glowColor, Color eyeColor) {
+        this(CaterpillarElement.NEUTRAL, Lineage.COMMON, body, form, slots(mutation), scale, pattern, glowColor, eyeColor);
+    }
+
+    static Map<MutationSlot, Organ> slots(Organ organ) {
+        return organ == null ? Map.of() : Map.of(organ.slot(), organ);
+    }
+
+    public Body body() { return form.body == null ? bodyGene : form.body; }
+
+    public Color visibleGlowColor() {
+        return pattern != Pattern.NONE && glowColor == Color.NATURAL ? Color.BLUE : glowColor;
+    }
+
+    public static boolean compatible(Form form, Organ organ) {
+        return organ.ability != CaterpillarAbility.WINGS && organ.slotEnabled
+                && !form.excluded.contains(organ.ability)
+                && form.intrinsicOrgans().stream().noneMatch(organ::conflictsWith);
+    }
+
+    static boolean compatible(Form form, Organ organ, Map<MutationSlot, Organ> occupied) {
+        return !occupied.containsKey(organ.slot()) && compatible(form, organ)
+                && occupied.values().stream().noneMatch(organ::conflictsWith);
+    }
+
+    public boolean has(Organ organ) {
+        return organ != null && (mutations.get(organ.slot()) == organ || form.intrinsicOrgans().contains(organ));
+    }
 
     public boolean supports(CaterpillarAbility ability) {
-        return mutation != null && mutation.ability == ability || form.abilities.contains(ability);
+        if (form.abilities.contains(ability)) return true;
+        Organ organ = mutations.get(ability.element() == CaterpillarElement.NEUTRAL ? MutationSlot.NON_ELEMENTAL : MutationSlot.ELEMENTAL);
+        return organ != null && organ.ability == ability;
     }
+
+    public boolean sprinter() { return form.sprinter() || supports(CaterpillarAbility.RUNNER_LEGS); }
 
     public float rarity() {
         int chance = form == Form.LAND ? 100 : form.weight / 4;
-        return mutation == null ? chance : Math.min(chance, mutation.spawnChance);
+        for (Organ organ : mutations.values()) {
+            if (organ.spawnChance > 0) chance = Math.min(chance, organ.spawnChance);
+        }
+        return chance;
     }
 
     static CaterpillarGenome random(RandomSource random) {
-        return random(random, false, false);
+        return randomNatural(random, false);
     }
 
     static CaterpillarGenome randomNatural(RandomSource random, boolean outerEnd) {
-        return random(random, outerEnd, !outerEnd);
-    }
-
-    private static CaterpillarGenome random(RandomSource random, boolean winged, boolean excludeWings) {
         int category = random.nextInt(100);
-        Form form = winged ? Form.FLYING : category < 75 ? Form.LAND : randomSpecialForm(random, excludeWings);
-        Organ mutation = category >= 50 && category < 75 || category >= 95 ? randomMutation(form, random) : null;
-        return new CaterpillarGenome(randomBody(random), form, mutation, (85 + random.nextInt(31)) / 100F,
+        var element = outerEnd ? CaterpillarElement.ETHER : CaterpillarElement.NEUTRAL;
+        var lineage = outerEnd ? Lineage.ASCENDED_ETHER : Lineage.COMMON;
+        Form form = outerEnd ? Form.FLYING : category < 75 ? Form.LAND : randomSpecialForm(random);
+        Organ mutation = category >= 50 && category < 75 || category >= 95 ? randomMutation(form, element, null, Map.of(), random) : null;
+        return new CaterpillarGenome(element, lineage, randomBody(element, random), form, slots(mutation),
+                (85 + random.nextInt(31)) / 100F,
                 Pattern.random(random), Color.random(random), random.nextInt(3) == 0 ? Color.random(random) : Color.NATURAL);
     }
 
-    static Body randomBody(RandomSource random) {
-        int build = random.nextInt(100);
-        return build < 13 ? Body.NARROW : build < 24 ? Body.LARGE : Body.STANDARD;
+    static Body randomBody(CaterpillarElement element, RandomSource random) {
+        int narrow = FoomGeneticsConfig.bodyWeight(element, Body.NARROW);
+        int large = FoomGeneticsConfig.bodyWeight(element, Body.LARGE);
+        int total = narrow + large + FoomGeneticsConfig.bodyWeight(element, Body.STANDARD);
+        if (total == 0) return Body.STANDARD;
+        int build = random.nextInt(total);
+        return build < narrow ? Body.NARROW : build < narrow + large ? Body.LARGE : Body.STANDARD;
     }
 
     static Form randomSpecialForm(RandomSource random) {
-        return randomSpecialForm(random, false);
-    }
-
-    private static Form randomSpecialForm(RandomSource random, boolean excludeWings) {
         int total = 0;
-        for (Form form : SPECIAL_FORMS) {
-            if (!excludeWings || !form.abilities.contains(CaterpillarAbility.WINGS)) total += FoomGeneticsConfig.weight(form);
-        }
+        for (Form form : SPECIAL_FORMS) total += FoomGeneticsConfig.weight(form);
         int roll = random.nextInt(total);
         for (Form form : SPECIAL_FORMS) {
-            if (excludeWings && form.abilities.contains(CaterpillarAbility.WINGS)) continue;
             roll -= FoomGeneticsConfig.weight(form);
             if (roll < 0) return form;
         }
@@ -209,26 +249,50 @@ public record CaterpillarGenome(Body body, Form form, Organ mutation, float scal
     }
 
     static Organ randomMutation(Form form, RandomSource random) {
-        int total = 0;
+        return randomMutation(form, CaterpillarElement.NEUTRAL, null, Map.of(), random);
+    }
+
+    static Organ randomMutation(Form form, CaterpillarElement element, MutationSlot slot,
+                                Map<MutationSlot, Organ> occupied, RandomSource random) {
+        var pool = new ArrayList<Organ>();
         for (Organ organ : MUTATIONS) {
-            if (compatible(form, organ)) total += FoomGeneticsConfig.weight(organ);
+            if ((slot == null || organ.slot() == slot) && compatible(form, organ, occupied)) pool.add(organ);
         }
-        if (total == 0) return null;
+        Organ rolled = weightedMutation(pool, random);
+        if (rolled == null || rolled.slot() != MutationSlot.ELEMENTAL
+                || element == CaterpillarElement.NEUTRAL || element == CaterpillarElement.LIGHT) return rolled;
+        var nativePool = new ArrayList<Organ>();
+        var otherPool = new ArrayList<Organ>();
+        for (Organ organ : pool) {
+            if (organ.slot() == MutationSlot.ELEMENTAL) (organ.element() == element ? nativePool : otherPool).add(organ);
+        }
+        if (nativePool.isEmpty() || otherPool.isEmpty()) return rolled;
+        return weightedMutation(CaterpillarElement.preferNative(random) ? nativePool : otherPool, random);
+    }
+
+    private static Organ weightedMutation(List<Organ> pool, RandomSource random) {
+        if (pool.isEmpty()) return null;
+        int total = 0;
+        for (Organ organ : pool) total += FoomGeneticsConfig.weight(organ);
         int roll = random.nextInt(total);
-        for (Organ organ : MUTATIONS) {
-            if (compatible(form, organ)) {
-                roll -= FoomGeneticsConfig.weight(organ);
-                if (roll < 0) return organ;
-            }
+        for (Organ organ : pool) {
+            roll -= FoomGeneticsConfig.weight(organ);
+            if (roll < 0) return organ;
         }
         throw new IllegalStateException("Invalid mutation weights");
     }
 
     CompoundTag save() {
         var tag = new CompoundTag();
-        tag.putString("Body", body.name());
+        tag.putString("Element", element.name());
+        tag.putString("Lineage", lineage.name());
+        tag.putString("Body", bodyGene.name());
         tag.putString("Form", form.name());
-        if (mutation != null) tag.putString("Mutation", mutation.name());
+        if (!mutations.isEmpty()) {
+            var slots = new CompoundTag();
+            mutations.forEach((slot, organ) -> slots.putString(slot.name(), organ.name()));
+            tag.put("Mutations", slots);
+        }
         tag.putFloat("Scale", scale);
         tag.putString("Pattern", pattern.name());
         tag.putString("GlowColor", glowColor.name());
@@ -241,26 +305,21 @@ public record CaterpillarGenome(Body body, Form form, Organ mutation, float scal
         Form form = Form.byId(tag.getString("Form"));
         if (form == null) form = Form.LAND;
         float scale = tag.contains("Scale", Tag.TAG_ANY_NUMERIC) ? tag.getFloat("Scale") : 1;
-        if (tag.contains("Organs", Tag.TAG_LIST)) {
-            int mask = 0;
-            for (var id : tag.getList("Organs", Tag.TAG_STRING)) {
-                var organ = Organ.byId(id.getAsString());
-                if (organ != null) mask |= organ.bit();
-            }
-            return new CaterpillarGenome(body, form, mask, scale);
+        var mutations = new EnumMap<MutationSlot, Organ>(MutationSlot.class);
+        var slots = tag.getCompound("Mutations");
+        for (MutationSlot slot : MutationSlot.values()) {
+            var organ = Organ.byId(slots.getString(slot.name()));
+            if (organ != null) mutations.put(slot, organ);
         }
-        return new CaterpillarGenome(body, form, Organ.byId(tag.getString("Mutation")), scale,
+        return new CaterpillarGenome(find(CaterpillarElement.class, tag.getString("Element"), CaterpillarElement.NEUTRAL),
+                find(Lineage.class, tag.getString("Lineage"), Lineage.COMMON), body, form, mutations, scale,
                 find(Pattern.class, tag.getString("Pattern"), Pattern.NONE),
                 find(Color.class, tag.getString("GlowColor"), Color.NATURAL),
                 find(Color.class, tag.getString("EyeColor"), Color.NATURAL));
     }
 
     CaterpillarGenome withForm(Form value) {
-        return new CaterpillarGenome(body, value, mutation, scale, pattern, glowColor, eyeColor);
-    }
-
-    CaterpillarGenome withBombardier(boolean present) {
-        return withForm(present ? Form.BOMBARDIER : form == Form.BOMBARDIER ? Form.LAND : form);
+        return new CaterpillarGenome(element, lineage, bodyGene, value, mutations, scale, pattern, glowColor, eyeColor);
     }
 
     private static <T extends Enum<T>> T find(Class<T> type, String id, T fallback) {

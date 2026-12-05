@@ -1,26 +1,27 @@
 {
   "forms": [
     {"id": "LAND", "body": "STANDARD"},
-    {"id": "SPRINTER", "weight": 34, "segments": 2, "body": "NARROW", "sprinter": true},
-    {"id": "AQUATIC", "weight": 26, "segments": 1, "organs": ["GILLS", "FINS"], "excludes": ["SPRING_LEGS"]},
+    {"id": "SPRINTER", "weight": 34, "segments": 2, "body": "NARROW", "sprinter": true, "organs": ["RUNNER_LEGS"]},
+    {"id": "AQUATIC", "weight": 26, "segments": 1, "organs": ["GILLS", "FINS"], "excludes": ["SPRING_LEGS", "ARMOR"]},
     {"id": "FLYING", "weight": 5, "segments": 3, "organs": ["WINGS"], "excludes": ["SPRING_LEGS", "DIGGING_JAWS"]},
     {"id": "ARMORED", "weight": 28, "body": "LARGE", "organs": ["ARMOR"]},
     {"id": "BOMBARDIER", "weight": 7, "organs": ["BOMBARDIER"], "excludes": ["DIGGING_JAWS"]}
   ],
   "organs": [
-    {"id": "ARMOR", "ability": "ARMOR", "legacy_bit": 0},
-    {"id": "GILLS", "ability": "GILLS", "legacy_bit": 1},
-    {"id": "FINS", "ability": "FINS", "legacy_bit": 2},
-    {"id": "FRONT_CLAWS", "ability": "FRONT_CLAWS", "weight": 8, "legacy_bit": 3},
-    {"id": "SCANNER", "ability": "SCANNER", "weight": 8, "legacy_bit": 4},
-    {"id": "GLOW_TIPS", "ability": "GLOW_TIPS", "weight": 10, "legacy_bit": 5},
-    {"id": "BOMBARDIER", "ability": "BOMBARDIER", "legacy_bit": 6},
-    {"id": "ELECTRIC_SPINES", "ability": "ELECTRIC_SPINES", "weight": 6, "legacy_bit": 7},
-    {"id": "DIGGING_JAWS", "ability": "DIGGING_JAWS", "weight": 7, "legacy_bit": 8},
-    {"id": "CAMOUFLAGE", "ability": "CAMOUFLAGE", "weight": 9, "legacy_bit": 9},
-    {"id": "SPRING_LEGS", "ability": "SPRING_LEGS", "weight": 8, "legacy_bit": 10},
-    {"id": "SYMBIONT", "ability": "SYMBIONT", "weight": 5, "legacy_bit": 11},
+    {"id": "ARMOR", "ability": "ARMOR", "slot": true, "excludes": ["RUNNER_LEGS"]},
+    {"id": "GILLS", "ability": "GILLS", "slot": true},
+    {"id": "FINS", "ability": "FINS", "slot": true, "excludes": ["RUNNER_LEGS"]},
+    {"id": "RUNNER_LEGS", "ability": "RUNNER_LEGS", "slot": true},
+    {"id": "FRONT_CLAWS", "ability": "FRONT_CLAWS", "weight": 8},
+    {"id": "SCANNER", "ability": "SCANNER", "weight": 8, "excludes": ["GLOW_TIPS"]},
+    {"id": "GLOW_TIPS", "ability": "GLOW_TIPS", "weight": 10},
+    {"id": "BOMBARDIER", "ability": "BOMBARDIER", "slot": true, "excludes": ["DIGGING_JAWS"]},
+    {"id": "ELECTRIC_SPINES", "ability": "ELECTRIC_SPINES", "weight": 6},
+    {"id": "DIGGING_JAWS", "ability": "DIGGING_JAWS", "weight": 7},
+    {"id": "CAMOUFLAGE", "ability": "CAMOUFLAGE", "weight": 9},
+    {"id": "SPRING_LEGS", "ability": "SPRING_LEGS", "weight": 8, "excludes": ["WINGS", "FINS"]},
+    {"id": "SYMBIONT", "ability": "SYMBIONT", "weight": 5},
     {"id": "FUR_BED", "ability": "FUR_BED", "weight": 8},
-    {"id": "WINGS", "ability": "WINGS", "legacy_bit": 12}
+    {"id": "WINGS", "ability": "WINGS"}
   ]
 }

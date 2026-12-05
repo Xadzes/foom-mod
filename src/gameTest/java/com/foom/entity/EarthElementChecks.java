@@ -108,10 +108,11 @@ public final class EarthElementChecks {
         for (var weapon : List.of(TurretWeapon.CRYSTAL, TurretWeapon.FIRE, TurretWeapon.WATER)) {
             helper.assertTrue(weapon.capacity() == 30, "Capacity changed for " + weapon);
         }
+        var hits = new ArrayList<Long>();
+        // Register callbacks before GameTest starts iterating its scheduled tasks.
         helper.runAfterDelay(3, () -> {
             var geometry = TurretGeometryData.mounted(foom, 0, CaterpillarMotion.sample(foom, 1), TurretWeapon.EARTH);
             var muzzle = geometry.shot(0, 0);
-            var hits = new ArrayList<Long>();
             var target = new Slime(EntityType.SLIME, helper.getLevel()) {
                 @Override
                 public boolean hurt(DamageSource source, float damage) {
@@ -123,32 +124,32 @@ public final class EarthElementChecks {
                 }
             };
             prepareTarget(helper, target, muzzle.center().add(muzzle.forward().scale(3)));
-            int[] observed = {0};
-            helper.onEachTick(() -> {
-                if (observed[0] == hits.size()) return;
-                observed[0] = hits.size();
-                if (hits.size() == 1) {
-                    helper.assertTrue(equipment.turretEnergy(TOP) == 30, "The first volley must reserve the full charge");
-                    var saved = new CompoundTag();
-                    foom.addAdditionalSaveData(saved);
-                    var restored = Foom.CATERPILLAR.get().create(helper.getLevel());
-                    restored.readAdditionalSaveData(saved);
-                    helper.assertTrue(restored.equipment().turretEnergy(TOP) == 30
-                                    && restored.equipment().turretCooldown(TOP) == 80,
-                            "Loading an interrupted burst must retain spent energy and start in cooldown");
-                }
-                if (hits.size() % 3 == 0) {
-                    helper.assertTrue(equipment.turretCooldown(TOP) == 80, "Cooldown must start with the third volley");
-                }
-            });
-            helper.runAfterDelay(380, () -> {
-                helper.assertTrue(hits.size() == 12 && equipment.turretEnergy(TOP) == 0, "Expected twelve hits, got " + hits);
-                for (int i = 0; i < hits.size(); i++) {
-                    long expected = hits.getFirst() + 88L * (i / 3) + 4L * (i % 3);
-                    helper.assertTrue(hits.get(i) == expected, "Expected a 4/4/80 tick rhythm, got " + hits);
-                }
-                helper.succeed();
-            });
+        });
+        int[] observed = {0};
+        helper.onEachTick(() -> {
+            if (observed[0] == hits.size()) return;
+            observed[0] = hits.size();
+            if (hits.size() == 1) {
+                helper.assertTrue(equipment.turretEnergy(TOP) == 30, "The first volley must reserve the full charge");
+                var saved = new CompoundTag();
+                foom.addAdditionalSaveData(saved);
+                var restored = Foom.CATERPILLAR.get().create(helper.getLevel());
+                restored.readAdditionalSaveData(saved);
+                helper.assertTrue(restored.equipment().turretEnergy(TOP) == 30
+                                && restored.equipment().turretCooldown(TOP) == 80,
+                        "Loading an interrupted burst must retain spent energy and start in cooldown");
+            }
+            if (hits.size() % 3 == 0) {
+                helper.assertTrue(equipment.turretCooldown(TOP) == 80, "Cooldown must start with the third volley");
+            }
+        });
+        helper.runAfterDelay(383, () -> {
+            helper.assertTrue(hits.size() == 12 && equipment.turretEnergy(TOP) == 0, "Expected twelve hits, got " + hits);
+            for (int i = 0; i < hits.size(); i++) {
+                long expected = hits.getFirst() + 88L * (i / 3) + 4L * (i % 3);
+                helper.assertTrue(hits.get(i) == expected, "Expected a 4/4/80 tick rhythm, got " + hits);
+            }
+            helper.succeed();
         });
     }
 
@@ -190,7 +191,7 @@ public final class EarthElementChecks {
         var foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
         foom.setNoAi(true);
         foom.setNoGravity(true);
-        foom.setGenome(CaterpillarGenome.LEGACY);
+        foom.setGenome(CaterpillarGenome.DEFAULT);
         foom.yBodyRot = foom.yBodyRotO = 0;
         var owner = new Player(helper.getLevel(), BlockPos.ZERO, 0, new GameProfile(UUID.randomUUID(), "earth-test")) {
             @Override

@@ -13,7 +13,7 @@ import net.neoforged.neoforge.event.entity.player.CanContinueSleepingEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-@GameTestHolder(Foom.MOD_ID)
+@GameTestHolder(CaterpillarGeneticsChecks.NAMESPACE)
 @PrefixGameTestTemplate(false)
 public final class CaterpillarFurBedChecks {
     @GameTest(template = "caterpillar_check")

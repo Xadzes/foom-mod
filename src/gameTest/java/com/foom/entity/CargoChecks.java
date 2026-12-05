@@ -28,7 +28,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-@GameTestHolder(Foom.MOD_ID)
+@GameTestHolder("foom_equipment")
 @PrefixGameTestTemplate(false)
 public final class CargoChecks {
     private static final InteractionHand MAIN_HAND = InteractionHand.MAIN_HAND;

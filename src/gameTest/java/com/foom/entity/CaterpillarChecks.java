@@ -80,7 +80,7 @@ public final class CaterpillarChecks {
                 new BlockHitResult(start, Direction.UP, floor, false))).consumesAction() && egg.isEmpty(),
                 "Egg did not spawn and consume itself");
         Caterpillar mob = helper.findOneEntity(Foom.CATERPILLAR.get());
-        mob.setGenome(CaterpillarGenome.LEGACY);
+        mob.setGenome(CaterpillarGenome.DEFAULT);
         mob.setSegmentCounts(3, 3);
         mob.setHealth(mob.getMaxHealth());
         ItemStack saddle = new ItemStack(Items.SADDLE);
@@ -490,7 +490,7 @@ public final class CaterpillarChecks {
         buildFloor(helper);
         Caterpillar mob = helper.spawn(Foom.CATERPILLAR.get(), 2, 1, 4);
         mob.setGenome(new CaterpillarGenome(CaterpillarGenome.Body.STANDARD,
-                CaterpillarGenome.Form.LAND, 0, 1));
+                CaterpillarGenome.Form.LAND, null, 1));
         mob.setSegmentCounts(5, 5);
         Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
         owner.setPos(helper.absoluteVec(new Vec3(7.5, 1, 7.5)));

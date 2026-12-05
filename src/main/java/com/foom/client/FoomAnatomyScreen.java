@@ -44,6 +44,9 @@ final class FoomAnatomyScreen extends Screen {
         pageLines = Math.max(1, (panelHeight - (canDig ? 83 : 60)) / 11);
         lines.clear();
         heading("phenotype");
+        var element = genome.lineage() == com.foom.entity.CaterpillarGenome.Lineage.ASCENDED_ETHER
+                ? Component.translatable("foom.anatomy.element.ascended_ether") : key("element", genome.element());
+        line(Component.translatable("foom.anatomy.element", element));
         line(Component.translatable("foom.anatomy.profile",
                 Component.translatable(genome.form().key()), key("body", genome.body()), mount.getSegmentCount(),
                 number(genome.scale())));
@@ -56,10 +59,9 @@ final class FoomAnatomyScreen extends Screen {
         } else if (mount.equipment().hasUpgrade(com.foom.item.FoomUpgradeItem.Upgrade.ICARUS_WINGS)) {
             line(Component.translatable("foom.anatomy.flight_speed", number(CaterpillarStats.equippedFlightSpeed())));
         }
-        var organ = genome.mutation();
-        line(Component.translatable("foom.anatomy.mutation", organ == null ? 0 : 1).withColor(CrystalPalette.GOLD));
-        if (organ == null) line(Component.translatable("foom.anatomy.none"));
-        else {
+        line(Component.translatable("foom.anatomy.mutation", genome.mutations().size()).withColor(CrystalPalette.GOLD));
+        if (genome.mutations().isEmpty()) line(Component.translatable("foom.anatomy.none"));
+        for (var organ : genome.mutations().values()) {
             line(Component.translatable(organ.key()).withColor(CrystalPalette.TURQUOISE));
             line(Component.translatable(organ.key() + ".desc"));
             if (organ.interval() > 0) line(Component.translatable("foom.anatomy.interval", organ.interval()));
@@ -73,7 +75,7 @@ final class FoomAnatomyScreen extends Screen {
         var pattern = key("pattern", genome.pattern());
         line(genome.pattern() == com.foom.entity.CaterpillarMarkings.Pattern.NONE
                 ? Component.translatable("foom.anatomy.bioluminescence_none", pattern)
-                : Component.translatable("foom.anatomy.bioluminescence", pattern, key("pigment", genome.glowColor())));
+                : Component.translatable("foom.anatomy.bioluminescence", pattern, key("pigment", genome.visibleGlowColor())));
         for (var trait : mount.getVisualTraits()) line(Component.translatable("foom.anatomy.trait." + trait.id()));
         heading("temperament");
         line(key("temperament", mount.temperament()));

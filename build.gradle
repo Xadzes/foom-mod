@@ -35,6 +35,16 @@ sourceSets {
     }
 }
 
+tasks.named('processGameTestResources', ProcessResources) {
+    from('src/gameTest/resources/data/foom/structure/caterpillar_check.nbt') {
+        into 'data/foom_genetics/structure'
+    }
+    from('src/gameTest/resources/data/foom/structure') {
+        include 'caterpillar_check.nbt', 'elemental_turret_range.nbt', 'dance_floor.nbt'
+        into 'data/foom_equipment/structure'
+    }
+}
+
 // Load the test sources alongside FOOM only on the GameTest server.
 def gameTestMod = container(net.neoforged.moddevgradle.dsl.ModModel).create(mod_id) {
     sourceSet(sourceSets.main)
@@ -89,7 +99,7 @@ neoForge {
             gameDirectory = devRuns.map { it.dir(testDirectory) }
             loadedMods.set([gameTestMod])
             systemProperty 'neoforge.enabledGameTestNamespaces',
-                    providers.gradleProperty('gameTestNamespaces').getOrElse("${project.mod_id},foom_earth")
+                    providers.gradleProperty('gameTestNamespaces').getOrElse("${project.mod_id},foom_earth,foom_genetics,foom_equipment")
         }
 
         clusterSurvey {
@@ -254,6 +264,28 @@ tasks.named('validateTurretModel') { mustRunAfter 'importTurretModel' }
 tasks.register('checkFoomModelImport', Exec) {
     commandLine 'node', '--test', 'blockbench/tools/model-import.test.mjs', 'blockbench/tools/animations.test.mjs',
             'blockbench/tools/art.test.mjs'
+}
+
+tasks.register('checkFoomPolygonBake', Exec) {
+    commandLine 'node', '--test', 'blockbench/tools/polygon-export.test.mjs'
+}
+
+tasks.named('jar', Jar) {
+    archiveClassifier = providers.gradleProperty('foomJarClassifier').orElse('')
+}
+
+def polygonCheckClasses = tasks.register('compileFoomPolygonCheck', JavaCompile) {
+    dependsOn classes
+    source file('blockbench/tools/checks/java/com/foom/client/PolygonModelCheck.java')
+    classpath = sourceSets.main.output + sourceSets.main.compileClasspath
+    destinationDirectory = layout.buildDirectory.dir('classes/java/polygonCheck')
+}
+
+tasks.register('checkFoomPolygonRuntime', JavaExec) {
+    classpath = files(polygonCheckClasses) + sourceSets.main.runtimeClasspath
+    mainClass = 'com.foom.client.PolygonModelCheck'
+    args tasks.named('jar').flatMap { it.archiveFile }.get().asFile
+    dependsOn tasks.named('jar')
 }
 
 // Builds consume the last checked bake. Artist imports publish source resources only after validation.

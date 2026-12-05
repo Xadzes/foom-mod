@@ -82,6 +82,15 @@ final class CaterpillarMarkingsModel {
         var genome = mount.genome();
         var model = patterns.get(genome.pattern());
         if (model == null) return;
+        int tint = tint(mount, motion, segment, partial);
+        if (!left) model.getChild("left").render(poses, buffer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, tint);
+        if (!right) model.getChild("right").render(poses, buffer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, tint);
+        if (!top && genome.pattern() == Pattern.RINGS) {
+            model.getChild("top").render(poses, buffer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, tint);
+        }
+    }
+
+    static int tint(Caterpillar mount, CaterpillarMotion motion, int segment, float partial) {
         float age = mount.tickCount + partial;
         boolean combat = mount.mood() == CaterpillarMood.DEFENSIVE || motion.claw() != 0 || motion.bomb() > 0 || motion.shock() > 0;
         float pulse = Mth.sin(age * (combat ? 0.34F : 0.10F) - segment * 0.65F);
@@ -90,12 +99,7 @@ final class CaterpillarMarkingsModel {
         if (mount.mood() == CaterpillarMood.FRIGHTENED) intensity += mount.hurtTime / 22F;
         if (mount.habit() == Action.ALERT) intensity += Math.max(0, 1 - mount.habitAge(partial) / 12) * 0.35F;
         if (mount.isExhausted()) intensity *= 0.62F;
-        int tint = Math.round(255 * Mth.clamp(intensity, 0, 1)) << 24 | genome.glowColor().rgb;
-        if (!left) model.getChild("left").render(poses, buffer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, tint);
-        if (!right) model.getChild("right").render(poses, buffer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, tint);
-        if (!top && genome.pattern() == Pattern.RINGS) {
-            model.getChild("top").render(poses, buffer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, tint);
-        }
+        return Math.round(255 * Mth.clamp(intensity, 0, 1)) << 24 | mount.genome().visibleGlowColor().rgb;
     }
 
     private static void stripe(CubeListBuilder marks, int side, float y, float z, float height, float length) {

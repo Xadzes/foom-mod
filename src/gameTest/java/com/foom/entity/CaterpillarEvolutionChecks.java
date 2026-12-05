@@ -20,7 +20,7 @@ import net.neoforged.neoforge.common.NeoForgeMod;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-@GameTestHolder(Foom.MOD_ID)
+@GameTestHolder(CaterpillarGeneticsChecks.NAMESPACE)
 @PrefixGameTestTemplate(false)
 public final class CaterpillarEvolutionChecks {
     @GameTest(template = "caterpillar_check")
@@ -30,7 +30,7 @@ public final class CaterpillarEvolutionChecks {
         var organs = new HashSet<Organ>();
         var random = RandomSource.create(732046L);
         for (int sample = 0; sample < 1000; sample++) {
-            var profile = CaterpillarGenome.random(random);
+            var profile = CaterpillarGenome.randomNatural(random, sample % 10 == 0);
             bodies.add(profile.body());
             forms.add(profile.form());
             for (var organ : Organ.values()) if (profile.has(organ)) organs.add(organ);
@@ -58,7 +58,7 @@ public final class CaterpillarEvolutionChecks {
     public static void geometryAndAttributesUseTheSavedGenome(GameTestHelper helper) {
         var foom = Foom.CATERPILLAR.get().create(helper.getLevel());
         var normal = foom.saveWithoutId(new CompoundTag());
-        var sprinter = new CaterpillarGenome(Body.LARGE, Form.SPRINTER, Organ.ARMOR.bit(), 0.85F);
+        var sprinter = new CaterpillarGenome(Body.LARGE, Form.SPRINTER, Organ.ARMOR, 0.85F);
         foom.setGenome(sprinter);
         foom.setSegmentCounts(5, 5);
         helper.assertTrue(foom.getSegmentCount() == 2 && foom.getMaxSegments() == 2, "Sprinter length is not fixed");
@@ -72,7 +72,7 @@ public final class CaterpillarEvolutionChecks {
         near(helper, seat.y, Caterpillar.HEAD_HEIGHT * 0.85, "Seat height");
         near(helper, seat.horizontalDistance(), 0.48 * 0.85, "Seat position under narrow body");
 
-        var armored = new CaterpillarGenome(Body.LARGE, Form.ARMORED, 0, 1.15F);
+        var armored = new CaterpillarGenome(Body.LARGE, Form.ARMORED, null, 1.15F);
         foom.setGenome(armored);
         foom.setSegmentCounts(5, 5);
         helper.assertTrue(foom.getSegmentCount() == 5, "Armored length should remain flexible");
@@ -88,18 +88,18 @@ public final class CaterpillarEvolutionChecks {
         near(helper, foom.getMaxHealth(), 24, "Modifiers accumulated after repeat loads");
         near(helper, foom.getHealth(), 23, "Load truncated health above the legacy maximum");
 
-        foom.setGenome(new CaterpillarGenome(Body.STANDARD, Form.AQUATIC, Organ.ARMOR.bit(), 1));
+        foom.setGenome(new CaterpillarGenome(Body.STANDARD, Form.AQUATIC, Organ.ARMOR, 1));
         foom.setSegmentCounts(5, 5);
         helper.assertTrue(foom.getSegmentCount() == 1 && !foom.genome().has(Organ.ARMOR), "Invalid aquatic anatomy");
         near(helper, foom.getAttributeValue(NeoForgeMod.SWIM_SPEED), 4.05, "Aquatic swim speed");
 
-        foom.setGenome(new CaterpillarGenome(Body.STANDARD, Form.FLYING, 0, 1));
+        foom.setGenome(CaterpillarGeneticsChecks.ascended(null));
         foom.setSegmentCounts(4, 5);
         helper.assertTrue(foom.getSegmentCount() == 3 && foom.getMaxSegments() == 3, "Winged length is not fixed");
         foom.load(normal);
         near(helper, foom.getMaxHealth(), 16, "Legacy health");
         near(helper, foom.getBbWidth(), Caterpillar.HEAD_WIDTH, "Legacy dimensions");
-        helper.assertTrue(foom.genome().equals(CaterpillarGenome.LEGACY), "A legacy save gained new anatomy");
+        helper.assertTrue(foom.genome().equals(CaterpillarGenome.DEFAULT), "A legacy save gained new anatomy");
         helper.succeed();
     }
 
@@ -112,7 +112,7 @@ public final class CaterpillarEvolutionChecks {
         var foom = Foom.CATERPILLAR.get().create(helper.getLevel());
         var owner = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         foom.tame(owner);
-        foom.setGenome(new CaterpillarGenome(Body.STANDARD, Form.AQUATIC, 0, 1.15F));
+        foom.setGenome(new CaterpillarGenome(Body.STANDARD, Form.AQUATIC, null, 1.15F));
         foom.setSegmentCounts(1, 1);
         foom.setSaddle(new ItemStack(Items.SADDLE));
         var cargo = new Address(0, Point.TOP);

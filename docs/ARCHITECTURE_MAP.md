@@ -44,7 +44,8 @@ ID мода — `foom`. Основной Java-пакет — `com.foom`.
 | Лазание, полёт, плавание | `CaterpillarTraversalUpgrades`, `CaterpillarFlight`, `CaterpillarSwimming` |
 | Приручение и разведение | `CaterpillarTaming`, `CaterpillarInheritance` |
 | Сон на меховом ложе | `CaterpillarFurBed`, взаимодействие с последним сегментом в `CaterpillarPart` |
-| Геном, фенотип, варианты | `CaterpillarGenome`, `CaterpillarDefinitions`, `CaterpillarVariant` |
+| Геном, стихия, наследование | `CaterpillarGenome`, `CaterpillarElement`, `CaterpillarInheritance`, `FoomGeneticsConfig` |
+| Фенотипы, органы, внешность и темперамент | `CaterpillarDefinitions`, `CaterpillarAbility`, `CaterpillarAppearance`, `CaterpillarVariant`, `CaterpillarHabits` |
 | Поведение, настроение, выносливость | `CaterpillarHabits`, `CaterpillarMood`, `CaterpillarStamina` |
 | Монтаж и взаимодействие | `CaterpillarMounting`, `CaterpillarInteractions` |
 | Седло, груз и слоты | `CaterpillarEquipment`, `CaterpillarCargo`, `equipment/EquipmentLayout` |
@@ -210,11 +211,22 @@ node blockbench/tools/crystal-block-export.mjs blockbench/blocks/crystals/water/
 `MountedEquipment` загружаются в `CaterpillarEquipment` и доступны для извлечения.
 Сохраняйте IDs, NBT-ключи и доступ к таким предметам при рефакторинге.
 
+## Генетика фуумов
+
+Стихия наследуется от одного из родителей с равными шансами. Геном хранит подвид, пропорции, масштаб, фенотип, рисунок, свечение, пигмент глаз и карту дополнительных мутаций по слотам. Палитра тела, форма глаз, косметические признаки и темперамент хранятся и наследуются отдельными значениями. У действующих фенотипов сохраняются ограничения на пропорции, число сегментов и встроенные органы.
+
+В конфигурации генетики `inheritance.elemental` и `inheritance.non_elemental` задают шансы копирования соответствующего слота от случайного родителя. По умолчанию каждый шанс равен 90%. Параметр `inheritance.newMutation` задаёт отдельный шанс новой подходящей мутации в свободном слоте, по умолчанию 5% за рождение. При выборе новой стихийной способности используются веса доступных органов и доли 65/35 между родным и чужим пулами, если оба доступны. Свет и нейтральная стихия используют общий пул. Крылья доступны только подвиду `ASCENDED_ETHER`, который естественно появляется на внешних островах Энда. Потомок получает этот подвид, когда наследует Эфир и крылатую форму от возвышенной линии.
+
+В `elements.<стихия>.nativePalettes` можно указать существующие ID для будущих утверждённых групп. При заполненной группе 65% случайных выборов приходится на неё, 35% — на остальные палитры. Пустые списки сохраняют общие веса окрасов. `elements.<стихия>.bodyWeights` задаёт относительные веса новых вариантов пропорций. Запланированные способности и статусы художественных ресурсов перечислены в [каталоге мутаций](MUTATION_CATALOG_RU.md).
+
+`data/foom/anatomy/components.json` задаёт встроенные органы, исключения и разрешение установки в слот. `slot: true` разрешает наследование уже существующего органа из слота даже при нулевом весе случайного выбора. Бомбардирское жерло, жабры, ласты, броня и лапы бегуна доступны таким способом. Встроенные наборы и их характеристики сохраняются, как и состав случайного пула C.1.
+
 ## Ресурсы
 
 | Путь относительно `src/main/resources` | Что искать |
 |---|---|
 | `assets/foom/anatomy/` | Запечённые детали и крепления существ и турели |
+| `assets/foom/anatomy/polygon/` | Модули с индексированной полигональной геометрией и иерархией локальных поз |
 | `assets/foom/models/`, `blockstates/` | Модели и состояния предметов и блоков |
 | `assets/foom/textures/` | Атласы существ, экипировки, брони, блоков, предметов |
 | `assets/foom/sounds/`, `sounds.json` | Аудиофайлы и словарь событий |
@@ -238,6 +250,19 @@ node blockbench/tools/crystal-block-export.mjs blockbench/blocks/crystals/water/
 - Готовые предпросмотры находятся в `blockbench/previews/`.
   Для обновления используйте команды из руководства Blockbench.
 - Маркеры и художественный workflow описаны в [руководстве Blockbench](BLOCKBENCH_GUIDE_RU.md).
+- `blockbench/tools/polygon-export.mjs` экспортирует выбранную группу Generic Model в `foom:polygon/1`.
+  Команды `bake-polygons` и `check-polygons` в `studio.mjs` используют раздел `polygonAnatomy`
+  каталога Studio и `blockbench/form_modeling/foom_full_v2.bbmodel`. В JAR входят модули
+  головы, трёх секций тела, сочленения и хвоста с исходными атласами 256×256.
+  Для независимого окрашивания экспорт подготавливает нейтральные версии этих атласов.
+  `client/PolygonModel` готовит геометрию при создании рендера после перезагрузки ресурсов,
+  а `client/StudioRender` выбирает режим отрисовки. `client/PolygonAnatomy` отрисовывает
+  обычных фуумов в позах головы и `entity/CaterpillarSegmentPose`. `client/PolygonFoomParts`
+  размещает общие модели органов и косметики на `client/PolygonSocket`, а `client/PolygonMarkings`
+  строит рисунки и камуфляж по треугольникам оболочки. Экспорт подгоняет длину оболочки под
+  существующий шаг сегментов без удаления полигонов. Сочленение соединяет точки внутри соседних оболочек,
+  а хвост использует позу последнего сегмента. `client/PolygonFace` при загрузке
+  ресурсов готовит положения век и отсечение слоёв глаза. Отдельная челюсть поворачивается вокруг авторского шарнира.
 
 ## Сборка и проверки
 
@@ -248,6 +273,7 @@ node blockbench/tools/crystal-block-export.mjs blockbench/blocks/crystals/water/
 .\gradlew.bat compileGameTestJava
 .\gradlew.bat runGameTestServer
 .\gradlew.bat checkFoomModelImport
+.\gradlew.bat checkFoomPolygonBake checkFoomPolygonRuntime
 .\gradlew.bat validateFoomModels
 .\gradlew.bat previewFoomStudio checkFoomStudioPreviews
 .\gradlew.bat validateTurretModel
@@ -258,6 +284,7 @@ node blockbench/tools/crystal-block-export.mjs blockbench/blocks/crystals/water/
 - `runGameTestServer` запускает все обязательные проверки FOOM. Для турели
   смотрите `CaterpillarEquipmentChecks` и `ElementalTurretChecks`, для танцев — `CaterpillarDanceChecks`,
   для дикой природы и генерации — классы проверок в `entity/` и `world/`.
+- `-PgameTestNamespaces=foom_genetics` ограничивает прогон генетикой, способностями, анатомией, внешностью, выносливостью и естественным полётом.
 - Для прогона с Sable 2.0.5 положите его JAR в `build/dev-runs/game-test/mods/`.
   `GameTestPlayers` настраивает каналы мок-клиента до входа игрока в мир, чтобы
   обработчики синхронизации датапаков могли отправить свои пакеты уже при входе.

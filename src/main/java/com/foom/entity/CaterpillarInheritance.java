@@ -1,11 +1,15 @@
 package com.foom.entity;
 
 import com.foom.Foom;
+import com.foom.FoomGeneticsConfig;
 import com.foom.economy.FoomEconomy;
 import com.foom.entity.CaterpillarGenome.Form;
+import com.foom.entity.CaterpillarGenome.Lineage;
+import com.foom.entity.CaterpillarGenome.MutationSlot;
 import com.foom.entity.CaterpillarGenome.Organ;
 import com.foom.entity.CaterpillarMarkings.Color;
 import com.foom.entity.CaterpillarMarkings.Pattern;
+import java.util.EnumMap;
 import java.util.function.Supplier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -55,7 +59,7 @@ final class CaterpillarInheritance {
                 () -> (random.nextBoolean() ? first.getMaxSegments() : second.getMaxSegments())
                         + (random.nextBoolean() ? 1 : -1));
         baby.setSegmentCounts(Caterpillar.MIN_BODY_SEGMENTS, maximum);
-        baby.setAppearance(pick(random, first.getVariant(), second.getVariant(), () -> CaterpillarVariant.random(random)),
+        baby.setAppearance(pick(random, first.getVariant(), second.getVariant(), () -> CaterpillarVariant.random(random, genome.element())),
                 pick(random, first.getVisualTraitMask(), second.getVisualTraitMask(), () -> CaterpillarAppearance.randomTraits(random)));
         baby.setEyeShape(pick(random, first.getEyeShape(), second.getEyeShape(), () -> CaterpillarEyeShape.random(random)));
         var temperaments = CaterpillarHabits.Temperament.values();
@@ -69,17 +73,37 @@ final class CaterpillarInheritance {
     }
 
     static CaterpillarGenome inherit(CaterpillarGenome first, CaterpillarGenome second, RandomSource random) {
+        var element = CaterpillarElement.inherit(first.element(), second.element(), random);
         Form form = pick(random, first.form(), second.form(),
                 () -> random.nextInt(4) == 0 ? CaterpillarGenome.randomSpecialForm(random) : Form.LAND);
-        Organ mutation = pick(random, first.mutation(), second.mutation(),
-                () -> random.nextBoolean() ? CaterpillarGenome.randomMutation(form, random) : null);
-        if (mutation != null && !CaterpillarGenome.compatible(form, mutation)) {
-            Organ other = mutation == first.mutation() ? second.mutation() : first.mutation();
-            mutation = other != null && CaterpillarGenome.compatible(form, other) ? other : null;
+        var lineage = Lineage.COMMON;
+        if (form.winged()) {
+            if (element == CaterpillarElement.ETHER
+                    && (first.lineage() == Lineage.ASCENDED_ETHER || second.lineage() == Lineage.ASCENDED_ETHER)) {
+                lineage = Lineage.ASCENDED_ETHER;
+            } else {
+                form = Form.LAND;
+            }
+        }
+        var mutations = new EnumMap<MutationSlot, Organ>(MutationSlot.class);
+        for (MutationSlot slot : MutationSlot.values()) {
+            if (random.nextInt(100) >= FoomGeneticsConfig.inheritPercent(slot)) continue;
+            Organ a = first.mutations().get(slot);
+            Organ b = second.mutations().get(slot);
+            boolean chooseFirst = random.nextBoolean();
+            Organ chosen = chooseFirst ? a : b;
+            if (chosen == null) continue;
+            if (!CaterpillarGenome.compatible(form, chosen, mutations)) chosen = chooseFirst ? b : a;
+            if (chosen != null && CaterpillarGenome.compatible(form, chosen, mutations)) mutations.put(slot, chosen);
+        }
+        if (random.nextInt(100) < FoomGeneticsConfig.newMutationPercent()) {
+            Organ mutation = CaterpillarGenome.randomMutation(form, element, null, mutations, random);
+            if (mutation != null) mutations.put(mutation.slot(), mutation);
         }
         float scale = (first.scale() + second.scale()) / 2 + (random.nextFloat() - 0.5F) * 0.08F;
-        return new CaterpillarGenome(pick(random, first.body(), second.body(), () -> CaterpillarGenome.randomBody(random)),
-                form, mutation, scale, pick(random, first.pattern(), second.pattern(), () -> Pattern.random(random)),
+        return new CaterpillarGenome(element, lineage,
+                pick(random, first.bodyGene(), second.bodyGene(), () -> CaterpillarGenome.randomBody(element, random)),
+                form, mutations, scale, pick(random, first.pattern(), second.pattern(), () -> Pattern.random(random)),
                 pick(random, first.glowColor(), second.glowColor(), () -> Color.random(random)),
                 pick(random, first.eyeColor(), second.eyeColor(), () -> Color.random(random)));
     }
