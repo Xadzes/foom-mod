@@ -65,6 +65,19 @@ final class PolygonModel {
         return new PolygonModel(materials, model.getAsJsonObject("root"));
     }
 
+    // FOOM B2: transform external head organs with the active head resource.
+    // The V2 author origin is (0,-9,0), and its root pivot is (0,9/16,0).
+    org.joml.Matrix4f externalHeadFit() {
+        return new org.joml.Matrix4f().translation(root.pivot.x, root.pivot.y, root.pivot.z)
+                .scale(root.scale.x, root.scale.y, root.scale.z).translate(0, -9F / 16F, 0);
+    }
+
+    void applyExternalHeadFit(PoseStack poses) {
+        poses.translate(root.pivot.x, root.pivot.y, root.pivot.z);
+        poses.scale(root.scale.x, root.scale.y, root.scale.z);
+        poses.translate(0, -9F / 16F, 0);
+    }
+
     static final Motion REST = (channel, poses) -> true;
 
     @FunctionalInterface

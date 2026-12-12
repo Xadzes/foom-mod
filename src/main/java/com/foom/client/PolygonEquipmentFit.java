@@ -33,10 +33,10 @@ final class PolygonEquipmentFit {
                 (float) passengerOffset.y, (float) passengerOffset.z, new Vector3f());
         var seat = fit.transformPosition(0, (float) SOURCE_SEAT.y, (float) SOURCE_SEAT.z, new Vector3f());
         var correction = target.sub(seat).div(seat.y - STRAP_HINGE_Y);
-        // The pad follows the rider while the strap and buckle height remains fixed on the skull.
-        float rise = Math.max(-0.75F, correction.y);
-        return new Matrix4f().m10(correction.x).m11(1 + rise).m12(correction.z)
-                .m30(-correction.x * STRAP_HINGE_Y).m31(-rise * STRAP_HINGE_Y).m32(-correction.z * STRAP_HINGE_Y).mul(fit);
+        // Opt B2 saddle fix: keep the saddle centred on the head, not sheared towards
+        // the independently positioned passenger during turns. Only allow limited vertical fit.
+        float rise = Mth.clamp(correction.y, -0.35F, 0.50F);
+        return new Matrix4f().m11(1 + rise).m31(-rise * STRAP_HINGE_Y).mul(fit);
     }
 
     static void cargo(PoseStack poses) {

@@ -262,8 +262,11 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                         var face = polygonAnatomy.face().sample(caterpillar, partialTick,
                                 Mth.clamp(lookOffset / MAX_HEAD_TURN, -1, 1), motion, polygonMotion);
                         polygonPalette.render(polygonAnatomy.head(), poses, skinVertex, light, overlay, face, false);
+                        poses.pushPose();
+                        polygonAnatomy.head().applyExternalHeadFit(poses);
                         polygonParts.head(poses, detailVertex, light, overlay, genome, variant, traits,
                                 caterpillar.areHornsCharged(), tipGlow, antennaPitch, antennaSway, motion);
+                        poses.popPose();
                     } else {
                         var palette = variant.headPalette();
                         polygonHead.render(poses, skinVertex, light, overlay, palette.head(), polygonMotion);
@@ -277,8 +280,11 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                 }
                 if (hat != null) {
                     if (polygon) {
+                        poses.pushPose();
+                        polygonAnatomy.head().applyExternalHeadFit(poses);
                         danceAccessories.polygonHat(poses, caterpillar.isSaddled(), hat, light, overlay);
                         danceAccessories.polygonGlasses(poses, glasses, light, overlay);
+                        poses.popPose();
                     } else {
                         danceAccessories.hat(poses,land.head(),false,hat,light,overlay);
                         landHead.danceGlasses(poses,caterpillar.getEyeShape(),danceAccessories.glasses,glasses,light,overlay);
@@ -286,8 +292,12 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                 }
                 if (cigarette != null) {
                     boolean bombardier = genome.supports(CaterpillarAbility.BOMBARDIER);
-                    if (polygon) danceAccessories.polygonCigarette(poses, bombardier, cigarette, light, overlay, smoke);
-                    else danceAccessories.cigarette(poses, land.head(), false, bombardier, cigarette, light, overlay, smoke);
+                    if (polygon) {
+                        poses.pushPose();
+                        polygonAnatomy.head().applyExternalHeadFit(poses);
+                        danceAccessories.polygonCigarette(poses, bombardier, cigarette, light, overlay, smoke);
+                        poses.popPose();
+                    } else danceAccessories.cigarette(poses, land.head(), false, bombardier, cigarette, light, overlay, smoke);
                 }
                 if (!polygon && genome.supports(CaterpillarAbility.GILLS)) organs.gills(poses, details.get(), light, overlay);
                 if (!polygon && genome.supports(CaterpillarAbility.SCANNER)) {
@@ -299,7 +309,9 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
             }
             if (caterpillar.isSaddled()) {
                 if (polygon) {
-                    poses.mulPose(PolygonEquipmentFit.saddle(anteriorFrame, PolygonEquipmentFit.displayedRiderOffset(caterpillar, partialTick)));
+                    var fittedHeadFrame = new Matrix4f(anteriorFrame).mul(polygonAnatomy.head().externalHeadFit());
+                    polygonAnatomy.head().applyExternalHeadFit(poses);
+                    poses.mulPose(PolygonEquipmentFit.saddle(fittedHeadFrame, PolygonEquipmentFit.displayedRiderOffset(caterpillar, partialTick)));
                 } else if (guardian == null) {
                     if (usePolygonHead && polygonHead.applyAttachment("saddle_anchor", poses, polygonMotion)) {
                         poses.translate(0, -14.45F / 16, 3.65F / 16);
