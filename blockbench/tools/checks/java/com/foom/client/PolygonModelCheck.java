@@ -390,9 +390,24 @@ public final class PolygonModelCheck {
         var target = new net.minecraft.world.phys.Vec3(0, seat.y * 1.9, seat.z * 1.95);
         var frame = new Matrix4f().rotateY(0.13F).rotateX(-0.15F).scale(1.95F);
         var fitted = PolygonEquipmentFit.saddle(frame, target);
-        require(new Matrix4f(frame).mul(fitted).transformPosition((float) seat.x, (float) seat.y, (float) seat.z,
-                new Vector3f()).distance((float) target.x, (float) target.y, (float) target.z) < 1E-5F,
-                "Saddle lost the passenger anchor while the head moved");
+        // B2: follow the rider vertically in head space without shearing the straps on turns.
+        var rest = PolygonEquipmentFit.saddle(frame, null);
+        var center = rest.transformPosition(0, (float) seat.y, (float) seat.z, new Vector3f());
+        var local = new Matrix4f(frame).invert().transformPosition((float) target.x, (float) target.y,
+                (float) target.z, new Vector3f());
+        var actual = fitted.transformPosition(0, (float) seat.y, (float) seat.z, new Vector3f());
+        require(actual.distance(center.x, local.y, center.z) < 1E-5F,
+                "Saddle drifted off the skull or missed the local rider height");
+        float hinge = 9F / 16F;
+        for (float limit : new float[]{-0.35F, 0.50F}) {
+            var far = new net.minecraft.world.phys.Vec3(1, limit * 10, -1);
+            var bounded = PolygonEquipmentFit.saddle(new Matrix4f(), far);
+            var pad = bounded.transformPosition(0, (float) seat.y, (float) seat.z, new Vector3f());
+            require(pad.distance(center.x, center.y + (center.y - hinge) * limit, center.z) < 1E-5F
+                            && Math.abs(bounded.m11() - 1 - limit) < 1E-5F
+                            && bounded.m10() == 0 && bounded.m12() == 0,
+                    "Saddle exceeded vertical travel or sheared towards the passenger");
+        }
 
         for (int index : new int[]{0, 1, 2}) {
             var body = geometry(anatomy.segment(index, 3), new PoseStack(), REST).subList(0, JOINT_TRIANGLES * 4);

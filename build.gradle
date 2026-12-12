@@ -270,6 +270,18 @@ tasks.register('checkFoomPolygonBake', Exec) {
     commandLine 'node', '--test', 'blockbench/tools/polygon-export.test.mjs'
 }
 
+// Package full elemental exports alongside the existing modular anatomy.
+tasks.named('processResources', ProcessResources) {
+    from('blockbench/elemental_b21_v4/export') {
+        include 'foom_*.json'
+        into 'assets/foom/anatomy/polygon'
+    }
+    from('blockbench/elemental_b21_v4') {
+        include 'foom_*.png'
+        into 'assets/foom/textures/entity/polygon'
+    }
+}
+
 tasks.named('jar', Jar) {
     archiveClassifier = providers.gradleProperty('foomJarClassifier').orElse('')
 }
