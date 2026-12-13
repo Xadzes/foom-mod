@@ -37,7 +37,7 @@ public record CaterpillarSegmentPose(Vec3 origin, float yaw, Vec3 offset, Vec3 p
         float sway = 0.035F * walking * Mth.sin(motion.gaitPhase(segment));
         float breath = Mth.sin(age * 0.16F - segment * 0.45F) * 0.018F
                 + motion.pant() * 0.045F * Mth.sin(age * 0.51F - segment * 0.45F);
-        float rise = (mount.genome().form().sprinter() ? 0.07F : 0) + motion.run() * 0.052F;
+        float rise = (mount.genome().sprinter() ? 0.07F : 0) + motion.run() * 0.052F;
         float ripple = motion.springLand() * 0.055F
                 * Mth.sin(mount.abilityAge(CaterpillarAbilities.LAND_PULSE, partialTick) * 0.8F - segment);
         float stride = (motion.springCompress() - motion.springRelease() * 0.35F) * Math.min(3, segment + 1) * 0.035F;

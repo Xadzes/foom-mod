@@ -8,6 +8,9 @@
     "foom:earth_cluster",
     "foom:water_cluster",
     "foom:crystal_trade_terminal",
-    "#foom:crystal_building"
+    "#foom:crystal_building",
+    "foom:ice_cluster",
+    "foom:lightning_cluster",
+    "foom:darkness_cluster"
   ]
 }

@@ -148,7 +148,7 @@ final class EquipmentScreen extends AbstractContainerScreen<EquipmentMenu> {
                 healthText(menu.maxHealth())), x, healthY + 8, INK, false);
     }
 
-    private void drawPreview(GuiGraphics graphics, Caterpillar mount, int x1, int y1, int x2, int y2) {
+    void drawPreview(GuiGraphics graphics, Caterpillar mount, int x1, int y1, int x2, int y2) {
         var head = mount.getPosition(1);
         float yaw = mount.yBodyRot * Mth.DEG_TO_RAD;
         if (frontSegment >= 0 && frontSegment < mount.getSegmentCount()) {

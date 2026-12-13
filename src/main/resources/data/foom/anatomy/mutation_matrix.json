@@ -1,0 +1,698 @@
+{
+  "E01": {
+    "hosts": {
+      "ETHER": "innate",
+      "FIRE": "review",
+      "WATER": "review",
+      "EARTH": "review",
+      "ICE": "review",
+      "LIGHTNING": "review",
+      "DARKNESS": "review"
+    }
+  },
+  "E02": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "E03": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "E04": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "adapt",
+      "DARKNESS": "fit"
+    }
+  },
+  "E05": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "F01": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "adapt",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "F02": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "F03": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "F04": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "F05": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "F06": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "W01": {
+    "ability": "GILLS",
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "innate",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "W02": {
+    "ability": "FINS",
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "W03": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "adapt",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "W04": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "W05": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "W06": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "G01": {
+    "ability": "ARMOR",
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "G02": {
+    "ability": "DIGGING_JAWS",
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "enhance",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "G03": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "G04": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "G05": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "adapt",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "G06": {
+    "hosts": {
+      "ETHER": "adapt",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "adapt",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "I01": {
+    "hosts": {
+      "ETHER": "review",
+      "FIRE": "review",
+      "WATER": "review",
+      "EARTH": "review",
+      "ICE": "innate",
+      "LIGHTNING": "review",
+      "DARKNESS": "review"
+    }
+  },
+  "I02": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "adapt",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "I03": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "I04": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "I05": {
+    "hosts": {
+      "ETHER": "adapt",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "adapt",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "I06": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "L01": {
+    "ability": "ELECTRIC_SPINES",
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "L02": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "L03": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "L04": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "adapt",
+      "DARKNESS": "fit"
+    }
+  },
+  "L05": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "D01": {
+    "ability": "CAMOUFLAGE",
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "innate"
+    }
+  },
+  "D02": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "D03": {
+    "hosts": {
+      "ETHER": "adapt",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "adapt",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "D04": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "D05": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "D06": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "adapt",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "D07": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "N01": {
+    "ability": "RUNNER_LEGS",
+    "hosts": {
+      "ETHER": "adapt",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "adapt",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "N02": {
+    "ability": "SPRING_LEGS",
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "N03": {
+    "ability": "FRONT_CLAWS",
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "N04": {
+    "ability": "SCANNER",
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "adapt",
+      "DARKNESS": "fit"
+    }
+  },
+  "N05": {
+    "ability": "GLOW_TIPS",
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "adapt",
+      "DARKNESS": "fit"
+    }
+  },
+  "N06": {
+    "ability": "SYMBIONT",
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "N07": {
+    "ability": "FUR_BED",
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "N08": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "N09": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "adapt",
+      "DARKNESS": "fit"
+    }
+  },
+  "N10": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "N11": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "adapt",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "N12": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "N13": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "N14": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "N15": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "adapt",
+      "DARKNESS": "fit"
+    }
+  },
+  "N16": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "N17": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "N18": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "adapt",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "N19": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  },
+  "N20": {
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "adapt",
+      "DARKNESS": "fit"
+    }
+  },
+  "B00": {
+    "ability": "BOMBARDIER",
+    "hosts": {
+      "ETHER": "fit",
+      "FIRE": "fit",
+      "WATER": "fit",
+      "EARTH": "fit",
+      "ICE": "fit",
+      "LIGHTNING": "fit",
+      "DARKNESS": "fit"
+    }
+  }
+}

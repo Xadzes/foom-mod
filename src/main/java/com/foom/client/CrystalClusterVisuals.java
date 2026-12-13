@@ -37,10 +37,11 @@ public final class CrystalClusterVisuals {
             particleTick = tick;
             particlesThisTick = 0;
         }
-        if (particlesThisTick >= PARTICLES_PER_TICK) return;
+        if (effects == CrystalClusterEffects.WATER || particlesThisTick >= PARTICLES_PER_TICK) return;
         var particle = effects.sampleParticle(random);
         if (particle == null) return;
         particlesThisTick++;
+        MineralAccents.offer(level, pos, effects);
         double reach = 0.28 + random.nextDouble() * 0.24;
         level.addParticle(particle, x + growth.getStepX() * reach + jitter(random, 0.38),
                 y + growth.getStepY() * reach + jitter(random, 0.22),

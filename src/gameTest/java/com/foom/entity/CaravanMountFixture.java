@@ -17,7 +17,7 @@ public final class CaravanMountFixture {
         return CaterpillarTargets.turretHostile(mount, target);
     }
     public static void standardize(Caterpillar mount) {
-        mount.setGenome(CaterpillarGenome.LEGACY);
+        mount.setGenome(CaterpillarGenome.DEFAULT);
         mount.setSegmentCounts(3, 3);
         mount.setHealth(mount.getMaxHealth());
     }

@@ -36,7 +36,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-@GameTestHolder(Foom.MOD_ID)
+@GameTestHolder("foom_equipment")
 @PrefixGameTestTemplate(false)
 public final class ElementalTurretChecks {
     private static final String TEMPLATE = "caterpillar_check";
@@ -322,7 +322,7 @@ public final class ElementalTurretChecks {
         Caterpillar foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
         foom.setNoAi(true);
         foom.setNoGravity(true);
-        foom.setGenome(CaterpillarGenome.LEGACY);
+        foom.setGenome(CaterpillarGenome.DEFAULT);
         foom.yBodyRot = foom.yBodyRotO = 0;
         Player owner = player(helper);
         owner.setPos(foom.position());

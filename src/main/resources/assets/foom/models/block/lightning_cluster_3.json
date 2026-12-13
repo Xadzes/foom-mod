@@ -1,0 +1,16 @@
+{
+  "loader": "neoforge:obj",
+  "model": "foom:models/block/lightning_cluster_3.obj",
+  "automatic_culling": false,
+  "flip_v": true,
+  "emissive_ambient": true,
+  "render_type": "minecraft:cutout",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "foom:block/lightning_cluster/rock_base",
+    "crystal_base": "foom:block/lightning_cluster/crystal_base",
+    "rock_base": "foom:block/lightning_cluster/rock_base",
+    "crystal_emissive": "foom:block/lightning_cluster/crystal_emissive",
+    "rock_emissive": "foom:block/lightning_cluster/rock_emissive"
+  }
+}

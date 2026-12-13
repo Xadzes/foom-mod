@@ -84,7 +84,7 @@ final class CaterpillarStamina {
                 loadPercent = mount.equipment().sprintLoadPercent();
                 nextLoadCheck = now + 10;
             }
-            int drain = CaterpillarStats.sprintDrainPerSecond(mount.genome().form()) * SCALE / 20;
+            int drain = CaterpillarStats.sprintDrainPerSecond(mount.genome()) * SCALE / 20;
             spend(level, drain * loadPercent / 100);
             sprinting = !exhausted;
             if (sprinting && walking && (now + mount.getId()) % 5 == 0) dust(level);

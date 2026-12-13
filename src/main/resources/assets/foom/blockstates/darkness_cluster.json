@@ -1,0 +1,15 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "foom:block/darkness_cluster"
+      },
+      {
+        "model": "foom:block/darkness_cluster_2"
+      },
+      {
+        "model": "foom:block/darkness_cluster_3"
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "foom:block/lightning_crystal_slab"
+    },
+    "type=double": {
+      "model": "foom:block/lightning_crystal_bricks"
+    },
+    "type=top": {
+      "model": "foom:block/lightning_crystal_slab_top"
+    }
+  }
+}

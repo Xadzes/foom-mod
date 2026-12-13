@@ -146,7 +146,7 @@ test('turret bake accepts an edited pivot and protects the last valid result if 
     const marker = project.groups.find(group => group.name === 'muzzle_left');
     marker.origin[2] -= 0.25;
     fs.writeFileSync(local, JSON.stringify(project));
-    const run = () => spawnSync(process.execPath, ['blockbench/tools/turret.mjs'], {cwd: dir, encoding: 'utf8'});
+    const run = () => spawnSync(process.execPath, ['blockbench/tools/turret.mjs', '--model=turret'], {cwd: dir, encoding: 'utf8'});
     const imported = run();
     assert.equal(imported.status, 0, imported.stderr);
     const baked = path.join(dir, 'src/main/resources/assets/foom/anatomy/turret.json');

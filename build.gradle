@@ -35,6 +35,16 @@ sourceSets {
     }
 }
 
+tasks.named('processGameTestResources', ProcessResources) {
+    from('src/gameTest/resources/data/foom/structure/caterpillar_check.nbt') {
+        into 'data/foom_genetics/structure'
+    }
+    from('src/gameTest/resources/data/foom/structure') {
+        include 'caterpillar_check.nbt', 'elemental_turret_range.nbt', 'dance_floor.nbt'
+        into 'data/foom_equipment/structure'
+    }
+}
+
 // Load the test sources alongside FOOM only on the GameTest server.
 def gameTestMod = container(net.neoforged.moddevgradle.dsl.ModModel).create(mod_id) {
     sourceSet(sourceSets.main)
@@ -89,7 +99,7 @@ neoForge {
             gameDirectory = devRuns.map { it.dir(testDirectory) }
             loadedMods.set([gameTestMod])
             systemProperty 'neoforge.enabledGameTestNamespaces',
-                    providers.gradleProperty('gameTestNamespaces').getOrElse("${project.mod_id},foom_earth")
+                    providers.gradleProperty('gameTestNamespaces').getOrElse("${project.mod_id},foom_earth,foom_genetics,foom_equipment")
         }
 
         clusterSurvey {
@@ -221,6 +231,17 @@ idea {
 
 // Blockbench tools use the same Minecraft classes as the renderer, outside the shipped mod.
 sourceSets {
+    galleryTools {
+        java.srcDir "blockbench/tools/checks/gallery"
+        resources.srcDir 'blockbench/tools/checks/gallery-resources'
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+    mineralTools {
+        java.srcDir "blockbench/tools/checks/minerals"
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
     modelTools {
         java.srcDir 'blockbench/tools/java'
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
@@ -256,19 +277,85 @@ tasks.register('checkFoomModelImport', Exec) {
             'blockbench/tools/art.test.mjs'
 }
 
+tasks.register('checkFoomElementalBake', Exec) {
+    commandLine 'node', 'blockbench/tools/bake-elemental.mjs', '--check'
+}
+
+tasks.register('checkFoomPolygonBake', Exec) {
+    dependsOn 'checkFoomElementalBake'
+    commandLine 'node', '--test', 'blockbench/tools/polygon-export.test.mjs'
+}
+
+// Package full elemental exports alongside the existing modular anatomy.
+tasks.named('processResources', ProcessResources) {
+    from('blockbench/elemental_b21_v4/export') {
+        include 'foom_*.json'
+        into 'assets/foom/anatomy/polygon'
+    }
+    from('blockbench/elemental_b21_v4') {
+        include 'foom_*.png'
+        into 'assets/foom/textures/entity/polygon'
+    }
+}
+
+tasks.named('jar', Jar) {
+    archiveClassifier = providers.gradleProperty('foomJarClassifier').orElse('')
+}
+
+def polygonCheckClasses = tasks.register('compileFoomPolygonCheck', JavaCompile) {
+    dependsOn classes
+    source file('blockbench/tools/checks/java/com/foom/client/PolygonModelCheck.java')
+    classpath = sourceSets.main.output + sourceSets.main.compileClasspath
+    destinationDirectory = layout.buildDirectory.dir('classes/java/polygonCheck')
+}
+
+tasks.register('checkFoomPolygonRuntime', JavaExec) {
+    classpath = files(polygonCheckClasses) + sourceSets.main.runtimeClasspath
+    mainClass = 'com.foom.client.PolygonModelCheck'
+    args tasks.named('jar').flatMap { it.archiveFile }.get().asFile
+    dependsOn tasks.named('jar')
+}
+
 // Builds consume the last checked bake. Artist imports publish source resources only after validation.
 
+def galleryProbeMod = container(net.neoforged.moddevgradle.dsl.ModModel).create(mod_id) {
+    sourceSet(sourceSets.main)
+    sourceSet(sourceSets.galleryTools)
+}
+def mineralProbeMod = container(net.neoforged.moddevgradle.dsl.ModModel).create(mod_id) {
+    sourceSet(sourceSets.main)
+    sourceSet(sourceSets.mineralTools)
+}
 def modelProbeMod = container(net.neoforged.moddevgradle.dsl.ModModel).create(mod_id) {
     sourceSet(sourceSets.main)
     sourceSet(sourceSets.modelTools)
 }
 neoForge.runs {
+    mineralClient {
+        client()
+        gameDirectory = devRuns.map { it.dir("cr200-client") }
+        loadedMods.set([mineralProbeMod])
+        systemProperty "foom.mineralClient", "true"
+        programArguments.addAll "--width", "1600", "--height", "720"
+    }
+
     crystalEffectsClient {
         client()
         gameDirectory = devRuns.map { it.dir('crystal-effects-client') }
         loadedMods.set([modelProbeMod])
         systemProperty 'foom.crystalEffectsClient', 'true'
         programArguments.addAll '--width', '960', '--height', '540'
+    }
+
+    elementalGallery {
+        client()
+        def mutations = providers.gradleProperty('mutationGallery').isPresent()
+        gameDirectory = devRuns.map { it.dir(mutations ? 'mutation-gallery-v4' : 'v4-gallery') }
+        systemProperty 'foom.mutationGallery', mutations.toString()
+        loadedMods.set([galleryProbeMod])
+        systemProperty 'foom.v4Gallery', 'true'
+        programArguments.addAll '--mixin.config', 'foom.gallery.mixins.json'
+        programArguments.addAll '--width', '1280', '--height', '720'
     }
 
     elementalEquipmentClient {

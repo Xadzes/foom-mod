@@ -28,12 +28,11 @@ final class CaterpillarDefinitions {
     }
 
     static Map<String, Organ> organs(JsonArray entries) {
-        var bits = new HashSet<Integer>();
         return index("organs", entries, (id, row) -> {
-            int bit = number(row, "legacy_bit", -1, 0, 31);
-            if (bit >= 0 && !bits.add(bit)) throw new IllegalArgumentException("Duplicate legacy bit " + bit);
-            return new Organ(id, CaterpillarAbility.valueOf(row.get("ability").getAsString()),
-                    number(row, "weight", 0, 0, 1000), bit < 0 ? 0 : 1 << bit);
+            int weight = number(row, "weight", 0, 0, 1000);
+            return new Organ(id, CaterpillarAbility.valueOf(row.get("ability").getAsString()), weight,
+                    references(row, "excludes", CaterpillarAbility::valueOf),
+                    weight > 0 || row.has("slot") && row.get("slot").getAsBoolean());
         });
     }
 

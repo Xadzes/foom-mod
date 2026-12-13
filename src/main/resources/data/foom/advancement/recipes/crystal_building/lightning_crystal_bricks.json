@@ -1,0 +1,28 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_material": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "foom:lightning_crystal_bricks"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_material"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "foom:lightning_crystal_slab",
+      "foom:lightning_crystal_stairs",
+      "foom:lightning_crystal_slab_from_stonecutting",
+      "foom:lightning_crystal_stairs_from_stonecutting"
+    ]
+  }
+}

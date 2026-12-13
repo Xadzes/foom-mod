@@ -1,0 +1,170 @@
+{
+  "base": 2136,
+  "preview": 2324,
+  "organs": 412,
+  "parts": {
+    "fire_cheek_vent_left": {
+      "triangles": 44,
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "category": "cheek_vents",
+      "operation": "add"
+    },
+    "fire_cheek_vent_right": {
+      "triangles": 44,
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "category": "cheek_vents",
+      "operation": "add"
+    },
+    "segment_01_fire_crest": {
+      "triangles": 20,
+      "pivot": [
+        0.0,
+        0.452,
+        -9.775
+      ],
+      "category": "dorsal_crest",
+      "operation": "add"
+    },
+    "segment_02_fire_crest": {
+      "triangles": 20,
+      "pivot": [
+        0.0,
+        0.271,
+        -15.8
+      ],
+      "category": "dorsal_crest",
+      "operation": "add"
+    },
+    "segment_03_fire_crest": {
+      "triangles": 20,
+      "pivot": [
+        0.0,
+        -0.1075,
+        -21.475
+      ],
+      "category": "dorsal_crest",
+      "operation": "add"
+    },
+    "antenna_left_main": {
+      "triangles": 28,
+      "pivot": [
+        2.9,
+        4.7,
+        1.9
+      ],
+      "category": "antennae",
+      "operation": "replace"
+    },
+    "tip_left": {
+      "triangles": 44,
+      "pivot": [
+        2.9,
+        4.7,
+        1.9
+      ],
+      "category": "antennae",
+      "operation": "replace"
+    },
+    "antenna_right_main": {
+      "triangles": 28,
+      "pivot": [
+        -2.9,
+        4.7,
+        1.9
+      ],
+      "category": "antennae",
+      "operation": "replace"
+    },
+    "tip_right": {
+      "triangles": 44,
+      "pivot": [
+        -2.9,
+        4.7,
+        1.9
+      ],
+      "category": "antennae",
+      "operation": "replace"
+    },
+    "segment_01_leg_left": {
+      "triangles": 20,
+      "pivot": [
+        4.77154,
+        -2.5273,
+        -9.9237
+      ],
+      "category": "flippers",
+      "operation": "replace"
+    },
+    "segment_01_leg_right": {
+      "triangles": 20,
+      "pivot": [
+        -4.77154,
+        -2.5273,
+        -9.9237
+      ],
+      "category": "flippers",
+      "operation": "replace"
+    },
+    "segment_02_leg_left": {
+      "triangles": 20,
+      "pivot": [
+        4.44828,
+        -2.71119,
+        -16.01551
+      ],
+      "category": "flippers",
+      "operation": "replace"
+    },
+    "segment_02_leg_right": {
+      "triangles": 20,
+      "pivot": [
+        -4.44828,
+        -2.71119,
+        -16.01551
+      ],
+      "category": "flippers",
+      "operation": "replace"
+    },
+    "segment_03_leg_left": {
+      "triangles": 20,
+      "pivot": [
+        3.78302,
+        -2.822,
+        -21.575
+      ],
+      "category": "flippers",
+      "operation": "replace"
+    },
+    "segment_03_leg_right": {
+      "triangles": 20,
+      "pivot": [
+        -3.78302,
+        -2.822,
+        -21.575
+      ],
+      "category": "flippers",
+      "operation": "replace"
+    }
+  },
+  "axis": "Blockbench +Y up, +Z forward; units 16/block",
+  "selection": "genome.element() == CaterpillarElement.FIRE",
+  "notes": [
+    "Preview textures are illustrative red palette only; do not override genetic palettes globally.",
+    "Use existing leg and antenna pivots/motion. Suppress fire replacements if a mutation replaces the corresponding part.",
+    "Crest per segment, hide or adjust if top equipment intersects.",
+    "Use separate organ texture; emissive mask not wired into runtime.",
+    "No Java patch or resource pack provided.",
+    "Cheek vents centered directly under eyes, z=3.2, y=-2.7.",
+    "Crest top cap reuses cheek grille UV and matching emissive mask; triangle count unchanged.",
+    "Check cheek vent clearance during animated jaw opening."
+  ],
+  "version": "fire_anatomy_v2"
+}

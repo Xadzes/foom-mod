@@ -18,7 +18,7 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-@GameTestHolder(Foom.MOD_ID)
+@GameTestHolder("foom_equipment")
 @PrefixGameTestTemplate(false)
 public final class CaterpillarSaddleChecks {
     @GameTest(template = "caterpillar_check")

@@ -20,14 +20,14 @@ import net.neoforged.neoforge.common.NeoForgeMod;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-@GameTestHolder(Foom.MOD_ID)
+@GameTestHolder(CaterpillarGeneticsChecks.NAMESPACE)
 @PrefixGameTestTemplate(false)
 public final class CaterpillarAbilityChecks {
     private static final String TEMPLATE = "caterpillar_check";
 
     @GameTest(template = TEMPLATE)
     public static void scannerIsOwnedFilteredAndPersistent(GameTestHelper helper) {
-        var mount = foom(helper, 2, 1, 4, Form.LAND, Organ.SCANNER.bit());
+        var mount = foom(helper, 2, 1, 4, Form.LAND, Organ.SCANNER);
         var owner = rider(helper, mount);
         var stranger = helper.makeMockPlayer(GameType.SURVIVAL);
         var enemy = helper.spawn(EntityType.ZOMBIE, 6, 1, 4);
@@ -51,9 +51,9 @@ public final class CaterpillarAbilityChecks {
 
     @GameTest(template = TEMPLATE, timeoutTicks = 235)
     public static void symbiontHealsOnlyFoomsAlliedToItsOwner(GameTestHelper helper) {
-        var healer = foom(helper, 3, 1, 3, Form.LAND, Organ.SYMBIONT.bit());
-        var ally = foom(helper, 6, 1, 3, Form.LAND, Organ.SYMBIONT.bit());
-        var foreign = foom(helper, 3, 1, 7, Form.LAND, 0);
+        var healer = foom(helper, 3, 1, 3, Form.LAND, Organ.SYMBIONT);
+        var ally = foom(helper, 6, 1, 3, Form.LAND, Organ.SYMBIONT);
+        var foreign = foom(helper, 3, 1, 7, Form.LAND, null);
         var owner = helper.makeMockPlayer(GameType.SURVIVAL);
         var stranger = helper.makeMockPlayer(GameType.SURVIVAL);
         healer.tame(owner);
@@ -84,7 +84,7 @@ public final class CaterpillarAbilityChecks {
                 for (int y = 1; y <= 5; y++) helper.setBlock(x, y, z, Blocks.WATER);
             }
         }
-        var mount = foom(helper, 4, 2, 4, Form.AQUATIC, 0);
+        var mount = foom(helper, 4, 2, 4, Form.AQUATIC, null);
         var owner = rider(helper, mount);
         mount.setAirSupply(2);
         owner.setAirSupply(78);
@@ -109,7 +109,7 @@ public final class CaterpillarAbilityChecks {
 
     @GameTest(template = TEMPLATE)
     public static void aquaticFoomCanDiveWithoutLosingWaterWalkers(GameTestHelper helper) {
-        var mount = foom(helper, 4, 2, 4, Form.AQUATIC, 0);
+        var mount = foom(helper, 4, 2, 4, Form.AQUATIC, null);
         var owner = rider(helper, mount);
         var address = new com.foom.equipment.EquipmentLayout.Address(0, com.foom.equipment.EquipmentLayout.Point.LEFT);
         helper.assertTrue(mount.equipment().install(owner, address, new ItemStack(com.foom.economy.FoomEconomy.WATER_WALKERS.get())),
@@ -130,7 +130,7 @@ public final class CaterpillarAbilityChecks {
                 for (int y = 1; y <= 4; y++) helper.setBlock(x, y, z, Blocks.WATER);
             }
         }
-        var mount = foom(helper, 2, 2, 4, Form.AQUATIC, 0);
+        var mount = foom(helper, 2, 2, 4, Form.AQUATIC, null);
         helper.runAfterDelay(3, () -> {
             helper.assertTrue(mount.isInWater(), "Foom did not enter the test pool");
             mount.setNoAi(false);
@@ -181,10 +181,11 @@ public final class CaterpillarAbilityChecks {
 
     @GameTest(template = TEMPLATE, timeoutTicks = 235)
     public static void clawsHitInFrontAndRespectCooldown(GameTestHelper helper) {
-        var mount = foom(helper, 4, 1, 4, Form.LAND, Organ.FRONT_CLAWS.bit());
+        var mount = foom(helper, 4, 1, 4, Form.LAND, Organ.FRONT_CLAWS);
         var owner = rider(helper, mount);
-        var enemy = helper.spawn(EntityType.ZOMBIE, 4, 1, 6);
-        var rear = helper.spawn(EntityType.ZOMBIE, 4, 1, 2);
+        // Husks retain zombie hit points without taking independent damage from daylight.
+        var enemy = helper.spawn(EntityType.HUSK, 4, 1, 6);
+        var rear = helper.spawn(EntityType.HUSK, 4, 1, 2);
         enemy.setNoAi(true);
         rear.setNoAi(true);
         owner.setYRot(0);
@@ -204,7 +205,7 @@ public final class CaterpillarAbilityChecks {
 
     @GameTest(template = TEMPLATE)
     public static void electricalRetaliationFiltersAttackersAndHasCooldown(GameTestHelper helper) {
-        var mount = foom(helper, 4, 1, 4, Form.LAND, Organ.ELECTRIC_SPINES.bit());
+        var mount = foom(helper, 4, 1, 4, Form.LAND, Organ.ELECTRIC_SPINES);
         var owner = rider(helper, mount);
         var enemy = helper.spawn(EntityType.ZOMBIE, 4, 1, 7);
         enemy.setNoAi(true);
@@ -229,7 +230,7 @@ public final class CaterpillarAbilityChecks {
                 for (int y = 1; y <= 3; y++) helper.setBlock(x, y, z, Blocks.WATER);
             }
         }
-        var mount = foom(helper, 4, 1, 4, Form.AQUATIC, Organ.ELECTRIC_SPINES.bit());
+        var mount = foom(helper, 4, 1, 4, Form.AQUATIC, Organ.ELECTRIC_SPINES);
         var attacker = helper.spawn(EntityType.HUSK, 7, 1, 4);
         var enemies = java.util.List.of(attacker, helper.spawn(EntityType.HUSK, 4, 1, 6),
                 helper.spawn(EntityType.HUSK, 4, 1, 2), helper.spawn(EntityType.HUSK, 2, 1, 4));
@@ -248,7 +249,7 @@ public final class CaterpillarAbilityChecks {
 
     @GameTest(template = TEMPLATE, timeoutTicks = 50)
     public static void bombHitsAndSpareAlliesAndBlocks(GameTestHelper helper) {
-        var mount = foom(helper, 2, 1, 4, Form.LAND, Organ.BOMBARDIER.bit());
+        var mount = foom(helper, 2, 1, 4, Form.BOMBARDIER, null);
         var owner = rider(helper, mount);
         var enemy = helper.spawn(EntityType.COW, 5, 1, 3);
         var direct = helper.spawn(EntityType.HUSK, 5, 1, 4);
@@ -273,7 +274,7 @@ public final class CaterpillarAbilityChecks {
 
     @GameTest(template = TEMPLATE)
     public static void bombardierTamingChanceIgnoresSegmentCount(GameTestHelper helper) {
-        var mount = foom(helper, 3, 1, 4, Form.LAND, Organ.BOMBARDIER.bit());
+        var mount = foom(helper, 3, 1, 4, Form.BOMBARDIER, null);
         for (int segments = 3; segments <= 5; segments++) {
             mount.setSegmentCounts(segments, segments);
             helper.assertTrue(CaterpillarTaming.requiredTier(mount) == 3, "Bombardier accepted a lower crystal tier");
@@ -289,7 +290,7 @@ public final class CaterpillarAbilityChecks {
 
     @GameTest(template = TEMPLATE)
     public static void glowingAntennaeDoNotLeaveWorldBlocks(GameTestHelper helper) {
-        var mount = foom(helper, 4, 1, 4, Form.LAND, Organ.GLOW_TIPS.bit());
+        var mount = foom(helper, 4, 1, 4, Form.LAND, Organ.GLOW_TIPS);
         helper.runAfterDelay(35, () -> {
             mount.discard();
             for (int x = 2; x <= 6; x++) {
@@ -303,7 +304,7 @@ public final class CaterpillarAbilityChecks {
 
     @GameTest(template = TEMPLATE)
     public static void diggingRequiresOptInAndRespectsGriefing(GameTestHelper helper) {
-        var mount = foom(helper, 4, 1, 4, Form.LAND, Organ.DIGGING_JAWS.bit());
+        var mount = foom(helper, 4, 1, 4, Form.LAND, Organ.DIGGING_JAWS);
         // Keep the fixture outside the POI radius of villages and neighboring GameTests.
         mount.setPos(mount.position().add(0, 80, 0));
         var owner = rider(helper, mount);
@@ -346,7 +347,7 @@ public final class CaterpillarAbilityChecks {
 
     @GameTest(template = TEMPLATE, timeoutTicks = 145)
     public static void camouflageAffectsHostileTargetingAndRevealsOnDamage(GameTestHelper helper) {
-        var mount = foom(helper, 3, 1, 4, Form.LAND, Organ.CAMOUFLAGE.bit());
+        var mount = foom(helper, 3, 1, 4, Form.LAND, Organ.CAMOUFLAGE);
         var enemy = helper.spawn(Foom.CRYSTALLIX.get(), 7, 1, 4);
         enemy.setNoAi(true);
         var conditions = net.minecraft.world.entity.ai.targeting.TargetingConditions.forCombat().range(6);
@@ -366,7 +367,7 @@ public final class CaterpillarAbilityChecks {
         for (int x = 2; x <= 7; x++) {
             for (int z = 2; z <= 7; z++) helper.setBlock(x, 0, z, Blocks.STONE);
         }
-        var mount = foom(helper, 4, 1, 4, Form.LAND, Organ.SPRING_LEGS.bit());
+        var mount = foom(helper, 4, 1, 4, Form.LAND, Organ.SPRING_LEGS);
         var owner = rider(helper, mount);
         var enemy = helper.spawn(EntityType.HUSK, 4, 1, 5);
         enemy.setNoAi(true);
@@ -400,7 +401,7 @@ public final class CaterpillarAbilityChecks {
 
     @GameTest(template = TEMPLATE)
     public static void flyingFoomHasThreeSegmentsAndRefusesHeavyCargo(GameTestHelper helper) {
-        var mount = foom(helper, 4, 1, 4, Form.FLYING, 0);
+        var mount = foom(helper, 4, 1, 4, Form.FLYING, null);
         var owner = rider(helper, mount);
         var top = new com.foom.equipment.EquipmentLayout.Address(0, com.foom.equipment.EquipmentLayout.Point.TOP);
         helper.assertTrue(mount.getSegmentCount() == 3 && CaterpillarFlight.eligible(mount)
@@ -417,7 +418,7 @@ public final class CaterpillarAbilityChecks {
         for (int x = 2; x <= 6; x++) {
             for (int z = 2; z <= 6; z++) helper.setBlock(x, 0, z, Blocks.STONE);
         }
-        var mount = foom(helper, 4, 1, 4, Form.FLYING, 0);
+        var mount = foom(helper, 4, 1, 4, Form.FLYING, null);
         double start = mount.getY();
         float health = mount.getHealth();
         mount.setAutonomousFlightInput(new Vec3(0, 0.23, 0));
@@ -436,7 +437,7 @@ public final class CaterpillarAbilityChecks {
 
     @GameTest(template = TEMPLATE)
     public static void temperamentPersistsAndDangerInterruptsHabits(GameTestHelper helper) {
-        var mount = foom(helper, 4, 1, 4, Form.LAND, 0);
+        var mount = foom(helper, 4, 1, 4, Form.LAND, null);
         mount.setTemperament(CaterpillarHabits.Temperament.PLAYFUL);
         var copy = Foom.CATERPILLAR.get().create(helper.getLevel());
         copy.load(mount.saveWithoutId(new CompoundTag()));
@@ -451,9 +452,10 @@ public final class CaterpillarAbilityChecks {
         helper.succeed();
     }
 
-    private static Caterpillar foom(GameTestHelper helper, int x, int y, int z, Form form, int organs) {
+    private static Caterpillar foom(GameTestHelper helper, int x, int y, int z, Form form, Organ organ) {
         var mount = helper.spawn(Foom.CATERPILLAR.get(), x, y, z);
-        mount.setGenome(new CaterpillarGenome(Body.STANDARD, form, organs, 1));
+        mount.setGenome(form == Form.FLYING ? CaterpillarGeneticsChecks.ascended(null)
+                : new CaterpillarGenome(Body.STANDARD, form, organ, 1));
         mount.setSegmentCounts(3, 3);
         mount.setNoAi(true);
         mount.setNoGravity(true);

@@ -41,7 +41,7 @@ final class CaterpillarMovement {
 
     float riddenSpeed(Player rider) {
         return (float) caterpillar.getAttributeValue(Attributes.MOVEMENT_SPEED)
-                * (caterpillar.staminaState().canSprint(rider) ? CaterpillarStats.sprintMultiplier(caterpillar.genome().form()) : 1);
+                * (caterpillar.staminaState().canSprint(rider) ? CaterpillarStats.sprintMultiplier(caterpillar.genome()) : 1);
     }
 
     Vec3 npcInput(@Nullable Vec3 waypoint) {

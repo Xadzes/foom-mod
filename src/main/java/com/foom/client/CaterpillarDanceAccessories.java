@@ -62,6 +62,40 @@ final class CaterpillarDanceAccessories {
         poses.popPose();
     }
 
+    void polygonHat(PoseStack poses, boolean saddled, VertexConsumer output, int light, int overlay) {
+        float unit = PolygonSocket.UNIT;
+        poses.pushPose();
+        PolygonSocket.HEAD_TOP.translate(poses, 1);
+        // The rear cap clears the antennae. With a saddle on that cap, tilt the brim over the brow.
+        if (saddled) {
+            poses.translate(0, -0.15F * unit, 2.45F * unit);
+            poses.mulPose(Axis.XP.rotationDegrees(9));
+        } else {
+            poses.translate(0, 0, -4.85F * unit);
+        }
+        poses.scale(0.71F, 0.79F, saddled ? 0.49F : 0.56F);
+        fedora.render(poses, output, light, overlay);
+        poses.popPose();
+    }
+
+    void polygonGlasses(PoseStack poses, VertexConsumer output, int light, int overlay) {
+        float unit = PolygonSocket.UNIT;
+        for (int side : new int[]{-1, 1}) {
+            poses.pushPose();
+            PolygonSocket.EYES.translate(poses, side);
+            poses.translate(side * 1.75F * unit, 0, 1.75F * unit);
+            poses.mulPose(Axis.YP.rotationDegrees(side * 45));
+            poses.scale(0.71F, 0.79F, 0.69F);
+            glasses.getChild(side < 0 ? "left_lens" : "right_lens").render(poses, output, light, overlay);
+            poses.popPose();
+        }
+        poses.pushPose();
+        poses.translate(0, 9.5F * unit, 8.85F * unit);
+        poses.scale(0.78F, 0.79F, 0.69F);
+        glasses.getChild("bridge").render(poses, output, light, overlay);
+        poses.popPose();
+    }
+
     static boolean showsCigarette(Caterpillar foom, float partialTick) {
         var dance = foom.dancePose();
         if (dance.kind() != DanceKind.DISCO || dance.amount(foom, partialTick) < 0.98F) return false;
@@ -83,6 +117,18 @@ final class CaterpillarDanceAccessories {
                    int light, int overlay, Smoke smoke) {
         Vec3 mouth = guardian ? new Vec3(-3.25 / 16, 5.05 / 16, 11.05 / 16)
                 : LandGeometry.anchor(head, "mouth_anchor").add(-2.05 / 16, -0.27 / 16, (bombardier ? 4.2 : 2.1) / 16);
+        renderCigarette(poses, mouth, out, light, overlay, smoke);
+    }
+
+    void polygonCigarette(PoseStack poses, boolean bombardier, VertexConsumer out, int light, int overlay, Smoke smoke) {
+        var muzzle = PolygonSocket.MUZZLE;
+        float unit = PolygonSocket.UNIT;
+        var mouth = new Vec3((bombardier ? -1.72F : -1.45F) * unit, (muzzle.y - 0.22F) * unit,
+                (muzzle.z + (bombardier ? 2.28F : 0.28F)) * unit);
+        renderCigarette(poses, mouth, out, light, overlay, smoke);
+    }
+
+    private void renderCigarette(PoseStack poses, Vec3 mouth, VertexConsumer out, int light, int overlay, Smoke smoke) {
         poses.pushPose();
         poses.translate(mouth.x, mouth.y, mouth.z);
         poses.mulPose(Axis.YP.rotationDegrees(-59));

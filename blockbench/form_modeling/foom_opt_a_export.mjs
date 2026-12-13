@@ -1,0 +1,40 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+// Run from the FOOM repository root. No tracked files are modified.
+const root = path.resolve(process.argv[2] || process.cwd());
+const bb = path.join(root, 'blockbench');
+const catalog = JSON.parse(fs.readFileSync(path.join(bb, 'studio-catalog.json'), 'utf8')).polygonAnatomy;
+if (!catalog || !catalog.modules?.foom_base_head) throw new Error('V2 polygonAnatomy catalog not found. Use FOOM 0.9.0.1.');
+const originalFile = path.join(bb, catalog.file);
+const candidateFile = path.join(path.dirname(originalFile), 'foom_full_v2_opt_a.bbmodel');
+const original = JSON.parse(fs.readFileSync(originalFile, 'utf8'));
+const candidate = JSON.parse(fs.readFileSync(candidateFile, 'utf8'));
+const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+if (!same(original.groups,candidate.groups) || !same(original.outliner,candidate.outliner) || !same(original.textures,candidate.textures))
+  throw new Error('Candidate does not match local V2 groups, hierarchy or textures. Stop; do not overwrite resources.');
+const { polygonResources } = await import(pathToFileURL(path.join(bb, 'tools', 'polygon-export.mjs')).href);
+const id='foom_base_head';
+const options={...catalog.modules[id],textureNames:catalog.textureNames,textureOverrides:catalog.textureOverrides};
+const a=polygonResources(original,originalFile,id,options);
+const b=polygonResources(candidate,candidateFile,id,options);
+const key=`anatomy/polygon/${id}.json`;
+const assets=path.join(root,'src','main','resources','assets','foom');
+const baseline=fs.readFileSync(path.join(assets,key));
+if (!baseline.equals(a.get(key))) throw new Error('Local baked head differs from the original source bake. Check checkout/version before continuing.');
+for(const [k,v] of a) if(k!==key && !v.equals(b.get(k))) throw new Error('Unexpected texture change: '+k);
+const A=JSON.parse(a.get(key));const B=JSON.parse(b.get(key));
+const count=p=>p.batches.reduce((n,x)=>n+x.indices.length/3,0)+p.children.reduce((n,x)=>n+count(x),0);
+const metadata=p=>({...p,batches:p.batches.map(x=>({texture:x.texture})),children:p.children.map(metadata)});
+if (!same(A.materials,B.materials)||!same(metadata(A.root),metadata(B.root))) throw new Error('Runtime material/part metadata changed.');
+if(count(A.root)!==3746||count(B.root)!==2510) throw new Error(`Unexpected triangle totals: ${count(A.root)} -> ${count(B.root)}`);
+const pack=path.join(root,'build','foom-opt-a-resourcepack');
+const dest=path.join(pack,'assets','foom',key);
+fs.mkdirSync(path.dirname(dest),{recursive:true});
+fs.writeFileSync(dest,b.get(key));
+fs.writeFileSync(path.join(pack,'pack.mcmeta'),JSON.stringify({pack:{pack_format:34,description:'FOOM 0.9.0.1 - Opt A head geometry benchmark'}},null,2)+'\n');
+console.log(`Head triangles: ${count(A.root)} -> ${count(B.root)}`);
+console.log('Full authored model: 5090 -> 3854 triangles.');
+console.log('Original resources unchanged.');
+console.log('Resource pack folder: '+pack);

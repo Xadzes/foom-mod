@@ -1,0 +1,15 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "foom:block/ice_cluster"
+      },
+      {
+        "model": "foom:block/ice_cluster_2"
+      },
+      {
+        "model": "foom:block/ice_cluster_3"
+      }
+    ]
+  }
+}

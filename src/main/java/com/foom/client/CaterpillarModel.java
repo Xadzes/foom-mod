@@ -181,8 +181,7 @@ final class CaterpillarModel {
                     CaterpillarMood mood, float antennaSway, float antennaPitch, boolean charged, CaterpillarMotion motion) {
         Palette palette = variant.headPalette();
         renderBody(poses, skin.get(), light, overlay, palette, "head_shell", palette.head(), "head_fur", "head_spots", traits, variant.eclipse());
-        boolean sprinter = genome.form().sprinter();
-        feet(poses, (sprinter ? details : skin).get(), light, overlay, palette.feet(), motion, -1, sprinter);
+        renderHeadFeet(poses, skin, details, light, overlay, palette, genome, motion);
         boolean eclipse = variant.eclipse();
         boolean bombardier = genome.supports(CaterpillarAbility.BOMBARDIER);
         int defaultIris = eclipse ? 0xFFE56A78 : bombardier ? 0xFFEB584C : palette.iris();
@@ -200,7 +199,21 @@ final class CaterpillarModel {
                     glowColor != 0 ? glowColor : palette.spots());
             poses.popPose();
         }
-        features.head(poses, details.get(), light, overlay, traits, eclipse ? 0xFF9FA9BD : palette.antennae(),
+        renderHeadTraits(poses, details.get(), light, overlay, variant, traits, antennaSway, antennaPitch, glowColor, charged);
+    }
+
+    void renderHeadFeet(PoseStack poses, Supplier<VertexConsumer> skin, Supplier<VertexConsumer> details,
+                        int light, int overlay, Palette palette, CaterpillarGenome genome, CaterpillarMotion motion) {
+        boolean sprinter = genome.sprinter();
+        feet(poses, (sprinter ? details : skin).get(), light, overlay, palette.feet(), motion, -1, sprinter);
+    }
+
+    void renderHeadTraits(PoseStack poses, VertexConsumer details, int light, int overlay,
+                          CaterpillarVariant variant, int traits, float antennaSway, float antennaPitch,
+                          int glowColor, boolean charged) {
+        Palette palette = variant.headPalette();
+        boolean eclipse = variant.eclipse();
+        features.head(poses, details, light, overlay, traits, eclipse ? 0xFF9FA9BD : palette.antennae(),
                 eclipse ? 0xFFE4ADC0 : palette.iris(), eclipse ? 0xFF9B93A6 : palette.fur(),
                 antennaSway, antennaPitch, glowColor, charged);
     }

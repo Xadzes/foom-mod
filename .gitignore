@@ -40,3 +40,5 @@ run/
 repo/
 !**/src/**/repo/
 /blockbench/backups/
+*.lnk
+/e backup-mutations-v5

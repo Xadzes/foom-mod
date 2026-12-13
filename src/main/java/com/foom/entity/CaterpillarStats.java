@@ -13,12 +13,12 @@ public record CaterpillarStats(double health, double land, double swim, double d
 
     public static CaterpillarStats of(CaterpillarGenome genome) {
         boolean large = genome.body() == CaterpillarGenome.Body.LARGE;
-        boolean sprint = genome.form().sprinter();
+        boolean sprint = genome.sprinter();
         boolean armor = genome.supports(CaterpillarAbility.ARMOR);
         double swim = 1 - (armor ? 0.15 : 0) + (genome.supports(CaterpillarAbility.FINS) ? 0.35 : 0);
         return new CaterpillarStats(1 + (large ? 0.10 : 0) + (armor ? 0.40 : 0) - (sprint ? 0.10 : 0),
                 1 - (large ? 0.05 : 0) - (armor ? 0.20 : 0) + (sprint ? 0.20 : 0),
-                genome.form() == CaterpillarGenome.Form.AQUATIC ? swim * 3 : swim,
+                genome.supports(CaterpillarAbility.FINS) ? swim * 3 : swim,
                 large ? 1.05 : 1);
     }
 
@@ -51,11 +51,11 @@ public record CaterpillarStats(double health, double land, double swim, double d
     public static double equippedFlightSpeed() { return 0.34; }
     public static double naturalFlightSpeed() { return 0.43; }
 
-    static float sprintMultiplier(CaterpillarGenome.Form form) {
-        return form.sprinter() ? 1.45F : 1.25F;
+    static float sprintMultiplier(CaterpillarGenome genome) {
+        return genome.sprinter() ? 1.45F : 1.25F;
     }
 
-    static int sprintDrainPerSecond(CaterpillarGenome.Form form) {
-        return form.sprinter() ? 3 : 5;
+    static int sprintDrainPerSecond(CaterpillarGenome genome) {
+        return genome.sprinter() ? 3 : 5;
     }
 }

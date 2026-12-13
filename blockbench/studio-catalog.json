@@ -13,6 +13,167 @@
     "foom_crystal": "equipment/weapons/foom_crystal.bbmodel",
     "small_magic_crystal": "equipment/weapons/small_magic_crystal.bbmodel"
   },
+  "polygonAnatomy": {
+    "file": "form_modeling/foom_full_v2.bbmodel",
+    "textureNames": [
+      "foom_base_head",
+      "foom_base_segment"
+    ],
+    "textureOverrides": {
+      "0": "foom_head_v10_paint.png",
+      "1": "foom_body_v2.png"
+    },
+    "modules": {
+      "foom_base_head": {
+        "group": "root/head",
+        "origin": [
+          0,
+          -9,
+          0
+        ],
+        "parts": {
+          "skull": {
+            "splitElements": true
+          },
+          "skull/mouth_inner": {
+            "motion": "mouth_inner"
+          },
+          "eye_left": {
+            "motion": "eye_left",
+            "splitElements": true
+          },
+          "eye_right": {
+            "motion": "eye_right",
+            "splitElements": true
+          },
+          "eye_left/eye_left_main": {
+            "motion": "lid_left"
+          },
+        "eye_left/iris_left": { "motion": "detail_left" },
+        "eye_left/pupil_left": { "motion": "detail_left" },
+        "eye_left/glint_left": { "motion": "detail_left" },
+          "eye_right/eye_right_main": {
+            "motion": "lid_right"
+          },
+        "eye_right/iris_right": { "motion": "detail_right" },
+        "eye_right/pupil_right": { "motion": "detail_right" },
+        "eye_right/glint_right": { "motion": "detail_right" },
+          "antenna_left": {
+            "motion": "antenna_left",
+            "splitElements": true
+          },
+          "antenna_right": {
+            "motion": "antenna_right",
+            "splitElements": true
+          },
+          "jaw": {
+            "motion": "jaw"
+          }
+        }
+      },
+      "foom_base_segment": {
+        "group": "root/body/segment_01",
+        "origin": [
+          0,
+          -7.9,
+          -9.775
+        ],
+        "moduleScale": [
+          0.8391123439667129,
+          1,
+          1.9248120300751879
+        ],
+        "splitElements": true,
+        "parts": {
+          "segment_01_leg_left": {
+            "motion": "leg_left"
+          },
+          "segment_01_leg_right": {
+            "motion": "leg_right"
+          }
+        }
+      },
+      "foom_base_segment_middle": {
+        "group": "root/body/segment_02",
+        "origin": [
+          0,
+          -7.9,
+          -15.8
+        ],
+        "moduleScale": [
+          0.8976261127596439,
+          1.044935262757045,
+          1.9692307692307693
+        ],
+        "splitElements": true,
+        "parts": {
+          "segment_02_leg_left": {
+            "motion": "leg_left"
+          },
+          "segment_02_leg_right": {
+            "motion": "leg_right"
+          }
+        }
+      },
+      "foom_base_segment_rear": {
+        "group": "root/body/segment_03",
+        "origin": [
+          0,
+          -7.9,
+          -21.475
+        ],
+        "moduleScale": [
+          1.0540069686411149,
+          1.1500419111483655,
+          2.1880341880341883
+        ],
+        "splitElements": true,
+        "parts": {
+          "segment_03_leg_left": {
+            "motion": "leg_left"
+          },
+          "segment_03_leg_right": {
+            "motion": "leg_right"
+          }
+        }
+      },
+      "foom_base_joint": {
+        "group": "root/body/segment_01",
+        "elements": [
+          "segment_01_shell",
+          "segment_01_belly"
+        ],
+        "origin": [
+          0,
+          0.65,
+          -9.775
+        ],
+        "moduleScale": [
+          0.64,
+          0.75,
+          0.45112781954887216
+        ]
+      },
+      "foom_base_tail": {
+        "group": "root/body/tail",
+        "origin": [
+          0,
+          -1.3525,
+          -24.4
+        ],
+          "parts": {
+          "": {
+            "motion": "tail",
+            "pivot": [
+              0,
+              -1.3525,
+              -24.4
+            ]
+          }
+        }
+      }
+    }
+  },
   "components": [
     {"id":"eyes", "file":"cosmetics/eyes/alternate.bbmodel", "tree":"face", "groups":"^(NARROW|OVAL|HOODED|ASYMMETRIC)$", "texture":"foom", "visible":["NARROW"]},
     {"id":"bombardier", "file":"phenotypes/bombardier_nozzle.bbmodel", "tree":"face", "groups":"^(throat|nozzle|nozzle_rim|ember)$", "texture":"foom"},

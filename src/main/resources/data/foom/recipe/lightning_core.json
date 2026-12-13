@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " C ",
+    "CIC"
+  ],
+  "key": {
+    "C": {
+      "item": "foom:lightning_crystal"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    }
+  },
+  "result": {
+    "id": "foom:lightning_core",
+    "count": 1
+  }
+}

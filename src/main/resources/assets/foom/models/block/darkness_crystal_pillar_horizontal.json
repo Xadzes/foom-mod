@@ -1,0 +1,203 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "#side",
+    "down": "#end",
+    "up": "#end",
+    "north": "#side",
+    "east": "#side",
+    "south": "#side",
+    "west": "#side",
+    "side": "foom:block/crystal_building/darkness/pillar_side",
+    "end": "foom:block/crystal_building/darkness/pillar_top",
+    "glow_pillar_top": "foom:block/crystal_building/darkness/pillar_top_emissive",
+    "glow_pillar_side": "foom:block/crystal_building/darkness/pillar_side_emissive"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "down": {
+          "texture": "#down",
+          "cullface": "down"
+        },
+        "up": {
+          "texture": "#up",
+          "rotation": 180,
+          "cullface": "up"
+        },
+        "north": {
+          "texture": "#north",
+          "cullface": "north"
+        },
+        "south": {
+          "texture": "#south",
+          "cullface": "south"
+        },
+        "west": {
+          "texture": "#west",
+          "cullface": "west"
+        },
+        "east": {
+          "texture": "#east",
+          "cullface": "east"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        -0.00390625,
+        0
+      ],
+      "to": [
+        16,
+        -0.00390625,
+        16
+      ],
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15,
+        "ambient_occlusion": false
+      },
+      "faces": {
+        "down": {
+          "texture": "#glow_pillar_top",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        16.00390625,
+        0
+      ],
+      "to": [
+        16,
+        16.00390625,
+        16
+      ],
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15,
+        "ambient_occlusion": false
+      },
+      "faces": {
+        "up": {
+          "texture": "#glow_pillar_top",
+          "rotation": 180,
+          "cullface": "up"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0,
+        -0.00390625
+      ],
+      "to": [
+        16,
+        16,
+        -0.00390625
+      ],
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15,
+        "ambient_occlusion": false
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow_pillar_side",
+          "cullface": "north"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0,
+        16.00390625
+      ],
+      "to": [
+        16,
+        16,
+        16.00390625
+      ],
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15,
+        "ambient_occlusion": false
+      },
+      "faces": {
+        "south": {
+          "texture": "#glow_pillar_side",
+          "cullface": "south"
+        }
+      }
+    },
+    {
+      "from": [
+        -0.00390625,
+        0,
+        0
+      ],
+      "to": [
+        -0.00390625,
+        16,
+        16
+      ],
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15,
+        "ambient_occlusion": false
+      },
+      "faces": {
+        "west": {
+          "texture": "#glow_pillar_side",
+          "cullface": "west"
+        }
+      }
+    },
+    {
+      "from": [
+        16.00390625,
+        0,
+        0
+      ],
+      "to": [
+        16.00390625,
+        16,
+        16
+      ],
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15,
+        "ambient_occlusion": false
+      },
+      "faces": {
+        "east": {
+          "texture": "#glow_pillar_side",
+          "cullface": "east"
+        }
+      }
+    }
+  ]
+}

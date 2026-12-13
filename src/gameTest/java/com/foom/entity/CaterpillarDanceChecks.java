@@ -20,7 +20,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-@GameTestHolder(Foom.MOD_ID)
+@GameTestHolder("foom_equipment")
 @PrefixGameTestTemplate(false)
 public final class CaterpillarDanceChecks {
     private static final String FLOOR = "dance_floor";
@@ -119,7 +119,7 @@ public final class CaterpillarDanceChecks {
     @GameTest(template = FLOOR, timeoutTicks = 110)
     public static void recordUseRecruitsTamedSprinterButExcludesMountedAndDistantFooms(GameTestHelper helper) {
         var sprinter = spawn(helper, 17, 17, 3);
-        sprinter.setGenome(new CaterpillarGenome(CaterpillarGenome.Body.NARROW, CaterpillarGenome.Form.SPRINTER, 0, 0.85F));
+        sprinter.setGenome(new CaterpillarGenome(CaterpillarGenome.Body.NARROW, CaterpillarGenome.Form.SPRINTER, null, 0.85F));
         sprinter.setSegmentCounts(2, 2);
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
         sprinter.tame(player);
