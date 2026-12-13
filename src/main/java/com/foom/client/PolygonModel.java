@@ -111,7 +111,12 @@ final class PolygonModel {
     static void draw(StudioRender studio, ResourceLocation texture, ResourceLocation emissive, boolean translucent,
                      PoseStack.Pose pose, float[][] vertices, int color, int light, int overlay) {
         emit(studio.polygonBuffer(texture, translucent), pose, vertices, color, light, overlay);
-        if (!studio.outlined() && emissive != null) {
+        if (emissive != null) glow(studio, emissive, pose, vertices, color, overlay);
+    }
+
+    static void glow(StudioRender studio, ResourceLocation emissive, PoseStack.Pose pose,
+                     float[][] vertices, int color, int overlay) {
+        if (!studio.outlined()) {
             var target = studio.preview() == null ? studio.buffers().getBuffer(EMISSIVE.apply(emissive))
                     : studio.preview().buffer(emissive, true);
             emit(target, pose, vertices, color, LightTexture.FULL_BRIGHT, overlay);

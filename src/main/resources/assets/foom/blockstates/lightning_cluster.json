@@ -1,0 +1,15 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "foom:block/lightning_cluster"
+      },
+      {
+        "model": "foom:block/lightning_cluster_2"
+      },
+      {
+        "model": "foom:block/lightning_cluster_3"
+      }
+    ]
+  }
+}

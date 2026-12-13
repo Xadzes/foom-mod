@@ -39,7 +39,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class GuideScreen extends Screen {
     private enum Page {
         HOME, FOOMS, DELIVERY, WORLD, HELP, UPGRADES, UPGRADES_2, MATERIALS, MINE, ANATOMY,
-        ASCENDED_ETHER, TURRETS, TURRET_COMPONENTS, TRADING, CARAVANS, CRYSTAL_BUILDING,
+        ASCENDED_ETHER, TURRETS, TURRET_COMPONENTS, TRADING, CARAVANS, CRYSTAL_BUILDING, MINERALS,
         BREEDING, BREEDING_PAIR, BREEDING_INHERITANCE, BREEDING_GROWTH
     }
 
@@ -144,9 +144,11 @@ public final class GuideScreen extends Screen {
                     () -> go(Page.CRYSTAL_BUILDING));
         }
         if (page == Page.CRYSTAL_BUILDING) {
+            button(label("minerals"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.MINERALS));
             addTextPanel(label("crystal_building.crafting").copy().append("\n\n")
                     .append(label("crystal_building.cutting")), top + 55, footer);
         }
+        if (page == Page.MINERALS) addTextPanel(label("minerals.body"), top + 55, footer);
         if (page == Page.WORLD || page == Page.UPGRADES_2) {
             button(label("ascended_ether"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.ASCENDED_ETHER));
         }
@@ -259,7 +261,7 @@ public final class GuideScreen extends Screen {
         } else if (page == Page.UPGRADES || page == Page.UPGRADES_2 || page == Page.MATERIALS
                 || page == Page.TURRETS || page == Page.TURRET_COMPONENTS) {
             renderUpgradeRecipes(graphics, mouseX, mouseY);
-        } else if (!hasBreedingText() && page != Page.CRYSTAL_BUILDING) {
+        } else if (!hasBreedingText() && page != Page.CRYSTAL_BUILDING && page != Page.MINERALS) {
             for (int section = 1; section <= 3; section++) {
                 y = paragraph(graphics, label(pageKey(page) + "." + section), y) + 6;
             }

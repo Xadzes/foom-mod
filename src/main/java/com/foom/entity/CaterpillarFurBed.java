@@ -72,7 +72,8 @@ public final class CaterpillarFurBed {
             Vec3 front = segment == 0 ? mount.position() : mount.getSegmentPosition(segment - 1, 1);
             Vec3 direction = front.subtract(surface);
             float yaw = (float) Math.toDegrees(Math.atan2(-direction.x, direction.z));
-            player.absMoveTo(surface.x, surface.y, surface.z, yaw, 0);
+            // Vanilla has no bed block here. The local sleeper needs the precise segment position too.
+            player.connection.teleport(surface.x, surface.y, surface.z, yaw, 0);
             player.setYBodyRot(yaw);
             SLEEPERS.put(player, new Resting(mount, segment, anchor, surface));
         });

@@ -4,6 +4,7 @@ import com.foom.entity.CaterpillarMotion;
 import com.foom.entity.CaterpillarSegmentPose;
 import com.foom.entity.CaterpillarHabits;
 import com.foom.Foom;
+import com.foom.entity.CaterpillarElement;
 import com.foom.FoomClientConfig;
 import com.foom.entity.BoneGuardianFoom;
 import com.foom.entity.Caterpillar;
@@ -45,8 +46,13 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
     private final Vec3 segmentPivot;
     private final CaterpillarModel landHead;
     private final PolygonModel polygonHead;
-    private final PolygonAnatomy polygonAnatomy;
-    private final PolygonFoomParts polygonParts;
+    private final PolygonAnatomy baseAnatomy;
+    private final java.util.EnumMap<CaterpillarElement, PolygonAnatomy> anatomies =
+            new java.util.EnumMap<>(CaterpillarElement.class);
+    private final PolygonFoomParts polygonParts, modularParts;
+    private final MutationParts mutations;
+    // The isolated gallery fixture toggles this for matched before/after screenshots.
+    private boolean legacyPreview;
     private final CaterpillarModel landSegment;
     private final BoneGuardianModel guardianModel;
     private final BoneGuardianModel guardianSlate;
@@ -78,6 +84,8 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
         var markingParts = LandGeometry.studio(resources, "markings");
         organs = new CaterpillarOrganModel(organParts);
         polygonParts = new PolygonFoomParts(organs, traitsParts, faceParts, land.head(), equipmentParts);
+        modularParts = polygonParts.modularParts();
+        mutations = new MutationParts(resources);
         markings = new CaterpillarMarkingsModel(markingParts);
         bodyClips = java.util.stream.Stream.of(
                 VisualClips.load(resources, "land_head", land.head(), 1, CaterpillarRenderer::visualGroup),
@@ -94,7 +102,11 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
         segmentPivot = FoomEquipmentAnchors.segmentPivot();
         landHead = model.withLandParts(land.head());
         polygonHead = loadPolygonHead(resources);
-        polygonAnatomy = PolygonAnatomy.load(resources);
+        baseAnatomy = PolygonAnatomy.load(resources);
+        for (var element : CaterpillarElement.ORDINARY) {
+            var anatomy = PolygonAnatomy.load(resources, element);
+            if (anatomy != null) anatomies.put(element, anatomy);
+        }
         landSegment = model.withLandParts(land.segment());
         items = context.getItemRenderer();
         shadowRadius = Caterpillar.HEAD_WIDTH * 0.48F;
@@ -158,6 +170,11 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
             CaterpillarVariant variant = caterpillar.getVariant();
             int traits = caterpillar.getVisualTraitMask();
             BoneGuardianFoom guardian = caterpillar instanceof BoneGuardianFoom stinger ? stinger : null;
+            var genome = caterpillar.genome();
+            var polygonAnatomy = anatomies.getOrDefault(genome.element(), baseAnatomy);
+            boolean elemental = polygonAnatomy != null && polygonAnatomy != baseAnatomy;
+            boolean modular = elemental && !legacyPreview;
+            float age = caterpillar.tickCount + partialTick;
             boolean polygon = guardian == null && polygonAnatomy != null;
             boolean usePolygonHead = guardian == null && !polygon && polygonHead != null
                     && FoomClientConfig.EXPERIMENTAL_POLYGON_HEAD.get();
@@ -165,12 +182,11 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
             float sway = MAX_SWAY * walking;
             float phase = caterpillar.walkAnimation.position(partialTick) * SWAY_PHASE_SPEED;
             var motion = CaterpillarMotion.sample(caterpillar, partialTick);
-            var genome = caterpillar.genome();
             boolean sprinter = genome.sprinter();
             int tipGlow = motion.antennaGlow();
             if (tipGlow != 0 && genome.glowColor().rgb != 0) tipGlow = 0xFF000000 | genome.glowColor().rgb;
             var polygonPalette = polygon ? new PolygonPalette(variant, genome.eyeColor(), tipGlow,
-                    genome.supports(CaterpillarAbility.BOMBARDIER)) : null;
+                    genome.supports(CaterpillarAbility.BOMBARDIER), polygonAnatomy.element(), age) : null;
             float handLean = 0;
             if (motion.petting() > 0 && caterpillar.getOwner() instanceof net.minecraft.world.entity.player.Player owner) {
                 float ownerYaw = Mth.rotLerp(partialTick, owner.yRotO, owner.getYRot());
@@ -253,7 +269,15 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                             : CaterpillarVisualTrait.LONG_ANTENNAE.isSet(traits);
                     polygonMotion = (channel, partPose) -> {
                         if (!channel.equals("antenna_left") && !channel.equals("antenna_right")) return true;
-                        if (replacesAntennae) return false;
+                        if (modular && genome.element() == CaterpillarElement.LIGHTNING) return false;
+                        if (replacesAntennae && !elemental) return false;
+                        if (modular && (genome.supports(CaterpillarAbility.SCANNER)
+                                || genome.supports(CaterpillarAbility.GLOW_TIPS))) return false;
+                        if (elemental && genome.element() == CaterpillarElement.WATER)
+                            partPose.mulPose(com.mojang.math.Axis.XP.rotation(0.10F * Mth.sin(age * 0.13F) + motion.stroke() * 0.2F));
+                        if (elemental && genome.element() == CaterpillarElement.ETHER)
+                            partPose.translate(0, 0.016F * Mth.sin(age * 0.17F), 0);
+                        if (elemental && replacesAntennae) partPose.translate(0, 0, -0.07F);
                         int side = channel.equals("antenna_left") == polygon ? 1 : -1;
                         PolygonFoomParts.antennaRotation(partPose, side, antennaPitch, antennaSway, motion.pettingWave());
                         return true;
@@ -262,9 +286,11 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                         var face = polygonAnatomy.face().sample(caterpillar, partialTick,
                                 Mth.clamp(lookOffset / MAX_HEAD_TURN, -1, 1), motion, polygonMotion);
                         polygonPalette.render(polygonAnatomy.head(), poses, skinVertex, light, overlay, face, false);
+                        if (modular) mutations.head(poses, detailVertex, light, overlay, genome, variant,
+                                tipGlow, antennaPitch, antennaSway, motion);
                         poses.pushPose();
                         polygonAnatomy.head().applyExternalHeadFit(poses);
-                        polygonParts.head(poses, detailVertex, light, overlay, genome, variant, traits,
+                        (modular ? modularParts : polygonParts).head(poses, detailVertex, light, overlay, genome, variant, traits,
                                 caterpillar.areHornsCharged(), tipGlow, antennaPitch, antennaSway, motion);
                         poses.popPose();
                     } else {
@@ -334,6 +360,9 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                     var segmentFrame = new Matrix4f().translation((float) position.x, (float) position.y, (float) position.z)
                             .mul(localFrame);
                     polygonAnatomy.renderJoint(poses, skinVertex, light, overlay, anteriorFrame, segmentFrame, segment == 0, polygonPalette);
+                    if (segment == 0 && modular && genome.element() == CaterpillarElement.LIGHTNING)
+                        mutations.bridge(poses, detailVertex, light, overlay, anteriorFrame, segmentFrame,
+                                PolygonPalette.pigment(genome.element(), variant, variant.headPalette().head()), tipGlow);
                     anteriorFrame = segmentFrame;
                 }
                 poses.pushPose();
@@ -352,7 +381,9 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                             : CaterpillarMarkingsModel.tint(caterpillar, motion, segment, partialTick);
                     polygonAnatomy.markings(segment, count).draw(poses, detailVertex, genome.pattern(), glow, light, overlay,
                             genome.supports(CaterpillarAbility.CAMOUFLAGE), top, left, right);
-                    polygonParts.segment(poses, detailVertex, light, overlay, genome, variant, traits, segment, count,
+                    if (modular) mutations.segment(poses, detailVertex, light, overlay, genome, variant, segment,
+                            count, symbiontSegment, top, left, right, motion);
+                    (modular ? modularParts : polygonParts).segment(poses, detailVertex, light, overlay, genome, variant, traits, segment, count,
                             symbiontSegment, top, left, right, motion);
                 } else {
                     boolean top = caterpillar.getCargoModuleType(segment) != null || hasEquipment(caterpillar, segment, Point.TOP);

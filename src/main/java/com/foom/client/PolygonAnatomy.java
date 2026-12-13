@@ -2,6 +2,7 @@ package com.foom.client;
 
 import com.foom.Foom;
 import com.foom.entity.CaterpillarGenome;
+import com.foom.entity.CaterpillarElement;
 import com.foom.entity.CaterpillarAbility;
 import com.foom.entity.CaterpillarMotion;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -15,7 +16,7 @@ import org.joml.Vector3f;
 
 /** Client anatomy fitted to the same interpolated frames used by the segment renderer. */
 record PolygonAnatomy(PolygonModel head, PolygonFace face, PolygonModel segment, PolygonModel joint, PolygonModel tail,
-                      BodyModule middle, BodyModule rear, PolygonMarkings markings) {
+                      BodyModule middle, BodyModule rear, PolygonMarkings markings, CaterpillarElement element) {
     private static final float UNIT = 1F / 16F;
     private static final float NECK_Y = 9.25F * UNIT;
     private static final float NECK_Z = -5.75F * UNIT;
@@ -27,22 +28,28 @@ record PolygonAnatomy(PolygonModel head, PolygonFace face, PolygonModel segment,
     }
 
     static PolygonAnatomy load(ResourceManager resources) {
+        return load(resources, CaterpillarElement.NEUTRAL);
+    }
+
+    static PolygonAnatomy load(ResourceManager resources, CaterpillarElement element) {
+        String prefix = element == CaterpillarElement.NEUTRAL ? "base_" : element.name().toLowerCase(java.util.Locale.ROOT) + "_";
         try {
             PolygonPalette.validate(resources);
-            var head = load(resources, "head");
-            var segment = load(resources, "segment");
-            return new PolygonAnatomy(head, new PolygonFace(head), segment, load(resources, "joint"),
-                    load(resources, "tail"), new BodyModule(load(resources, "segment_middle")),
-                    new BodyModule(load(resources, "segment_rear")), new PolygonMarkings(segment));
+            PolygonPalette.validate(resources, element);
+            var head = load(resources, prefix + "head");
+            var segment = load(resources, prefix + "segment");
+            return new PolygonAnatomy(head, new PolygonFace(head, element != CaterpillarElement.NEUTRAL), segment, load(resources, prefix + "joint"),
+                    load(resources, prefix + "tail"), new BodyModule(load(resources, prefix + "segment_middle")),
+                    new BodyModule(load(resources, prefix + "segment_rear")), new PolygonMarkings(segment), element);
         } catch (RuntimeException error) {
-            LogUtils.getLogger().warn("Cannot load polygon anatomy; using the standard foom anatomy", error);
+            LogUtils.getLogger().warn("Cannot load {} polygon anatomy", element, error);
             return null;
         }
     }
 
     private static PolygonModel load(ResourceManager resources, String part) {
         return PolygonModel.load(resources, ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID,
-                "anatomy/polygon/foom_base_" + part + ".json"));
+                "anatomy/polygon/foom_" + part + ".json"));
     }
 
     static Matrix4f headFrame(float neckYaw, float headYaw, float dancePitch, float sway, float handLean,
@@ -111,12 +118,32 @@ record PolygonAnatomy(PolygonModel head, PolygonFace face, PolygonModel segment,
     void renderSegment(PoseStack poses, StudioRender studio, int light, int overlay, int index, int count,
                        CaterpillarMotion motion, CaterpillarGenome genome, PolygonPalette palette) {
         boolean last = index == count - 1;
-        var legs = PolygonFoomParts.replacesLegs(genome, index) ? (PolygonModel.Motion) (channel, part) -> false
-                : legMotion(index, motion);
+        var gait = legMotion(index, motion);
+        boolean replacement = PolygonFoomParts.replacesLegs(genome, index);
+        PolygonModel.Motion legs = (channel, part) -> {
+            if (replacement && element == CaterpillarElement.NEUTRAL) return false;
+            if (genome.sprinter()) {
+                // Innate pads keep their original UVs, gait and floating motion.
+                if (!MutationParts.innatePads(element)) return false;
+                part.scale(1.05F, 1.08F, 1.24F);
+            }
+            float side = channel.equals("leg_left") ? 1 : -1;
+            if (replacement && !genome.sprinter()) {
+                part.translate(side * 0.035F, 0.015F, -0.07F);
+                part.scale(0.82F, 0.82F, 0.82F);
+            }
+            if (element == CaterpillarElement.ETHER) {
+                part.translate(0, 0.028F * Mth.sin(palette.age() * 0.14F + index + side), motion.stroke() * 0.07F);
+                return true;
+            }
+            return gait.apply(channel, part);
+        };
         palette.render(segment(index, count), poses, studio, light, overlay, legs, last);
-        if (last && !genome.supports(CaterpillarAbility.SPRING_LEGS)) {
+        if (last && (element != CaterpillarElement.NEUTRAL || !genome.supports(CaterpillarAbility.SPRING_LEGS))) {
             poses.pushPose();
             PolygonSocket.TAIL.translate(poses, 1);
+            // Keep the elemental fluke, vents or veil as the dorsal shield of the spring.
+            if (genome.supports(CaterpillarAbility.SPRING_LEGS)) poses.scale(.79F, .76F, .78F);
             palette.render(tail, poses, studio, light, overlay, (channel, part) -> {
                 float phase = motion.gaitPhase(index + 1);
                 float stride = motion.footfall() * (1 - motion.rest());

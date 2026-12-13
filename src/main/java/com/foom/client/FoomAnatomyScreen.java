@@ -19,6 +19,7 @@ final class FoomAnatomyScreen extends Screen {
     private final List<FormattedCharSequence> lines = new ArrayList<>();
     private int firstLine;
     private int pageLines;
+    private int previewHeight;
     private int left;
     private int top;
     private int panelWidth;
@@ -41,7 +42,8 @@ final class FoomAnatomyScreen extends Screen {
         top = (height - panelHeight) / 2;
         var genome = mount.genome();
         boolean canDig = genome.supports(CaterpillarAbility.DIGGING_JAWS);
-        pageLines = Math.max(1, (panelHeight - (canDig ? 83 : 60)) / 11);
+        previewHeight = panelHeight >= 165 ? 52 : 0;
+        pageLines = Math.max(1, (panelHeight - previewHeight - (canDig ? 83 : 60)) / 11);
         lines.clear();
         heading("phenotype");
         var element = genome.lineage() == com.foom.entity.CaterpillarGenome.Lineage.ASCENDED_ETHER
@@ -150,9 +152,12 @@ final class FoomAnatomyScreen extends Screen {
         if (staminaWidth + font.width(title) + 30 <= panelWidth) {
             graphics.drawString(font, stamina, left + panelWidth - 10 - staminaWidth, top + 10, CrystalPalette.TURQUOISE, false);
         }
+        if (previewHeight > 0) {
+            parent.drawPreview(graphics, mount, left + 10, top + 23, left + panelWidth - 10, top + 23 + previewHeight);
+        }
         int end = Math.min(lines.size(), firstLine + pageLines);
         for (int index = firstLine; index < end; index++) {
-            graphics.drawString(font, lines.get(index), left + 10, top + 28 + (index - firstLine) * 11,
+            graphics.drawString(font, lines.get(index), left + 10, top + 28 + previewHeight + (index - firstLine) * 11,
                     CrystalPalette.TEXT, false);
         }
     }

@@ -73,18 +73,20 @@ final class CaterpillarInheritance {
     }
 
     static CaterpillarGenome inherit(CaterpillarGenome first, CaterpillarGenome second, RandomSource random) {
-        var element = CaterpillarElement.inherit(first.element(), second.element(), random);
+        var inherited = CaterpillarElement.inherit(first.element(), second.element(), random);
         Form form = pick(random, first.form(), second.form(),
                 () -> random.nextInt(4) == 0 ? CaterpillarGenome.randomSpecialForm(random) : Form.LAND);
         var lineage = Lineage.COMMON;
         if (form.winged()) {
-            if (element == CaterpillarElement.ETHER
+            if (inherited == CaterpillarElement.ETHER
                     && (first.lineage() == Lineage.ASCENDED_ETHER || second.lineage() == Lineage.ASCENDED_ETHER)) {
                 lineage = Lineage.ASCENDED_ETHER;
             } else {
                 form = Form.LAND;
             }
         }
+        // A neutral legacy allele cannot grant ascended flight, even when resolved as ordinary ether.
+        var element = inherited == CaterpillarElement.NEUTRAL ? CaterpillarElement.ordinary(random) : inherited;
         var mutations = new EnumMap<MutationSlot, Organ>(MutationSlot.class);
         for (MutationSlot slot : MutationSlot.values()) {
             if (random.nextInt(100) >= FoomGeneticsConfig.inheritPercent(slot)) continue;
@@ -93,8 +95,8 @@ final class CaterpillarInheritance {
             boolean chooseFirst = random.nextBoolean();
             Organ chosen = chooseFirst ? a : b;
             if (chosen == null) continue;
-            if (!CaterpillarGenome.compatible(form, chosen, mutations)) chosen = chooseFirst ? b : a;
-            if (chosen != null && CaterpillarGenome.compatible(form, chosen, mutations)) mutations.put(slot, chosen);
+            if (!CaterpillarGenome.eligible(element, form, chosen, mutations)) chosen = chooseFirst ? b : a;
+            if (chosen != null && CaterpillarGenome.eligible(element, form, chosen, mutations)) mutations.put(slot, chosen);
         }
         if (random.nextInt(100) < FoomGeneticsConfig.newMutationPercent()) {
             Organ mutation = CaterpillarGenome.randomMutation(form, element, null, mutations, random);

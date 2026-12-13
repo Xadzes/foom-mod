@@ -68,7 +68,7 @@ public final class PolygonModelCheck {
     public static void main(String[] args) throws Exception {
         var info = new PackLocationInfo("foom-polygon", Component.literal("FOOM model check"), PackSource.DEFAULT, Optional.empty());
         var path = Path.of("src/main/resources");
-        try (var resources = new MultiPackResourceManager(PackType.CLIENT_RESOURCES, List.of(new PathPackResources(info, path)));
+        try (var resources = new MultiPackResourceManager(PackType.CLIENT_RESOURCES, List.of(new PathPackResources(info, Path.of("build/resources/main"))));
              var jar = new ZipFile(args[0])) {
             require(jar.getEntry("assets/foom/" + HEAD.getPath()) != null && jar.getEntry(ATLAS) != null, "Missing JAR assets");
             var model = PolygonModel.load(resources, HEAD);
@@ -123,6 +123,55 @@ public final class PolygonModelCheck {
             model.render(new PoseStack(), studio, 0, 0, 0xFF235671, REST);
             require(sink.vertices == 308 * 4 && sink.skin == 108 * 4, "Unexpected material or tint output");
 
+            for (var element : com.foom.entity.CaterpillarElement.ORDINARY) {
+                var set = PolygonAnatomy.load(resources, element);
+                require(set != null && set.element() == element, "Missing " + element);
+                var names = new java.util.HashSet<String>();
+                set.head().visitNamed(new PoseStack(), REST, (part, texture, glow, transparent, pose, vertices, skin) -> {
+                    names.add(part);
+                    require(jar.getEntry("assets/foom/" + texture.getPath()) != null, "Missing atlas " + texture);
+                });
+                require(names.contains("throat_" + element.name().toLowerCase(java.util.Locale.ROOT))
+                        && names.containsAll(List.of("jaw", "iris_left", "pupil_right")), "Missing V4 head groups " + element);
+                require(set.segment(0, 1) == set.segment() && set.segment(1, 2) == set.rear().mesh(),
+                        "Aquatic or sprinter body " + element);
+                for (int count = 3; count <= 5; count++) {
+                    require(set.segment(0, count) == set.segment() && set.segment(1, count) == set.middle().mesh()
+                            && set.segment(count - 1, count) == set.rear().mesh(), "Segment mapping " + element);
+                }
+                checkFace(set);
+                var replacement = set.face().pose(CaterpillarEyeShape.ROUND, CaterpillarMood.NEUTRAL,
+                        0, 0, 0, 0, motion(0, 0, 0, 0), REST, true);
+                var intact = new java.util.HashSet<String>();
+                set.head().visitNamed(new PoseStack(), replacement, (part, texture, glow, transparent, pose, vertices, skin) ->
+                        intact.add(part));
+                require(intact.contains("jaw") && intact.stream().anyMatch(p -> p.startsWith("throat_")),
+                        "Replacement removed innate anatomy " + element);
+                for (var variant : CaterpillarVariant.values()) {
+                    var pigments = new CapturedVertices();
+                    var preview = StudioRender.preview(null, StudioRender.Colors.WHITE, (texture, layer) -> pigments);
+                    new PolygonPalette(variant, Color.PINK, 0xFFA9FCFF, false, element, 20)
+                            .render(set.head(), new PoseStack(), preview, 0, 0, REST, false);
+                    require(pigments.colors.contains(0xFFA9FCFF) && pigments.colors.contains(0xFF000000 | Color.PINK.rgb)
+                            && pigments.colors.contains(variant == CaterpillarVariant.SAND ? -1 : variant.headPalette().head()),
+                            "V4 pigment channels " + element + " " + variant);
+                }
+                checkEquipmentFit(resources, set);
+                var idle = motion(0, 0, 0, 0);
+                var stride = motion(1, 2.8F, 0, 0);
+                for (var body : List.of(set.segment(), set.middle().mesh(), set.rear().mesh())) {
+                    var standing = geometry(body, new PoseStack(), PolygonAnatomy.legMotion(0, idle));
+                    var walking = geometry(body, new PoseStack(), PolygonAnatomy.legMotion(0, stride));
+                    require(!standing.equals(walking), "Missing leg motion " + element);
+                }
+                for (float scale : new float[]{0.85F, 1, 1.15F}) {
+                    var fit = new Matrix4f().scale(scale).mul(set.head().externalHeadFit());
+                    var saddle = PolygonEquipmentFit.saddle(fit, new net.minecraft.world.phys.Vec3(0, scale, 0));
+                    require(Math.abs(saddle.m30()) < 1E-6 && fit.determinant3x3() > 0, "Saddle fit " + element);
+                }
+                geometry(set.tail(), new PoseStack(), REST);
+                geometry(set.joint(), new PoseStack(), REST);
+            }
             var anatomy = PolygonAnatomy.load(resources);
             require(anatomy != null, "Missing final anatomy");
             require(geometry(anatomy.head(), new PoseStack(), REST).size() == HEAD_TRIANGLES * 4, "Final head geometry");
@@ -162,13 +211,32 @@ public final class PolygonModelCheck {
                 }
             }
             checkMotion(anatomy);
+            new MutationParts(resources);
+            int modules = 0;
+            for (var ability : com.foom.entity.CaterpillarAbility.values()) {
+                var id = com.foom.entity.MutationMatrix.id(ability);
+                if (id == null) continue;
+                require(jar.getEntry("assets/foom/anatomy/polygon/mutations/" + id.toLowerCase(java.util.Locale.ROOT)
+                        + ".json") != null, "Missing mutation " + id);
+                modules++;
+            }
+            require(modules == 14 && jar.getEntry("assets/foom/anatomy/polygon/mutations/arc.json") != null,
+                    "Unexpected mutation modules");
+            require(MutationParts.rearWeight(0) == 0 && MutationParts.rearWeight(-11F/16) == 1,
+                    "Lightning endpoints must be rigid");
+            float previousWeight = 0;
+            for (int i = 0; i <= 128; i++) {
+                float weight = MutationParts.rearWeight(-i / 128F);
+                require(weight >= previousWeight && weight <= 1, "Discontinuous lightning blend");
+                previousWeight = weight;
+            }
             checkFittedComponents(resources, anatomy);
             checkEquipmentFit(resources, anatomy);
             System.out.println("Verified polygon geometry, component sockets and replacements, eye and body pigments, and projected patterns");
         }
     }
 
-    private static void checkMotion(PolygonAnatomy anatomy) {
+    private static void checkFace(PolygonAnatomy anatomy) {
         var idle = motion(0, 0, 0, 0);
         var stride = motion(0.8F, 2.8F, 0, 0);
         var head = anatomy.head();
@@ -191,12 +259,25 @@ public final class PolygonModelCheck {
         for (var mood : List.of(CaterpillarMood.DEFENSIVE, CaterpillarMood.CONTENT, CaterpillarMood.FRIGHTENED)) {
             var acting = face.pose(CaterpillarEyeShape.ROUND, mood, 0, 0, 0, 1, motion(0, 0, 0, 0.65F), REST);
             var changed = geometry(head, new PoseStack(), acting);
+            if (anatomy.element() != com.foom.entity.CaterpillarElement.NEUTRAL) {
+                var jawOnly = geometry(head, new PoseStack(),
+                        (channel, poses) -> !channel.equals("jaw") || acting.apply(channel, poses));
+                require(!rest.equals(jawOnly) && rest.getFirst().equals(jawOnly.getFirst()), "V4 jaw motion");
+                continue;
+            }
             int jawStart = (HEAD_TRIANGLES - JAW_TRIANGLES) * 4;
             require(!rest.subList(jawStart, rest.size()).equals(changed.subList(changed.size() - JAW_TRIANGLES * 4, changed.size())),
                     "Missing jaw movement");
             require(rest.getFirst().equals(changed.getFirst()), "Jaw animation moved the skull");
         }
 
+    }
+
+    private static void checkMotion(PolygonAnatomy anatomy) {
+        checkFace(anatomy);
+        var idle = motion(0, 0, 0, 0);
+        var stride = motion(0.8F, 2.8F, 0, 0);
+        var head = anatomy.head();
         var body = geometry(anatomy.segment(), new PoseStack(), PolygonAnatomy.legMotion(0, idle));
         var animated = geometry(anatomy.segment(), new PoseStack(), PolygonAnatomy.legMotion(0, stride));
         var next = geometry(anatomy.segment(), new PoseStack(), PolygonAnatomy.legMotion(1, stride));
@@ -381,7 +462,8 @@ public final class PolygonModelCheck {
         var saddle = CaterpillarModel.studio(LandGeometry.studio(resources, "foom"),
                 LandGeometry.studio(resources, "face"), LandGeometry.studio(resources, "traits"));
         var headPose = new PoseStack();
-        headPose.mulPose(PolygonEquipmentFit.saddle(new Matrix4f(), null));
+        anatomy.head().applyExternalHeadFit(headPose);
+        headPose.mulPose(PolygonEquipmentFit.saddle(anatomy.head().externalHeadFit(), null));
         var saddleVertices = new CapturedVertices();
         saddle.renderSaddle(headPose, saddleVertices, 0, 0);
         checkContact(headSurface(anatomy.head()), saddleVertices, "saddle", failures);
@@ -410,7 +492,11 @@ public final class PolygonModelCheck {
         }
 
         for (int index : new int[]{0, 1, 2}) {
-            var body = geometry(anatomy.segment(index, 3), new PoseStack(), REST).subList(0, JOINT_TRIANGLES * 4);
+            var body = new ArrayList<Vector3f>();
+            anatomy.segment(index, 3).visitNamed(new PoseStack(), REST, (part, texture, emissive, translucent, pose, vertices, skin) -> {
+                if (part.endsWith("_shell") || part.endsWith("_belly")) for (var v : vertices)
+                    body.add(pose.pose().transformPosition(v[0], v[1], v[2], new Vector3f()));
+            });
             for (var type : com.foom.item.CargoModuleItem.Type.values()) {
                 var sink = new CapturedVertices();
                 var cargo = CaterpillarEquipmentRenderer.loadCargo(resources, type);

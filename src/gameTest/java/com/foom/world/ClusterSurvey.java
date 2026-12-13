@@ -58,6 +58,11 @@ public final class ClusterSurvey {
             CrystalEcologySurvey.run(event.getServer(), order.equals("ecology-reload"));
             return;
         }
+        if (order.startsWith("minerals-")) {
+            MineralSurvey.run(event.getServer().overworld(), Integer.parseInt(order.substring(9)));
+            event.getServer().halt(false);
+            return;
+        }
         if (order.equals("water")) {
             checkWater(event.getServer().overworld());
             event.getServer().halt(false);

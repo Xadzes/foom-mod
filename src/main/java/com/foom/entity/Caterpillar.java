@@ -836,8 +836,13 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     }
 
     @Override
+    public boolean fireImmune() {
+        return super.fireImmune() || genome().element() == CaterpillarElement.FIRE;
+    }
+
+    @Override
     public void lavaHurt() {
-        if (!equipment().hasUpgrade(Upgrade.LAVA_WALKERS)) {
+        if (!fireImmune() && !equipment().hasUpgrade(Upgrade.LAVA_WALKERS)) {
             super.lavaHurt();
         }
     }

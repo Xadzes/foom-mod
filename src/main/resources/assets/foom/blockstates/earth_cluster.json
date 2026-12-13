@@ -1,7 +1,15 @@
 {
   "variants": {
-    "": {
-      "model": "foom:block/earth_cluster"
-    }
+    "": [
+      {
+        "model": "foom:block/earth_cluster"
+      },
+      {
+        "model": "foom:block/earth_cluster_2"
+      },
+      {
+        "model": "foom:block/earth_cluster_3"
+      }
+    ]
   }
 }

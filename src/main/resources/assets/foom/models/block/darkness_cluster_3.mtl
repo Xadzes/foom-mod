@@ -1,0 +1,19 @@
+newmtl crystal_base
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #crystal_base
+
+newmtl rock_base
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #rock_base
+
+newmtl crystal_emissive
+Ka 1 1 1
+Kd 1 1 1
+map_Kd #crystal_emissive
+
+newmtl rock_emissive
+Ka 1 1 1
+Kd 1 1 1
+map_Kd #rock_emissive

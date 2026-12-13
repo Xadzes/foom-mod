@@ -22,7 +22,7 @@ const light = normalized([-0.62, 1, 0.72]);
 const clamp = value => Math.max(0, Math.min(1, value));
 const edge = (a,b,x,y) => (b[0]-a[0])*(y-a[1]) - (b[1]-a[1])*(x-a[0]);
 
-export function preview(faces, atlases, view, emissive = false) {
+export function preview(faces, atlases, view, emissive = false, fixed = false) {
     const size = 640;
     const canvas = image(size, size);
     const depth = new Float32Array(size * size).fill(-Infinity);
@@ -34,7 +34,8 @@ export function preview(faces, atlases, view, emissive = false) {
     const low = [0,1].map(axis => Math.min(...points.map(point => point[axis])));
     const high = [0,1].map(axis => Math.max(...points.map(point => point[axis])));
     const center = low.map((value, i) => (value+high[i])/2);
-    const zoom = (size - 90) / Math.max(high[0]-low[0], high[1]-low[1]);
+    if (fixed) center.splice(0, 2, ...project([8,7,8]).slice(0,2));
+    const zoom = fixed ? 30 : (size - 90) / Math.max(high[0]-low[0], high[1]-low[1]);
     for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
             const tint = clamp(0.8 - Math.hypot(x/size-0.48, y/size-0.45));

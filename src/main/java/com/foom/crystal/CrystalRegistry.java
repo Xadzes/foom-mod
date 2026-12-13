@@ -52,6 +52,25 @@ public final class CrystalRegistry {
     public static final DeferredItem<Item> EARTH_CRYSTAL = ITEMS.registerSimpleItem("earth_crystal");
     public static final DeferredItem<Item> EARTH_CORE = ITEMS.registerSimpleItem("earth_core");
 
+    public static final DeferredBlock<Block> ICE_CLUSTER = BLOCKS.register("ice_cluster", () -> new MineralClusterBlock(CrystalClusterEffects.ICE));
+    public static final DeferredItem<BlockItem> ICE_CLUSTER_ITEM = ITEMS.registerSimpleBlockItem(ICE_CLUSTER);
+    public static final DeferredItem<Item> ICE_CRYSTAL = ITEMS.registerSimpleItem("ice_crystal");
+    public static final DeferredItem<Item> ICE_CORE = ITEMS.registerSimpleItem("ice_core");
+
+    public static final DeferredBlock<Block> LIGHTNING_CLUSTER = BLOCKS.register("lightning_cluster", () -> new MineralClusterBlock(CrystalClusterEffects.LIGHTNING));
+    public static final DeferredItem<BlockItem> LIGHTNING_CLUSTER_ITEM = ITEMS.registerSimpleBlockItem(LIGHTNING_CLUSTER);
+    public static final DeferredItem<Item> LIGHTNING_CRYSTAL = ITEMS.registerSimpleItem("lightning_crystal");
+    public static final DeferredItem<Item> LIGHTNING_CORE = ITEMS.registerSimpleItem("lightning_core");
+
+    public static final DeferredBlock<Block> DARKNESS_CLUSTER = BLOCKS.register("darkness_cluster", () -> new MineralClusterBlock(CrystalClusterEffects.DARKNESS));
+    public static final DeferredItem<BlockItem> DARKNESS_CLUSTER_ITEM = ITEMS.registerSimpleBlockItem(DARKNESS_CLUSTER);
+    public static final DeferredItem<Item> DARKNESS_CRYSTAL = ITEMS.registerSimpleItem("darkness_crystal");
+    public static final DeferredItem<Item> DARKNESS_CORE = ITEMS.registerSimpleItem("darkness_core");
+
+    private static final List<DeferredItem<BlockItem>> EARTH_BUILDING = CrystalBuildingBlocks.registerFamily("earth", BLOCKS, ITEMS);
+    private static final List<DeferredItem<BlockItem>> ICE_BUILDING = CrystalBuildingBlocks.registerFamily("ice", BLOCKS, ITEMS);
+    private static final List<DeferredItem<BlockItem>> LIGHTNING_BUILDING = CrystalBuildingBlocks.registerFamily("lightning", BLOCKS, ITEMS);
+    private static final List<DeferredItem<BlockItem>> DARKNESS_BUILDING = CrystalBuildingBlocks.registerFamily("darkness", BLOCKS, ITEMS);
     private static final List<DeferredItem<BlockItem>> ETHER_BUILDING = CrystalBuildingBlocks.registerFamily("ether", BLOCKS, ITEMS);
     private static final List<DeferredItem<BlockItem>> FIRE_BUILDING = CrystalBuildingBlocks.registerFamily("fire", BLOCKS, ITEMS);
     private static final List<DeferredItem<BlockItem>> WATER_BUILDING = CrystalBuildingBlocks.registerFamily("water", BLOCKS, ITEMS);
@@ -77,6 +96,13 @@ public final class CrystalRegistry {
         items.addAll(List.of(WATER_CLUSTER_ITEM.get(), WATER_CRYSTAL.get(), WATER_CORE.get()));
         WATER_BUILDING.forEach(item -> items.add(item.get()));
         items.addAll(List.of(EARTH_CLUSTER_ITEM.get(), EARTH_CRYSTAL.get(), EARTH_CORE.get()));
+        EARTH_BUILDING.forEach(item -> items.add(item.get()));
+        items.addAll(List.of(ICE_CLUSTER_ITEM.get(), ICE_CRYSTAL.get(), ICE_CORE.get()));
+        ICE_BUILDING.forEach(item -> items.add(item.get()));
+        items.addAll(List.of(LIGHTNING_CLUSTER_ITEM.get(), LIGHTNING_CRYSTAL.get(), LIGHTNING_CORE.get()));
+        LIGHTNING_BUILDING.forEach(item -> items.add(item.get()));
+        items.addAll(List.of(DARKNESS_CLUSTER_ITEM.get(), DARKNESS_CRYSTAL.get(), DARKNESS_CORE.get()));
+        DARKNESS_BUILDING.forEach(item -> items.add(item.get()));
         return List.copyOf(items);
     }
 

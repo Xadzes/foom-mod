@@ -16,7 +16,7 @@ public final class ClusterWorldgenConfig {
     private static final ModConfigSpec.DoubleValue FIRE_CHANCE, FIRE_LAVA_MULTIPLIER;
     private static final ModConfigSpec.ConfigValue<List<? extends String>> FIRE_SUPPORTS;
     private static final ModConfigSpec.DoubleValue WATER_OCEAN_CHANCE, WATER_CAVE_CHANCE;
-    static final ModConfigSpec.DoubleValue EARTH_CAVE_CHANCE;
+    static final ModConfigSpec.DoubleValue EARTH_CAVE_CHANCE, ICE_CHANCE, LIGHTNING_CHANCE, DARKNESS_CHANCE;
     private static final ModConfigSpec.IntValue WATER_OCEAN_COLUMNS, WATER_CAVE_COLUMNS, WATER_CAVE_MIN_Y, WATER_CAVE_MAX_Y;
 
     static {
@@ -75,6 +75,9 @@ public final class ClusterWorldgenConfig {
         EARTH_CAVE_CHANCE = builder.comment("Chance to search a new Overworld chunk for a dry cave floor. Zero disables generation.")
                 .defineInRange("caveChancePerChunk", 0.10, 0.0, 1.0);
         builder.pop();
+        ICE_CHANCE = builder.defineInRange("ice.chancePerChunk", 0.14, 0.0, 1.0);
+        LIGHTNING_CHANCE = builder.defineInRange("lightning.chancePerChunk", 0.12, 0.0, 1.0);
+        DARKNESS_CHANCE = builder.defineInRange("darkness.chancePerChunk", 0.065, 0.0, 1.0);
         SPEC = builder.build();
     }
 

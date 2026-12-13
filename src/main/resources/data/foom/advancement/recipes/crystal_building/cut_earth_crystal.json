@@ -1,0 +1,28 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_material": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "foom:cut_earth_crystal"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_material"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "foom:earth_crystal_bricks",
+      "foom:earth_crystal_pillar",
+      "foom:earth_crystal_bricks_from_stonecutting",
+      "foom:earth_crystal_pillar_from_stonecutting"
+    ]
+  }
+}

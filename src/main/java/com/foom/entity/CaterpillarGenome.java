@@ -193,12 +193,17 @@ public record CaterpillarGenome(CaterpillarElement element, Lineage lineage, Bod
                 && occupied.values().stream().noneMatch(organ::conflictsWith);
     }
 
+    // Only new rolls and transfers use this gate. Stored genotypes remain lossless.
+    static boolean eligible(CaterpillarElement element, Form form, Organ organ, Map<MutationSlot, Organ> occupied) {
+        return MutationMatrix.allows(element, organ.ability) && compatible(form, organ, occupied);
+    }
+
     public boolean has(Organ organ) {
         return organ != null && (mutations.get(organ.slot()) == organ || form.intrinsicOrgans().contains(organ));
     }
 
     public boolean supports(CaterpillarAbility ability) {
-        if (form.abilities.contains(ability)) return true;
+        if (MutationMatrix.innate(element, ability) || form.abilities.contains(ability)) return true;
         Organ organ = mutations.get(ability.element() == CaterpillarElement.NEUTRAL ? MutationSlot.NON_ELEMENTAL : MutationSlot.ELEMENTAL);
         return organ != null && organ.ability == ability;
     }
@@ -219,7 +224,7 @@ public record CaterpillarGenome(CaterpillarElement element, Lineage lineage, Bod
 
     static CaterpillarGenome randomNatural(RandomSource random, boolean outerEnd) {
         int category = random.nextInt(100);
-        var element = outerEnd ? CaterpillarElement.ETHER : CaterpillarElement.NEUTRAL;
+        var element = outerEnd ? CaterpillarElement.ETHER : CaterpillarElement.ordinary(random);
         var lineage = outerEnd ? Lineage.ASCENDED_ETHER : Lineage.COMMON;
         Form form = outerEnd ? Form.FLYING : category < 75 ? Form.LAND : randomSpecialForm(random);
         Organ mutation = category >= 50 && category < 75 || category >= 95 ? randomMutation(form, element, null, Map.of(), random) : null;
@@ -256,7 +261,7 @@ public record CaterpillarGenome(CaterpillarElement element, Lineage lineage, Bod
                                 Map<MutationSlot, Organ> occupied, RandomSource random) {
         var pool = new ArrayList<Organ>();
         for (Organ organ : MUTATIONS) {
-            if ((slot == null || organ.slot() == slot) && compatible(form, organ, occupied)) pool.add(organ);
+            if ((slot == null || organ.slot() == slot) && eligible(element, form, organ, occupied)) pool.add(organ);
         }
         Organ rolled = weightedMutation(pool, random);
         if (rolled == null || rolled.slot() != MutationSlot.ELEMENTAL

@@ -27,6 +27,19 @@ public final class FoomSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> FIRE_CLUSTER_HIT = clusterSound("fire", "hit");
     public static final DeferredHolder<SoundEvent, SoundEvent> FIRE_CLUSTER_BREAK = clusterSound("fire", "break");
 
+    public static final DeferredHolder<SoundEvent, SoundEvent> WATER_CLUSTER_AMBIENT = clusterSound("water", "ambient");
+    public static final DeferredHolder<SoundEvent, SoundEvent> WATER_CLUSTER_HIT = clusterSound("water", "hit");
+    public static final DeferredHolder<SoundEvent, SoundEvent> WATER_CLUSTER_BREAK = clusterSound("water", "break");
+    public static final DeferredHolder<SoundEvent, SoundEvent> ICE_CLUSTER_AMBIENT = clusterSound("ice", "ambient");
+    public static final DeferredHolder<SoundEvent, SoundEvent> ICE_CLUSTER_HIT = clusterSound("ice", "hit");
+    public static final DeferredHolder<SoundEvent, SoundEvent> ICE_CLUSTER_BREAK = clusterSound("ice", "break");
+    public static final DeferredHolder<SoundEvent, SoundEvent> LIGHTNING_CLUSTER_AMBIENT = clusterSound("lightning", "ambient");
+    public static final DeferredHolder<SoundEvent, SoundEvent> LIGHTNING_CLUSTER_HIT = clusterSound("lightning", "hit");
+    public static final DeferredHolder<SoundEvent, SoundEvent> LIGHTNING_CLUSTER_BREAK = clusterSound("lightning", "break");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DARKNESS_CLUSTER_AMBIENT = clusterSound("darkness", "ambient");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DARKNESS_CLUSTER_HIT = clusterSound("darkness", "hit");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DARKNESS_CLUSTER_BREAK = clusterSound("darkness", "break");
+
     private FoomSounds() {}
 
     static void register(IEventBus modBus) {

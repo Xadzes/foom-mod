@@ -49,5 +49,125 @@
   },
   "block.earth_cluster.ambient": {"subtitle":"subtitles.foom.block.earth_cluster.ambient","sounds":[{"name":"block.amethyst_block.chime","type":"event","pitch":0.58}]},
   "block.earth_cluster.hit": {"subtitle":"subtitles.foom.block.earth_cluster.hit","sounds":[{"name":"block.tuff.hit","type":"event","pitch":0.84}]},
-  "block.earth_cluster.break": {"subtitle":"subtitles.foom.block.earth_cluster.break","sounds":[{"name":"block.deepslate.break","type":"event","pitch":0.79}]}
+  "block.earth_cluster.break": {"subtitle":"subtitles.foom.block.earth_cluster.break","sounds":[{"name":"block.deepslate.break","type":"event","pitch":0.79}]},
+  "block.water_cluster.ambient": {
+    "subtitle": "subtitles.foom.block.water_cluster.ambient",
+    "sounds": [
+      {
+        "name": "minecraft:ambient.underwater.enter",
+        "type": "event",
+        "pitch": 0.81
+      }
+    ]
+  },
+  "block.water_cluster.hit": {
+    "subtitle": "subtitles.foom.block.water_cluster.hit",
+    "sounds": [
+      {
+        "name": "minecraft:block.coral_block.hit",
+        "type": "event",
+        "pitch": 0.81
+      }
+    ]
+  },
+  "block.water_cluster.break": {
+    "subtitle": "subtitles.foom.block.water_cluster.break",
+    "sounds": [
+      {
+        "name": "minecraft:block.coral_block.break",
+        "type": "event",
+        "pitch": 0.81
+      }
+    ]
+  },
+  "block.ice_cluster.ambient": {
+    "subtitle": "subtitles.foom.block.ice_cluster.ambient",
+    "sounds": [
+      {
+        "name": "minecraft:block.glass.hit",
+        "type": "event",
+        "pitch": 1.35
+      }
+    ]
+  },
+  "block.ice_cluster.hit": {
+    "subtitle": "subtitles.foom.block.ice_cluster.hit",
+    "sounds": [
+      {
+        "name": "minecraft:block.calcite.hit",
+        "type": "event",
+        "pitch": 1.35
+      }
+    ]
+  },
+  "block.ice_cluster.break": {
+    "subtitle": "subtitles.foom.block.ice_cluster.break",
+    "sounds": [
+      {
+        "name": "minecraft:block.glass.break",
+        "type": "event",
+        "pitch": 1.35
+      }
+    ]
+  },
+  "block.lightning_cluster.ambient": {
+    "subtitle": "subtitles.foom.block.lightning_cluster.ambient",
+    "sounds": [
+      {
+        "name": "minecraft:block.respawn_anchor.charge",
+        "type": "event",
+        "pitch": 1.68
+      }
+    ]
+  },
+  "block.lightning_cluster.hit": {
+    "subtitle": "subtitles.foom.block.lightning_cluster.hit",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_cluster.hit",
+        "type": "event",
+        "pitch": 1.68
+      }
+    ]
+  },
+  "block.lightning_cluster.break": {
+    "subtitle": "subtitles.foom.block.lightning_cluster.break",
+    "sounds": [
+      {
+        "name": "minecraft:block.respawn_anchor.deplete",
+        "type": "event",
+        "pitch": 1.68
+      }
+    ]
+  },
+  "block.darkness_cluster.ambient": {
+    "subtitle": "subtitles.foom.block.darkness_cluster.ambient",
+    "sounds": [
+      {
+        "name": "minecraft:block.sculk_sensor.clicking_stop",
+        "type": "event",
+        "pitch": 0.64
+      }
+    ]
+  },
+  "block.darkness_cluster.hit": {
+    "subtitle": "subtitles.foom.block.darkness_cluster.hit",
+    "sounds": [
+      {
+        "name": "minecraft:block.sculk.hit",
+        "type": "event",
+        "pitch": 0.64
+      }
+    ]
+  },
+  "block.darkness_cluster.break": {
+    "subtitle": "subtitles.foom.block.darkness_cluster.break",
+    "sounds": [
+      {
+        "name": "minecraft:block.sculk.break",
+        "type": "event",
+        "pitch": 0.64
+      }
+    ]
+  }
 }

@@ -15,7 +15,16 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.util.Mth;
 
 /** Fits shared Studio components onto the polygon anatomy's local sockets. */
-record PolygonFoomParts(CaterpillarOrganModel organs, ModelPart traits, ModelPart face, ModelPart jaws, ModelPart limbs) {
+record PolygonFoomParts(CaterpillarOrganModel organs, ModelPart traits, ModelPart face, ModelPart jaws, ModelPart limbs,
+                        boolean modular) {
+    PolygonFoomParts(CaterpillarOrganModel organs, ModelPart traits, ModelPart face, ModelPart jaws, ModelPart limbs) {
+        this(organs, traits, face, jaws, limbs, false);
+    }
+
+    PolygonFoomParts modularParts() {
+        return new PolygonFoomParts(organs, traits, face, jaws, limbs, true);
+    }
+
     private static final int IVORY = 0xFFF0DFC1, BONE_SHADE = 0xFFB4A68A;
 
     static boolean replacesAntennae(CaterpillarGenome genome, int traits) {
@@ -50,7 +59,7 @@ record PolygonFoomParts(CaterpillarOrganModel organs, ModelPart traits, ModelPar
         }
         for (int side : new int[]{-1, 1}) {
             String s = suffix(side);
-            if (genome.supports(GILLS)) fit(organs.part("gill" + s), GILL, side, pose, buffer, light, overlay,
+            if (!modular && genome.supports(GILLS)) fit(organs.part("gill" + s), GILL, side, pose, buffer, light, overlay,
                     0xFFDB837C, 0.86F, 0.84F, 0.84F);
             if (horns) {
                 fit(traits.getChild("horn" + s), HORN, side, pose, buffer, light, overlay,
@@ -60,9 +69,11 @@ record PolygonFoomParts(CaterpillarOrganModel organs, ModelPart traits, ModelPar
             }
             if (CaterpillarVisualTrait.BONE_VISOR.isSet(mask)) fit(traits.getChild("visor_cheek" + s), HEAD_CHEEK, side,
                     pose, buffer, light, overlay, BONE_SHADE, 0.79F, 0.75F, 0.79F);
-            if (replacesAntennae(genome, mask)) antenna(pose, buffer, light, overlay, side, genome.supports(SCANNER),
+            if (modular ? CaterpillarVisualTrait.LONG_ANTENNAE.isSet(mask) : replacesAntennae(genome, mask))
+                antenna(pose, buffer, light, overlay, side, !modular && genome.supports(SCANNER),
                     CaterpillarVisualTrait.LONG_ANTENNAE.isSet(mask), palette, glow, pitch, sway, motion);
         }
+        if (modular) return;
         if (genome.supports(BOMBARDIER)) {
             pose.pushPose();
             MUZZLE.fit(pose, 1, 0, 5.85F, 7.6F, 0.84F, 0.80F, 0.83F);
@@ -132,19 +143,19 @@ record PolygonFoomParts(CaterpillarOrganModel organs, ModelPart traits, ModelPar
         for (int side : new int[]{-1, 1}) {
             String s = suffix(side);
             boolean occupied = side < 0 ? left : right;
-            if (genome.supports(ARMOR) && !occupied) fit(organs.part("armor" + s), ARMOR_MOUNT, side, pose, buffer, light, overlay,
+            if (!modular && genome.supports(ARMOR) && !occupied) fit(organs.part("armor" + s), ARMOR_MOUNT, side, pose, buffer, light, overlay,
                     side < 0 ? 0xFF9E849F : 0xFFAE97AF, 0.85F, 0.95F, 0.92F);
-            if (genome.supports(FINS)) {
+            if (!modular && genome.supports(FINS)) {
                 var fin = organs.part("fin" + s);
                 CaterpillarOrganModel.poseFin(fin, side, motion);
                 fit(fin, FIN, side, pose, buffer, light, overlay, 0xFF6BBBAB, 0.80F, 0.88F, claws ? 0.58F : 0.76F);
             }
-            if (claws) {
+            if (!modular && claws) {
                 var claw = organs.part("claw" + s);
                 claw.xRot = motion.claw();
                 fit(claw, CLAW, side, pose, buffer, light, overlay, 0xFFAD7A5E, 0.85F, 0.85F, 0.77F);
             }
-            if (genome.sprinter()) runner(pose, buffer, light, overlay, variant.palette().feet(), side, index, claws, motion);
+            if (!modular && genome.sprinter()) runner(pose, buffer, light, overlay, variant.palette().feet(), side, index, claws, motion);
             if (wings) {
                 var wing = organs.part("wing" + s);
                 var spar = organs.part("wing_spar" + s);
@@ -152,7 +163,7 @@ record PolygonFoomParts(CaterpillarOrganModel organs, ModelPart traits, ModelPar
                 fit(wing, WING, side, pose, buffer, light, overlay, index == 0 ? 0xFFA383DE : 0xFFBF95E3, 0.79F, 0.86F, 0.79F);
                 fit(spar, WING, side, pose, buffer, light, overlay, 0xFF674E9F, 0.79F, 0.86F, 0.79F);
             }
-            if (genome.supports(ELECTRIC_SPINES) && index % 2 == 0 && !occupied) {
+            if (!modular && genome.supports(ELECTRIC_SPINES) && index % 2 == 0 && !occupied) {
                 fit(organs.part("electric" + s), ELECTRIC, side, pose, buffer, illuminated(light, motion.shock() * 15), overlay,
                         side < 0 ? 0xFFA3B2FF : 0xFF84DDFF, 0.82F, 0.84F, 0.85F);
             }
@@ -167,12 +178,15 @@ record PolygonFoomParts(CaterpillarOrganModel organs, ModelPart traits, ModelPar
                 pose.popPose();
             }
         }
-        if (last && genome.supports(SPRING_LEGS)) {
+        if (!modular && last && genome.supports(SPRING_LEGS)) {
             var spring = organs.part("spring_tail");
             CaterpillarOrganModel.poseSpring(spring, motion);
+            pose.pushPose();
+            if (com.foom.entity.CaterpillarElement.ORDINARY.contains(genome.element())) pose.translate(0, -0.14F, 0);
             fit(spring, TAIL, 1, pose, buffer, light, overlay, 0xFF86646D, 0.93F, 0.92F, 0.82F);
+            pose.popPose();
         }
-        if (index == symbiont) {
+        if (!modular && index == symbiont) {
             pose.pushPose();
             if (top) pose.translate(0, 0, -4.25F * UNIT);
             fit(organs.part("symbiont"), SEGMENT_TOP, 1, pose, buffer, illuminated(light, 6 + motion.heal() * 9),
@@ -180,7 +194,7 @@ record PolygonFoomParts(CaterpillarOrganModel organs, ModelPart traits, ModelPar
             pose.popPose();
         }
         if (bed || CaterpillarVisualTrait.FLUFFY_CREST.isSet(mask)) {
-            if (bed) deck(organs.furBed(top), pose, buffer, light, overlay, 0xFFEAD8BE, 0.72F, 0.78F, 0.93F);
+            if (!modular && bed) deck(organs.furBed(top), pose, buffer, light, overlay, 0xFFEAD8BE, 0.72F, 0.78F, 0.93F);
             if (CaterpillarVisualTrait.FLUFFY_CREST.isSet(mask)) {
                 boolean shared = top || wings || bed || index == symbiont;
                 deck(traits.getChild(shared ? "cargo_crest" : "deck_crest"), pose, buffer, light, overlay,

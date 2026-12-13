@@ -23,7 +23,10 @@ final class PolygonFace {
     private final Map<float[][], float[][][]> lids = new IdentityHashMap<>();
     private final Map<float[][], float[][][]> eyeDetails = new IdentityHashMap<>();
 
-    PolygonFace(PolygonModel head) {
+    private final boolean innate;
+
+    PolygonFace(PolygonModel head, boolean innate) {
+        this.innate = innate;
         var bounds = new java.util.HashMap<String, EyeBounds>();
         head.forEachAnimatedBatch((part, vertices) -> {
             if (part.startsWith("lid_")) {
@@ -79,7 +82,7 @@ final class PolygonFace {
             @Override
             public boolean apply(String channel, PoseStack poses) {
                 if (channel.equals("jaw")) {
-                    if (replacement) return false;
+                    if (replacement && !innate) return false;
                     poses.mulPose(Axis.XP.rotation(jawAngle));
                     return true;
                 }

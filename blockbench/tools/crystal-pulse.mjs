@@ -2,6 +2,9 @@ import {inflateSync} from 'node:zlib';
 import {image, png} from './crystal-atlas.mjs';
 
 const pulses = {
+    ice_cluster: {brightness:[0.88,1], frames:[0,1], frametime:42},
+    lightning_cluster: {brightness:[0.38,1,0.64], frames:[{index:0,time:31},1,2,1,{index:0,time:56},2], frametime:2},
+    darkness_cluster: {brightness:[0.42,0.75,0.95], frames:[{index:0,time:70},1,2,1], frametime:13},
     ether_crystal_cluster: {
         brightness: [0.78, 0.87, 0.98],
         frames: [0, 1, 2, 1],

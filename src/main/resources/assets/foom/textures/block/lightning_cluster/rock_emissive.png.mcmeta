@@ -1,0 +1,22 @@
+{
+  "animation": {
+    "width": 64,
+    "height": 64,
+    "frametime": 2,
+    "frames": [
+      {
+        "index": 0,
+        "time": 31
+      },
+      1,
+      2,
+      1,
+      {
+        "index": 0,
+        "time": 56
+      },
+      2
+    ],
+    "interpolate": true
+  }
+}

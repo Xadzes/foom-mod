@@ -1,7 +1,15 @@
 {
   "variants": {
-    "": {
-      "model": "foom:block/ether_crystal_cluster"
-    }
+    "": [
+      {
+        "model": "foom:block/ether_crystal_cluster"
+      },
+      {
+        "model": "foom:block/ether_crystal_cluster_2"
+      },
+      {
+        "model": "foom:block/ether_crystal_cluster_3"
+      }
+    ]
   }
 }

@@ -46,7 +46,7 @@ export function writeCrystalBuildingModels(templateDirectory) {
         updated += Number(atomicWrite(path.join(output, name + '.json'), JSON.stringify(model, null, 2) + '\n'));
     }
 
-    for (const element of ['ether', 'fire', 'water']) {
+    for (const element of ['ether', 'fire', 'water', 'earth', 'ice', 'lightning', 'darkness']) {
         const prefix = element + '_crystal';
         const texture = name => 'foom:block/crystal_building/' + element + '/' + name;
         const bricks = {side: texture('bricks'), end: texture('bricks_top')};

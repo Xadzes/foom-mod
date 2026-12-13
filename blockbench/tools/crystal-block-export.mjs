@@ -8,7 +8,7 @@ import {compose, localTransform, radians, subtract, transformPoint, zero} from '
 
 const [,,source, id, destination, ...flags] = process.argv;
 if (!source || !/^[a-z][a-z0-9_]*$/.test(id ?? '') || !destination
-    || !flags.every(flag => ['--check','--facing'].includes(flag))) {
+    || !flags.every(flag => ['--check','--facing','--variant'].includes(flag))) {
     throw new Error('Usage: node blockbench/tools/crystal-block-export.mjs input.bbmodel block_id assets/foom [--check] [--facing]');
 }
 
@@ -95,8 +95,9 @@ const variants = flags.includes('--facing') ? {
     'facing=south': {model,x:90,y:180},
     'facing=west': {model,x:90,y:270}
 } : {'':{model}};
-const texturesByMaterial = {particle:'foom:block/'+id+'/rock_base',
-    ...Object.fromEntries(materials.map(material => [material,'foom:block/'+id+'/'+material]))};
+const family = flags.includes('--variant') ? id.replace(/_[23]$/, '') : id;
+const texturesByMaterial = {particle:'foom:block/'+family+'/rock_base',
+    ...Object.fromEntries(materials.map(material => [material,'foom:block/'+family+'/'+material]))};
 const objModel = (file, renderType) => ({
     loader:'neoforge:obj', model:'foom:models/block/'+file+'.obj', automatic_culling:false, flip_v:true,
     emissive_ambient:true, render_type:'minecraft:'+renderType, ambientocclusion:false, textures:texturesByMaterial
@@ -112,8 +113,9 @@ const resources = new Map([
     ['models/block/'+id+'.obj',objFor(faces)],
     ['models/block/'+id+'.mtl',mtl.join('\n')]
 ]);
+if (flags.includes('--variant')) resources.delete('blockstates/'+id+'.json');
 if (crownFaces[0].length) resources.set('models/block/'+id+'_crown.obj',objFor(crownFaces));
-for (let i = 0; i < materials.length; i++) {
+for (let i = 0; i < materials.length && family === id; i++) {
     const {path: texturePath, width, height} = textures[i];
     const target = 'textures/block/'+id+'/'+materials[i]+'.png';
     const bytes = fs.readFileSync(path.resolve(path.dirname(source),texturePath));
