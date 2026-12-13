@@ -66,11 +66,18 @@ final class MineralDeposits extends Feature<NoneFeatureConfiguration> {
                 if (pos != null && !sites.contains(pos)) sites.add(pos);
             }
             if (sites.size() >= 2) {
-                for (var site : sites) chunk.setBlockState(site, block.defaultBlockState(), false);
+                // Preserve the deposit frequency and halve the actual successful sites.
+                int count = sites.size();
+                if (block == CrystalRegistry.LIGHTNING_CLUSTER.get()) count = lightningCount(count, random.nextBoolean());
+                for (int i = 0; i < count; i++) chunk.setBlockState(sites.get(i), block.defaultBlockState(), false);
                 return;
             }
             sites.clear();
         }
+    }
+
+    static int lightningCount(int sites, boolean roundUp) {
+        return (sites + (roundUp ? 1 : 0)) / 2;
     }
 
     private static BlockPos find(ProtoChunk chunk, Block block, int x, int z, int top, int bottom) {

@@ -769,6 +769,32 @@ public final class ContractChecks {
         helper.succeed();
     }
 
+    @GameTest(template = "dance_floor", batch = "master_house")
+    public static void masterWorkshopKeepsAccessAcrossChunkLimits(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var floor = helper.absolutePos(new BlockPos(12, 1, 10));
+        var house = new VillageStationPiece(floor, floor, "plains");
+        var bounds = house.getBoundingBox();
+        int split = floor.getX();
+        house.place(level, new net.minecraft.world.level.levelgen.structure.BoundingBox(
+                bounds.minX(), bounds.minY(), bounds.minZ(), split, bounds.maxY(), bounds.maxZ()));
+        helper.assertTrue(level.isEmptyBlock(floor.offset(2, 1, 2)), "Structure crossed the placement limit");
+        house.place(level, new net.minecraft.world.level.levelgen.structure.BoundingBox(
+                split+1, bounds.minY(), bounds.minZ(), bounds.maxX(), bounds.maxY(), bounds.maxZ()));
+        helper.assertTrue(level.getBlockEntity(floor.above()) instanceof CrystalBeacon beacon
+                        && level.getBlockState(beacon.workbench()).is(FoomEconomy.CRYSTAL_WORKBENCH.get())
+                        && level.getBlockState(floor.offset(-2,1,2)).is(FoomEconomy.CRYSTAL_TRADE_TERMINAL.get())
+                        && level.getBlockState(floor.offset(-2,2,2)).is(FoomEconomy.CRYSTAL_TRADE_TERMINAL.get()),
+                "Workshop lost equipment across placement boundary");
+        for (int y=1;y<=2;y++) {
+            helper.assertTrue(level.isEmptyBlock(floor.offset(1,y,0)) && level.isEmptyBlock(floor.offset(1,y,2))
+                    && level.getBlockState(floor.offset(1,y,1)).is(Blocks.SPRUCE_DOOR), "Blocked workshop entrance");
+        }
+        helper.assertTrue(level.getBlockState(floor.offset(-2,1,5)).is(Blocks.CYAN_BED)
+                && level.getBlockState(floor.offset(-2,1,4)).is(Blocks.CYAN_BED), "Bedroom incomplete");
+        helper.succeed();
+    }
+
     @GameTest(template = TEMPLATE)
     public static void vanillaVillageStartContainsOneNonOverlappingStation(GameTestHelper helper) {
         var level = helper.getLevel();
@@ -781,7 +807,7 @@ public final class ContractChecks {
         var stations = start.getPieces().stream().filter(VillageStationPiece.class::isInstance).toList();
         helper.assertTrue(start.isValid() && stations.size() == 1, "The jigsaw start lacks exactly one station");
         var box = stations.getFirst().getBoundingBox();
-        helper.assertTrue(box.getXSpan() == 7 && box.getZSpan() == 7 && start.getPieces().stream().noneMatch(piece ->
+        helper.assertTrue(box.getXSpan() == 9 && box.getZSpan() == 11 && box.getYSpan() == 15 && start.getPieces().stream().noneMatch(piece ->
                         piece != stations.getFirst() && piece.getBoundingBox().intersects(box.minX(), box.minZ(), box.maxX(), box.maxZ())),
                 "The station lies over a vanilla piece");
         helper.succeed();

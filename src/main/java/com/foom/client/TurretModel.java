@@ -17,6 +17,49 @@ public final class TurretModel {
     private final TurretWeapon weapon;
     private TurretGeometry geometry;
     private VisualClips clips;
+    private final org.joml.Vector3f center = new org.joml.Vector3f();
+    private final org.joml.Vector3f extent = new org.joml.Vector3f();
+
+    private float measuredYaw=Float.NaN, measuredPitch;
+    private void measurePreview(float yaw,float pitch) {
+        measuredYaw=yaw;
+        measuredPitch=pitch;
+        aim(geometry.root(),0,0);
+        var transform=new PoseStack();
+        transform.mulPose(com.mojang.math.Axis.XP.rotationDegrees(pitch));
+        transform.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
+        transform.scale(1,-1,1);
+        var min = new org.joml.Vector3f(Float.POSITIVE_INFINITY);
+        var max = new org.joml.Vector3f(Float.NEGATIVE_INFINITY);
+        geometry.root().visit(transform, (pose,path,index,cube) -> {
+            if (!path.startsWith("/rotating_base")) return;
+            for (int i=0; i<8; i++) {
+                var point = pose.pose().transformPosition(
+                        ((i&1)==0 ? cube.minX : cube.maxX)/16,
+                        ((i&2)==0 ? cube.minY : cube.maxY)/16,
+                        ((i&4)==0 ? cube.minZ : cube.maxZ)/16, new org.joml.Vector3f());
+                min.min(point);
+                max.max(point);
+            }
+        });
+        center.set(min).add(max).mul(.5f);
+        extent.set(max).sub(min);
+    }
+
+    void preview(PoseStack pose, MultiBufferSource buffers, float width, float height, float zoom,
+                 float yaw, float pitch, String state, int energy) {
+        if (geometry==null) return;
+        if (measuredYaw!=yaw || measuredPitch!=pitch) measurePreview(yaw,pitch);
+        if (!center.isFinite()) return;
+        float scale = zoom * Math.min(width/extent.x,height/extent.y);
+        pose.scale(scale,scale,scale);
+        pose.translate(-center.x,-center.y,-center.z);
+        pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(pitch));
+        pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
+        pose.scale(1,-1,1);
+        render(pose,buffers,0xf000f0,net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,0,0,state,energy);
+    }
+
 
     private TurretModel(TurretWeapon weapon) {
         this.weapon = weapon;
@@ -30,22 +73,22 @@ public final class TurretModel {
 
     public void reload(net.minecraft.server.packs.resources.ResourceManager resources) {
         geometry = TurretGeometry.load(resources, weapon);
+        measuredYaw=Float.NaN;
         clips = weapon == TurretWeapon.CRYSTAL
                 ? VisualClips.load(resources, weapon.model, geometry.root(), Caterpillar.MAX_BODY_SEGMENTS, TurretModel::visualGroup)
                 : null;
     }
 
     void renderMounted(PoseStack poses, MultiBufferSource buffers, int light, int overlay, float yaw, float pitch,
-                       String state, int energy, int burstTick, int cooldown, Caterpillar foom, int segment, float partialTick,
-                       boolean fitted) {
+                       String state, int energy, int burstTick, int cooldown, Caterpillar foom, int segment, float partialTick) {
         if (clips == null) {
-            render(poses, buffers, light, overlay, yaw, pitch, state, energy, burstTick, cooldown, fitted);
+            render(poses, buffers, light, overlay, yaw, pitch, state, energy, burstTick, cooldown);
             return;
         }
         var previous = VisualPose.current();
         try {
             clips.push(foom, segment, clipState(state), (foom.tickCount + (double) partialTick) / 20);
-            render(poses, buffers, light, overlay, yaw, pitch, state, energy, burstTick, cooldown, fitted);
+            render(poses, buffers, light, overlay, yaw, pitch, state, energy, burstTick, cooldown);
         } finally {
             VisualPose.restore(previous);
         }
@@ -75,15 +118,15 @@ public final class TurretModel {
 
     public void render(PoseStack poses, MultiBufferSource buffers, int light, int overlay,
                        float yaw, float pitch, String state, int energy) {
-        render(poses, buffers, light, overlay, yaw, pitch, state, energy, 0, 0, false);
+        render(poses, buffers, light, overlay, yaw, pitch, state, energy, 0, 0);
     }
 
     private void render(PoseStack poses, MultiBufferSource buffers, int light, int overlay,
-                        float yaw, float pitch, String state, int energy, int burstTick, int cooldown, boolean fitted) {
+                        float yaw, float pitch, String state, int energy, int burstTick, int cooldown) {
         if (geometry == null) return;
         var head = aim(geometry.root(), yaw, pitch);
         var indicators = head.getChild("indicators");
-        geometry.render(poses, buffers.getBuffer(RenderType.entityCutout(geometry.texture())), light, overlay, fitted);
+        geometry.render(poses, buffers.getBuffer(RenderType.entityCutout(geometry.texture())), light, overlay);
         int color = switch (state) {
             case "FIRING" -> 0xFFF5D9FF;
             case "CHARGING" -> 0xFFE6A2FF;

@@ -116,6 +116,21 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     private final CaterpillarMood.State mood = new CaterpillarMood.State();
     private final CaterpillarAbilities abilities = new CaterpillarAbilities(this);
     private final CaterpillarStamina stamina = new CaterpillarStamina(this);
+    final InnatePower innate = new InnatePower();
+    private static final EntityDataAccessor<Long> POWER_END =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.LONG);
+
+    void setPowerEnd(long end) { entityData.set(POWER_END, end); }
+    boolean powered(CaterpillarElement element) {
+        return genome().element() == element && level().getGameTime() < entityData.get(POWER_END);
+    }
+
+    @Override public boolean canFreeze() { return genome().element() != CaterpillarElement.ICE && super.canFreeze(); }
+    @Override public void makeStuckInBlock(net.minecraft.world.level.block.state.BlockState state, Vec3 factor) {
+        if (state.is(net.minecraft.world.level.block.Blocks.POWDER_SNOW) && genome().element() == CaterpillarElement.ICE) return;
+        super.makeStuckInBlock(state, factor);
+    }
+
     private final CaterpillarDigging digging = new CaterpillarDigging();
     private final CaterpillarAudio audio = new CaterpillarAudio();
     private CaterpillarHabits habits;
@@ -252,6 +267,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
         builder.define(CAMOUFLAGED, false);
         builder.define(DIGGING_ENABLED, false);
         builder.define(HABIT, (byte) 0);
+        builder.define(POWER_END, 0L);
         builder.define(STAMINA, CaterpillarStamina.MAX);
         builder.define(EXHAUSTED_AT, -1L);
         builder.define(SPRING_PHASE, (byte) 0);
@@ -713,6 +729,12 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
         if (CaterpillarTraversalUpgrades.fly(this, input)) {
             return;
         }
+        if (genome().element() == CaterpillarElement.ETHER && !onGround() && !isInLiquid()) {
+            var motion = getDeltaMovement();
+            if (motion.y < 0 && isControlledByLocalInstance())
+                setDeltaMovement(motion.x, Math.max(motion.y, powered(CaterpillarElement.ETHER) ? 0 : -.12), motion.z);
+            resetFallDistance();
+        }
         CaterpillarTraversalUpgrades.glide(this, input);
         super.travel(input);
         CaterpillarTraversalUpgrades.floatInSupportedFluid(this);
@@ -849,7 +871,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
 
     @Override
     public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
-        if (dancer != null && dancer.consumesDanceFall()) return false;
+        if (genome().element() == CaterpillarElement.ETHER || dancer != null && dancer.consumesDanceFall()) return false;
         if (CaterpillarTraversalUpgrades.mountedFlight(this) && !abilities.springMotion()) {
             return false;
         }
@@ -896,6 +918,23 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
         } finally {
             applyingCheckedMovement = false;
         }
+    }
+
+    @Override
+    public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps) {
+        // Tracking can pair a recalled pet at its old position before the teleport packet.
+        // An entity outside ticking chunks cannot interpolate itself back into range.
+        if (level().isClientSide() && !isVehicle() && !isPassenger()
+                && (distanceToSqr(x,y,z) > 64 || !level().hasChunkAt(blockPosition()))) {
+            super.lerpTo(x,y,z,yaw,pitch,0);
+            moveTo(x,y,z,yaw,pitch);
+            setYBodyRot(yaw);
+            setYHeadRot(yaw);
+            resetTrailHistory();
+            initializeHerdPose();
+            return;
+        }
+        super.lerpTo(x,y,z,yaw,pitch,steps);
     }
 
     @Override

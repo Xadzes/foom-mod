@@ -35,6 +35,7 @@ final class CaterpillarSaveData {
         CaterpillarAppearance.write(caterpillar, tag);
         caterpillar.abilities().save(tag);
         caterpillar.staminaState().save(tag);
+        caterpillar.innate.save(caterpillar, tag);
         CaterpillarHabits.save(caterpillar, tag);
         if (caterpillar.diggingEnabled()) tag.putBoolean("DiggingEnabled", true);
         tag.putInt("SegmentCount", caterpillar.getSegmentCount());
@@ -47,15 +48,16 @@ final class CaterpillarSaveData {
         if (caterpillar.supportsCargo()) {
             loadCargoModules(caterpillar, tag);
         }
-        caterpillar.equipment().loadExtra(tag);
         CaterpillarAppearance.read(caterpillar, tag);
         caterpillar.abilities().load(tag);
         caterpillar.staminaState().load(tag);
+        caterpillar.innate.load(caterpillar, tag);
         CaterpillarHabits.load(caterpillar, tag);
         caterpillar.setDiggingEnabled(tag.getBoolean("DiggingEnabled"));
         int count = tag.getInt("SegmentCount");
         int maximum = tag.contains("MaxSegments", Tag.TAG_ANY_NUMERIC) ? tag.getInt("MaxSegments") : count;
         caterpillar.setSegmentCounts(count, maximum);
+        caterpillar.equipment().loadExtra(tag);
     }
 
     private static void loadCargoModules(Caterpillar caterpillar, CompoundTag tag) {

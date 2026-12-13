@@ -1,6 +1,6 @@
 // Symmetric organ library. Units are 1/16 block, +Z faces the nose.
 import fs from 'node:fs';
-import {createHash} from 'node:crypto';
+import {tissue} from './tissue.mjs';
 import {deflateSync,crc32} from 'node:zlib';
 import assert from 'node:assert/strict';
 import {bakePolygon} from './polygon-export.mjs';
@@ -29,9 +29,6 @@ const colors={E:'644496 c591ff afffff',F:'793448 fc682c ffe680',W:'22658b 3ecec4
 const design=fs.readFileSync('blockbench/tools/mutation-design.txt','utf8').trim().split(/\r?\n/).map(x=>x.split('|'));
 design.push(['B00','Бомбардир','Существующие снаряды','Мускульное жерло с розеткой'],
     ['ARC','Контур Молнии','Врождённые дуги','Два корня и светлая жила']);
-const add=(a,b)=>a.map((v,i)=>v+b[i]), sub=(a,b)=>a.map((v,i)=>v-b[i]), mul=(a,n)=>a.map(x=>x*n);
-const cross=([a,b,c],[d,e,f])=>[b*f-c*e,c*d-a*f,a*e-b*d], unit=a=>mul(a,1/Math.hypot(...a));
-const uuid=s=>createHash('sha256').update(s).digest('hex').slice(0,32).replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/,'$1-$2-$3-$4-$5');
 const number=n=>{let b=Buffer.alloc(4);b.writeUInt32BE(n);return b};
 function chunk(tag,bytes){
     let body=Buffer.concat([Buffer.from(tag),bytes]);
@@ -68,70 +65,9 @@ for(const [id,title,action,art] of design){
     if(alt && !['N01','N02','N07'].includes(id))continue;
     const zone=Object.keys(zones).find(z=>zones[z].split(' ').includes(id)), origin=sockets[zone];
     assert(origin,id);
-    const project={meta:{format_version:'5.0',model_format:'free',box_uv:false},name:id,
-        resolution:{width:64,height:64},textures:[{name:'organ_tissue.png',id:'0',uuid:uuid('tissue'),width:64,height:64,uv_width:64,uv_height:64,mode:'bitmap',visible:true,source:'data:image/png;base64,'+png.toString('base64')}],
-        groups:[],outliner:[],elements:[]};
-    function group(name,p,parent){
-        const g={name,origin:p,rotation:[0,0,0],uuid:uuid(id+name),export:true,visibility:true};
-        project.groups.push(g);
-        const node={uuid:g.uuid,children:[],isOpen:true};
-        (parent?.children??project.outliner).push(node);
-        return node;
-    }
-    const root=group('root',[0,0,0]),parts={};
+    const {project,parts,limb}=tissue(id,png,Object.keys(colors).indexOf(id[0]),{furBand:v5 && id==='N07'});
     for(const side of (origin[0]||id==='ARC'?[1,-1]:[1])){
-        const mirror=([x,y,z])=>[side*x,y,z], pivot=mirror(origin);
-        const name=side<0?'left':'right';
-        let parent=group(name,pivot,root);
-        parts[name]={motion:name,splitElements:true};
-        let meshes={}, hinge=pivot, branch=name;
-        function joint(label,point,nested=false){
-            hinge=add(pivot,mirror(point));
-            const suffix=label+'_'+name;
-            const prev=nested?parent:root.children.find(c=>c.uuid===uuid(id+name));
-            parent=group(suffix,hinge,prev);
-            branch=(nested?branch:name)+'/'+suffix;
-            parts[branch]={motion:suffix,splitElements:true};
-            meshes={};
-        }
-        function tube(mat,path,n=6,flat=1){
-            const key=['root_skin','cortex','tissue','vein'][mat]+'_'+branch.split('/').at(-1);
-            if(!meshes[key]){
-                const mesh={name:key,uuid:uuid(id+key),origin:hinge,type:'mesh',rotation:[0,0,0],
-                    shading:'flat',render_sides:'front',export:true,visibility:true,vertices:{},faces:{}};
-                meshes[key]=mesh;project.elements.push(mesh);parent.children.push(mesh.uuid);
-            }
-            const e=meshes[key], points=path.map(p=>p.slice(0,3));
-            let u;
-            const rings=points.map((p,i)=>{
-                const t=unit(sub(points[Math.min(i+1,path.length-1)],points[Math.max(0,i-1)]));
-                if(!u)u=Math.abs(t[1])>.9?[1,0,0]:[0,1,0];
-                const v=unit(cross(t,u));u=cross(v,t);
-                const r=path[i][3];
-                return Array.from({length:n},(_,j)=>{
-                    const a=2*Math.PI*j/n, k='v'+Object.keys(e.vertices).length.toString(36).padStart(6,'0');
-                    e.vertices[k]=add(sub(pivot,hinge),mirror(add(p,add(mul(u,r*Math.cos(a)),mul(v,r*flat*Math.sin(a)))))).map(x=>+x.toFixed(5));
-                    return k;
-                });
-            });
-            function tri(a,b,c){
-                if(side<0)[b,c]=[c,b];
-                const x=mat*16+1,y=Object.keys(colors).indexOf(id[0])*6+.5;
-                const fur=v5 && id==='N07' && mat===0;
-                e.faces['f'+Object.keys(e.faces).length.toString(36).padStart(6,'0')]={vertices:[a,b,c],uv:fur?{[a]:[1,60.2],[b]:[14,60.9],[c]:[8,63.8]}:{[a]:[x,y],[b]:[x+14,y+2],[c]:[x+5,y+5]},texture:0};
-            }
-            for(let i=1;i<rings.length;i++)for(let j=0;j<n;j++){
-                const k=(j+1)%n,a=rings[i-1],b=rings[i];
-                tri(a[j],a[k],b[j]);tri(a[k],b[k],b[j]);
-            }
-            for(let j=1;j<n-1;j++){
-                const a=rings[0],b=rings.at(-1);
-                tri(a[0],a[j+1],a[j]);tri(b[0],b[j],b[j+1]);
-            }
-        }
-        const bud=(m,x,y,z,r,h=r,w=1)=>tube(m,[[x,y-h,z,r*.32],[x,y-h*.32,z,r*.94],[x,y+h*.32,z,r],[x,y+h,z,r*.32]],6,w);
-        const shard=(x,y,z,h,r,lean=.4)=>tube(2,[[x,y,z,r*.6],[x+lean*.35,y+h*.35,z,r],[x+lean,y+h*.83,z,r*.56],[x+lean*1.1,y+h,z,.055]],5);
-        const fan=(m,a,b,r,w)=>tube(m,[[...a,r*.43],[...add(mul(a,.55),mul(b,.45)),r],[...b,.085]],6,w);
+        const {tube,bud,fan,shard,joint}=limb(origin,side);
         const offsets=[-1,0,1];
         if(v5 && sculpt({id,alt,tube,bud,fan,shard,joint,side}))continue;
         if(id!=='ARC')bud(0,0,0,0,zone==='deck'?2:1,zone==='deck'?.8:.88,zone==='deck'?1.5:1.13);

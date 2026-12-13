@@ -41,6 +41,7 @@ final class CaterpillarMovement {
 
     float riddenSpeed(Player rider) {
         return (float) caterpillar.getAttributeValue(Attributes.MOVEMENT_SPEED)
+                * (caterpillar.powered(CaterpillarElement.LIGHTNING) ? 1.65F : 1)
                 * (caterpillar.staminaState().canSprint(rider) ? CaterpillarStats.sprintMultiplier(caterpillar.genome()) : 1);
     }
 

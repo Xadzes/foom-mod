@@ -212,6 +212,9 @@ public final class PolygonModelCheck {
             }
             checkMotion(anatomy);
             new MutationParts(resources);
+            new IndividualParts(resources);
+            for (var variant : com.foom.entity.CaterpillarVariant.values())
+                require(variant.headPalette() == variant.palette(), "Split head palette " + variant);
             int modules = 0;
             for (var ability : com.foom.entity.CaterpillarAbility.values()) {
                 var id = com.foom.entity.MutationMatrix.id(ability);
@@ -510,10 +513,16 @@ public final class PolygonModelCheck {
             }
         }
         for (var variant : com.foom.equipment.TurretWeapon.values()) {
-            float collar = 3.25F;
-            var base = PolygonEquipmentFit.foundation(variant, collar);
-            require(Math.abs(base.transformPosition(0, collar / 16, 0, new Vector3f()).y - collar / 16) < 1E-6F,
-                    "Foundation shifted the rotating turret collar for " + variant);
+            var root = com.foom.model.AttachmentPose.packaged("anatomy/" + variant.model + ".json").getAsJsonObject("root");
+            var rig = new com.foom.model.TurretRig(root);
+            for (var point : List.of(com.foom.equipment.EquipmentLayout.Point.PORT,
+                    com.foom.equipment.EquipmentLayout.Point.STARBOARD)) {
+                var socket = com.foom.model.FoomEquipmentAnchors.weapon(point);
+                var rotorFrame = rig.mountFrame(socket);
+                for (var pose : com.foom.model.AttachmentPose.path(root, "rotating_base")) pose.appendTo(rotorFrame);
+                require(com.foom.model.TurretRig.point(rotorFrame, net.minecraft.world.phys.Vec3.ZERO)
+                        .distanceTo(socket.pivot()) < 1E-6, "Rotor detached from " + point + " for " + variant);
+            }
         }
         require(failures.isEmpty(), String.join("; ", failures));
     }

@@ -15,11 +15,16 @@ public record EquipmentLayout(List<Segment> segments) {
     }
 
     public enum Category {
-        SADDLE, CARGO, WEAPON, ARMOR, SPECIAL, UPGRADE
+        SADDLE, CARGO, RACK, WEAPON, ARMOR, SPECIAL, UPGRADE
     }
 
     public enum Point {
-        SADDLE("saddle"), TOP("top"), LEFT("left"), RIGHT("right");
+        SADDLE("saddle"), TOP("top"), LEFT("left"), RIGHT("right"),
+        PORT("port"), STARBOARD("starboard"), CENTER("center");
+
+        public boolean socket() {
+            return this == PORT || this == STARBOARD || this == CENTER;
+        }
 
         private final String id;
 
@@ -70,8 +75,11 @@ public record EquipmentLayout(List<Segment> segments) {
 
     private static final List<Mount> BODY_MOUNTS = List.of(
             new Mount(Point.LEFT, Set.of(Category.UPGRADE), true),
-            new Mount(Point.TOP, Set.of(Category.CARGO, Category.WEAPON, Category.ARMOR, Category.SPECIAL), true),
-            new Mount(Point.RIGHT, Set.of(Category.UPGRADE), true));
+            new Mount(Point.TOP, Set.of(Category.CARGO, Category.RACK, Category.ARMOR, Category.SPECIAL), true),
+            new Mount(Point.RIGHT, Set.of(Category.UPGRADE), true),
+            new Mount(Point.PORT, Set.of(Category.WEAPON), true),
+            new Mount(Point.STARBOARD, Set.of(Category.WEAPON), true),
+            new Mount(Point.CENTER, Set.of(Category.WEAPON), true));
 
     private static final EquipmentLayout BONE_GUARDIAN = new EquipmentLayout(List.of(
             new Segment(HEAD, List.of(new Mount(Point.SADDLE, Set.of(Category.SADDLE), false),

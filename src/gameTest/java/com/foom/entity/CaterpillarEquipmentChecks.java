@@ -1,6 +1,8 @@
 package com.foom.entity;
 
 import com.foom.Foom;
+import com.foom.equipment.WeaponRack;
+import com.foom.equipment.WeaponRack.Size;
 import com.foom.equipment.EquipmentLayout.Address;
 import com.foom.equipment.EquipmentLayout;
 import com.foom.equipment.EquipmentLayout.Category;
@@ -47,14 +49,16 @@ public final class CaterpillarEquipmentChecks {
     private static final String TEMPLATE = "caterpillar_check";
 
     @GameTest(template = TEMPLATE)
-    public static void crystalTurretInstallsAndSavesOnTopMount(GameTestHelper helper) {
+    public static void crystalTurretInstallsAndSavesOnSideMount(GameTestHelper helper) {
         Caterpillar foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
         Player owner = mount(helper, foom);
-        Address address = new Address(0, Point.TOP);
+        Address address = new Address(0, Point.PORT);
+        helper.assertTrue(foom.equipment().install(owner, new Address(0, Point.TOP),
+                new ItemStack(Foom.RACKS.get(com.foom.equipment.WeaponRack.MEDIUM).get())), "Missing medium rack");
         ItemStack turret = new ItemStack(Foom.CRYSTAL_TURRET.get());
 
         helper.assertTrue(foom.equipment().canInstall(address, turret),
-                "Crystal turret was rejected by the top weapon mount");
+                "Crystal turret was rejected by the side weapon mount");
         helper.assertTrue(foom.equipment().install(owner, address, turret),
                 "Crystal turret could not be installed");
         helper.assertTrue(foom.equipment().display(address).is(Foom.CRYSTAL_TURRET.get()),
@@ -85,7 +89,7 @@ public final class CaterpillarEquipmentChecks {
             var menu = new EquipmentMenu(1, owner.getInventory(), foom, foom.equipment().layout());
             var client = clientMenu(helper, owner, menu.layout(), foom.getId());
             helper.assertTrue(client.layout().equals(menu.layout()) && client.mountId() == foom.getId()
-                    && client.layout().segments().size() == count + 1 && client.equipmentSlots().size() == count * 3 + 1,
+                    && client.layout().segments().size() == count + 1 && client.equipmentSlots().size() == count * 6 + 1,
                     "Incorrect layout received for a foom with " + count + " body segments");
             helper.assertTrue(menu.health() == 11.5F && menu.maxHealth() == foom.getMaxHealth(), "Incorrect health data");
             helper.assertTrue(!menu.clickMenuButton(owner, Integer.MAX_VALUE)
@@ -230,18 +234,20 @@ public final class CaterpillarEquipmentChecks {
         foom.setSaddle(new ItemStack(Items.SADDLE));
         helper.assertTrue(owner.startRiding(foom), "Could not mount the test foom");
 
-        var address = new Address(1, Point.TOP);
+        var address = new Address(1, Point.PORT);
+        helper.assertTrue(foom.equipment().install(owner, new Address(1, Point.TOP),
+                new ItemStack(Foom.RACKS.get(com.foom.equipment.WeaponRack.MEDIUM).get())), "Missing medium rack");
         helper.assertTrue(foom.equipment().install(owner, address, new ItemStack(Foom.CRYSTAL_TURRET.get()))
                 && foom.equipment().open(owner), "Could not install the turret or open equipment");
         var server = (EquipmentMenu) owner.containerMenu;
         var client = clientMenu(helper, owner, server.layout(), foom.getId());
         client.initializeContents(0, server.slots.stream().map(slot -> slot.getItem().copy()).toList(), ItemStack.EMPTY);
-        helper.assertTrue(!client.selectedTurret(), "The button appeared on the wrong segment");
+        helper.assertTrue(!client.selectedTurret(Point.PORT), "The button appeared on the wrong segment");
 
         helper.assertTrue(server.clickMenuButton(owner, EquipmentMenu.FIRST_SEGMENT_BUTTON + 2),
                 "Could not select the turret's segment");
         client.setData(0, server.selectedIndex());
-        helper.assertTrue(client.selectedTurret(), "Client did not expose the turret button after slot and selection sync");
+        helper.assertTrue(client.selectedTurret(Point.PORT), "Client did not expose the turret button after slot and selection sync");
 
         helper.assertTrue(server.clickMenuButton(owner, EquipmentMenu.OPEN_TURRET_BUTTON)
                         && owner.containerMenu instanceof TurretMenu opened && opened.address().equals(address),
@@ -251,8 +257,8 @@ public final class CaterpillarEquipmentChecks {
         helper.assertTrue(turret.clickMenuButton(owner, TurretMenu.REFUEL_BUTTON)
                         && foom.equipment().turretEnergy(address) == 10,
                 "A newly installed turret could not be armed through the menu");
-        client.setItem(activeSlot(client, Point.TOP), 1, ItemStack.EMPTY);
-        helper.assertTrue(!client.selectedTurret(), "The button survived removal of the turret from the synced slot");
+        client.setItem(activeSlot(client, Point.PORT), 1, ItemStack.EMPTY);
+        helper.assertTrue(!client.selectedTurret(Point.PORT), "The button survived removal of the turret from the synced slot");
         owner.closeContainer();
         owner.stopRiding();
         helper.getLevel().getServer().getPlayerList().remove(owner);
@@ -264,7 +270,9 @@ public final class CaterpillarEquipmentChecks {
         Caterpillar foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
         Player owner = mount(helper, foom);
         Player stranger = player(helper);
-        Address address = new Address(0, Point.TOP);
+        Address address = new Address(0, Point.PORT);
+        helper.assertTrue(foom.equipment().install(owner, new Address(0, Point.TOP),
+                new ItemStack(Foom.RACKS.get(com.foom.equipment.WeaponRack.MEDIUM).get())), "Missing medium rack");
         helper.assertTrue(foom.equipment().install(owner, address, new ItemStack(Foom.CRYSTAL_TURRET.get())),
                 "Could not install turret");
         TurretMenu menu = new TurretMenu(3, owner.getInventory(), foom, address);
@@ -316,7 +324,9 @@ public final class CaterpillarEquipmentChecks {
         Caterpillar foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
         foom.setNoAi(true);
         Player owner = mount(helper, foom);
-        Address address = new Address(0, Point.TOP);
+        Address address = new Address(0, Point.PORT);
+        helper.assertTrue(foom.equipment().install(owner, new Address(0, Point.TOP),
+                new ItemStack(Foom.RACKS.get(com.foom.equipment.WeaponRack.MEDIUM).get())), "Missing medium rack");
         foom.equipment().install(owner, address, new ItemStack(Foom.CRYSTAL_TURRET.get()));
         foom.equipment().refuelTurret(owner, address,
                 new ItemStack(com.foom.economy.FoomEconomy.FOOM_CRYSTAL.get()));
@@ -327,7 +337,7 @@ public final class CaterpillarEquipmentChecks {
         enemy.setInvulnerable(true);
         float initialHealth = enemy.getHealth();
         helper.runAfterDelay(35, () -> {
-            CompoundTag turret = foom.getEquipmentVisuals().getCompound("0/top#turret");
+            CompoundTag turret = foom.getEquipmentVisuals().getCompound("0/port#turret");
             helper.assertTrue(enemy.getHealth() == initialHealth && turret.getString("state").equals("STANDBY")
                             && foom.equipment().turretEnergy(address) == 10,
                     "Unmounted turret mismatch: health " + initialHealth + " -> " + enemy.getHealth()
@@ -339,13 +349,15 @@ public final class CaterpillarEquipmentChecks {
 
     @GameTest(template = TEMPLATE, timeoutTicks = 100)
     public static void mountedTurretConsumesOneCycleAndDamagesTheFirstTarget(GameTestHelper helper) {
-        Caterpillar foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
+        Caterpillar foom = helper.spawn(Foom.CATERPILLAR.get(), 7, 1, 4); // Leave the port firing lane inside the arena.
         foom.setNoAi(true);
         foom.setNoGravity(true);
         foom.setGenome(CaterpillarGenome.DEFAULT);
         foom.yBodyRot = foom.yBodyRotO = 0;
         Player owner = mount(helper, foom);
-        Address address = new Address(0, Point.TOP);
+        Address address = new Address(0, Point.PORT);
+        helper.assertTrue(foom.equipment().install(owner, new Address(0, Point.TOP),
+                new ItemStack(Foom.RACKS.get(com.foom.equipment.WeaponRack.MEDIUM).get())), "Missing medium rack");
         foom.equipment().install(owner, address, new ItemStack(Foom.CRYSTAL_TURRET.get()));
         for (int i = 0; i < 3; i++) {
             foom.equipment().refuelTurret(owner, address,
@@ -353,7 +365,7 @@ public final class CaterpillarEquipmentChecks {
         }
 
         helper.runAfterDelay(3, () -> {
-            var shot = TurretGeometryData.mounted(foom, 0, CaterpillarMotion.sample(foom, 1)).shot(0, 12);
+            var shot = TurretGeometryData.mounted(foom, new Address(0, Point.PORT), CaterpillarMotion.sample(foom, 1), TurretWeapon.CRYSTAL).shot(0, 12);
             Vec3 targetCenter = shot.center().add(shot.forward().scale(3));
             var enemy = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
             helper.assertTrue(enemy != null, "Could not create the turret target");
@@ -364,10 +376,10 @@ public final class CaterpillarEquipmentChecks {
             enemy.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
             float initialHealth = enemy.getHealth();
             helper.runAfterDelay(60, () -> {
-                CompoundTag turret = foom.getEquipmentVisuals().getCompound("0/top#turret");
+                CompoundTag turret = foom.getEquipmentVisuals().getCompound("0/port#turret");
                 CompoundTag beam = turret.getCompound("beam");
                 CompoundTag end = beam.getCompound("end");
-                Vec3 muzzle = TurretGeometryData.mounted(foom, 0, CaterpillarMotion.sample(foom, 1))
+                Vec3 muzzle = TurretGeometryData.mounted(foom, new Address(0, Point.PORT), CaterpillarMotion.sample(foom, 1), TurretWeapon.CRYSTAL)
                         .shot(turret.getFloat("yaw"), turret.getFloat("pitch")).center();
                 helper.assertTrue(enemy.getHealth() <= initialHealth - 4
                                 && foom.equipment().turretEnergy(address) == 27,
@@ -442,7 +454,7 @@ public final class CaterpillarEquipmentChecks {
             foom.setAge(age);
             var motion = CaterpillarMotion.sample(foom, 1);
             for (int segment : new int[]{0, 1}) {
-                var geometry = TurretGeometryData.mounted(foom, segment, motion);
+                var geometry = TurretGeometryData.mounted(foom, new Address(segment, Point.PORT), motion, TurretWeapon.CRYSTAL);
                 var shot = geometry.shot(37, 24);
                 var direction = geometry.targetDirection(shot.center(), shot.center().add(shot.forward().scale(8)));
                 double yaw = Math.toDegrees(Math.atan2(-direction.x, -direction.z));
@@ -457,12 +469,12 @@ public final class CaterpillarEquipmentChecks {
             }
         }
         var motion = CaterpillarMotion.sample(foom, 1);
-        var previous = TurretGeometryData.mounted(foom, 1, motion);
+        var previous = TurretGeometryData.mounted(foom, new Address(1, Point.PORT), motion, TurretWeapon.CRYSTAL);
         var initialDirection = previous.shot(0, 0).forward();
         foom.setPos(foom.getX() + 2.5, foom.getY(), foom.getZ() + 1.5);
         foom.yBodyRot = foom.yBodyRotO = 90;
         foom.resetTrailHistory();
-        var moved = TurretGeometryData.mounted(foom, 1, motion);
+        var moved = TurretGeometryData.mounted(foom, new Address(1, Point.PORT), motion, TurretWeapon.CRYSTAL);
         helper.assertTrue(moved.origin().distanceTo(previous.origin()) > 1
                         && Math.abs(moved.shot(0, 0).forward().dot(initialDirection)) < 0.01,
                 "Turret frame did not follow the translated and turned carrier");
@@ -474,7 +486,7 @@ public final class CaterpillarEquipmentChecks {
         var foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
         var rider = mount(helper, foom);
         var land = com.foom.model.AttachmentPose.packaged("anatomy/land.json").getAsJsonObject("segment");
-        var dorsal = com.foom.model.AttachmentPose.read(land.getAsJsonObject("dorsal_anchor"));
+        var socket = com.foom.model.FoomEquipmentAnchors.weapon(Point.PORT);
         var pivot = com.foom.model.AttachmentPose.read(land.getAsJsonObject("segment_front")).pivot()
                 .lerp(com.foom.model.AttachmentPose.read(land.getAsJsonObject("segment_back")).pivot(), 0.5);
         var types = TurretWeapon.values();
@@ -507,8 +519,8 @@ public final class CaterpillarEquipmentChecks {
                     var body = CaterpillarSegmentPose.sample(foom, segment, 1, pivot, motion);
                     for (TurretWeapon type : types) {
                         var rig = rigs[type.ordinal()];
-                        var oldShot = rig.shotPose(body.localToOrigin().mul(rig.mountFrame(dorsal)), -29, 21);
-                        var newShot = TurretGeometryData.mounted(foom, segment, motion, type).shot(-29, 21);
+                        var oldShot = rig.shotPose(body.localToOrigin().mul(rig.mountFrame(socket)), -29, 21);
+                        var newShot = TurretGeometryData.mounted(foom, new Address(segment, Point.PORT), motion, type).shot(-29, 21);
                         helper.assertTrue(oldShot.forward().distanceTo(newShot.forward()) < 0.0001,
                                 "Fitting changed shot aim for " + type);
                         for (int muzzle = 0; muzzle < oldShot.muzzles().size(); muzzle++) {
@@ -538,6 +550,141 @@ public final class CaterpillarEquipmentChecks {
     private static int activeSlot(EquipmentMenu menu, Point point) {
         return menu.equipmentSlots().stream().filter(slot -> slot.isActive() && slot.definition().point() == point)
                 .findFirst().orElseThrow().index;
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void racksValidateBothSidesAndSaveMirroredEquipment(GameTestHelper helper) {
+        var foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
+        var owner = mount(helper, foom);
+        var gear = foom.equipment();
+        var top = new Address(0, Point.TOP);
+        var left = new Address(0, Point.PORT);
+        var right = new Address(0, Point.STARBOARD);
+        var gun = new ItemStack(Foom.CRYSTAL_TURRET.get());
+        helper.assertTrue(Size.MEDIUM.accepts(Size.SMALL) && !Size.SMALL.accepts(Size.MEDIUM)
+                && !gear.canInstall(top, gun) && !gear.canInstall(left, gun), "Invalid bare weapon placement");
+        var expected = List.of("S--", "SS-", "M--", "MS-", "MM-", "--L", "--G");
+        for (var element : CaterpillarElement.ORDINARY) {
+            var g = CaterpillarGenome.DEFAULT;
+            foom.setGenome(new CaterpillarGenome(element, g.lineage(), g.bodyGene(), g.form(), g.mutations(),
+                    g.scale(), g.pattern(), g.glowColor(), g.eyeColor()));
+            for (var rack : WeaponRack.values()) {
+                var menu = new EquipmentMenu(1, owner.getInventory(), foom, gear.layout());
+                helper.assertTrue(gear.install(owner, top, new ItemStack(Foom.RACKS.get(rack).get()))
+                        && !gear.canInstall(top, new ItemStack(Foom.CARGO_MODULE.get())), "Rack conflict " + rack);
+                var layout = expected.get(rack.ordinal());
+                for (int i = 0; i < 3; i++) {
+                    var point = EquipmentMenu.SOCKETS.get(i);
+                    var size = menu.socket(point);
+                    helper.assertTrue((size == null ? '-' : "SMLG".charAt(size.ordinal())) == layout.charAt(i)
+                            && gear.canInstall(new Address(0, point), gun) == (size == Size.MEDIUM),
+                            "Unexpected socket " + point + " on " + rack + " / " + element);
+                }
+                boolean armed = rack.asymmetric() && gear.canInstall(left, gun);
+                if (armed) helper.assertTrue(gear.install(owner, left, gun)
+                        && gear.refuelTurret(owner, left, new ItemStack(TurretWeapon.CRYSTAL.ammo()))
+                        && gear.remove(owner, top).isEmpty(), "Loaded rack detached");
+                helper.assertTrue(!gear.mirror(player(helper), 0)
+                        && menu.clickMenuButton(owner, EquipmentMenu.MIRROR_BUTTON) == rack.asymmetric(),
+                        "Wrong mirror permissions");
+                if (rack.asymmetric()) helper.assertTrue(menu.socket(Point.STARBOARD) == rack.socket(Point.PORT, false)
+                        && menu.socket(Point.PORT) == rack.socket(Point.STARBOARD, false), "Mirror mismatch");
+                if (armed) {
+                    var restored = Foom.CATERPILLAR.get().create(helper.getLevel());
+                    restored.load(foom.saveWithoutId(new CompoundTag()));
+                    helper.assertTrue(restored.equipment().mirrored(0) && restored.equipment().turretEnergy(right) == 10
+                            && restored.equipment().display(left).isEmpty() && gear.remove(owner, right).is(gun.getItem())
+                            && gear.remove(owner, right).isEmpty(), "Mirrored gun lost or duplicated");
+                }
+                helper.assertTrue(gear.remove(owner, top).is(Foom.RACKS.get(rack).get())
+                        && gear.remove(owner, top).isEmpty(), "Rack not returned exactly once");
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "elemental_turret_range", timeoutTicks = 90, batch = "twin_rack")
+    public static void twinRackTracksOppositeTargetsIndependently(GameTestHelper helper) {
+        var foom = helper.spawn(Foom.CATERPILLAR.get(), 12, 1, 9);
+        foom.setYRot(0);
+        foom.setYBodyRot(0);
+        foom.initializeHerdPose();
+        foom.setNoAi(true);
+        foom.setNoGravity(true);
+        var owner = mount(helper, foom);
+        var gear = foom.equipment();
+        var left = new Address(0, Point.PORT);
+        var right = new Address(0, Point.STARBOARD);
+        helper.assertTrue(gear.install(owner, new Address(0, Point.TOP), new ItemStack(Foom.RACKS.get(WeaponRack.TWIN_MEDIUM).get())),
+                "Twin rack installation");
+        helper.runAfterDelay(3, () -> {
+            for (var side : List.of(left, right)) {
+                var type = side == left ? TurretWeapon.CRYSTAL : TurretWeapon.FIRE;
+                var frame = TurretGeometryData.mounted(foom, side, CaterpillarMotion.sample(foom, 1), type);
+                var shot = frame.shot(side == left ? 14 : -18, 8);
+                var target = shot.center().add(shot.forward().scale(2.4));
+                helper.assertTrue(frame.covers(target) && !frame.covers(frame.socket().subtract(shot.forward())),
+                        "Inward sector available");
+                var mob = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
+                mob.setPos(target.x, target.y - mob.getBbHeight() / 2, target.z);
+                mob.setNoGravity(true);
+                mob.setNoAi(true);
+                mob.setInvulnerable(true);
+                helper.getLevel().addFreshEntity(mob);
+                helper.assertTrue(gear.install(owner, side, new ItemStack(side == left ? Foom.CRYSTAL_TURRET.get() : Foom.FIRE_TURRET.get()))
+                        && gear.refuelTurret(owner, side, new ItemStack(type.ammo())), "Side install or fuel failed");
+            }
+        });
+        helper.runAfterDelay(40, () -> helper.assertTrue(gear.turretEnergy(left) == 7 && gear.turretEnergy(right) == 0
+                && gear.turretVisual(left).getFloat("yaw") > 0 && gear.turretVisual(right).getFloat("yaw") < 0,
+                "Independent aim and fuel " + gear.turretVisual(left) + gear.turretVisual(right)));
+        helper.runAfterDelay(73, () -> {
+            helper.assertTrue(gear.turretCooldown(right) > 0 && gear.turretCooldown(left) == 0, "Coupled cooldowns");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void innateRiderPowersUseOnlyTheElement(GameTestHelper helper) {
+        for (var element : List.of(CaterpillarElement.ETHER, CaterpillarElement.LIGHTNING,
+                CaterpillarElement.EARTH, CaterpillarElement.ICE)) {
+            var foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
+            var base = CaterpillarGenome.DEFAULT;
+            foom.setGenome(new CaterpillarGenome(element, base.lineage(), base.bodyGene(), base.form(),
+                    java.util.Map.of(), 1, base.pattern(), base.glowColor(), base.eyeColor()));
+            var rider = mount(helper, foom);
+            rider.setYRot(0);
+            rider.getAbilities().mayBuild = true;
+            foom.setOnGround(element != CaterpillarElement.ETHER);
+            var target = foom.blockPosition().south();
+            var water = target.south().below();
+            var level = helper.getLevel();
+            if (element == CaterpillarElement.EARTH) {
+                level.setBlockAndUpdate(target, net.minecraft.world.level.block.Blocks.DIRT_PATH.defaultBlockState());
+                foom.innate.activate(foom, rider);
+                helper.assertTrue(foom.stamina()==100 && level.getBlockState(target).is(net.minecraft.world.level.block.Blocks.DIRT_PATH), "Road damaged");
+                foom.innate.load(foom,new CompoundTag());
+                level.setBlockAndUpdate(target, net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState());
+            }
+            if (element == CaterpillarElement.ICE)
+                level.setBlockAndUpdate(water, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState());
+            foom.innate.activate(foom, player(helper));
+            helper.assertTrue(foom.stamina()==100, "Non-rider used innate ability");
+            foom.innate.activate(foom,rider);
+            int after = foom.stamina();
+            helper.assertTrue(after < 100 && switch (element) {
+                case EARTH -> level.isEmptyBlock(target);
+                case ICE -> !foom.canFreeze() && level.getBlockState(water).is(net.minecraft.world.level.block.Blocks.FROSTED_ICE);
+                case ETHER -> foom.powered(element) && !CaterpillarFlight.eligible(foom);
+                case LIGHTNING -> foom.powered(element) && foom.getRiddenSpeed(rider) > .3;
+                default -> false;
+            }, "Innate power failed " + element + " stamina " + after);
+            foom.innate.activate(foom,rider);
+            helper.assertTrue(foom.stamina()==after, "No cooldown");
+            rider.stopRiding();
+            foom.discard();
+        }
+        helper.succeed();
     }
 
     private static Player mount(GameTestHelper helper, Caterpillar foom) {

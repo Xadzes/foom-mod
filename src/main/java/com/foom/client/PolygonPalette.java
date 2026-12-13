@@ -88,10 +88,11 @@ record PolygonPalette(CaterpillarVariant variant, Color eye, int antennaGlow, bo
             if (atlas != null) {
                 var body = variant.palette();
                 var head = variant.headPalette();
-                boolean eyePaint = iris || part.startsWith("pupil_");
+                boolean eyePaint = iris;
                 boolean shell = part.endsWith("_shell") || part.equals("skull_main");
                 boolean organ = part.startsWith("throat_") || part.startsWith("branchia_")
-                        || part.startsWith("conductor_") || part.contains("crest") || part.contains("mantle");
+                        || part.startsWith("conductor_") || part.contains("crest") || part.contains("mantle")
+                        || part.startsWith("tail_fluke") || part.startsWith("tail_veil");
                 if (part.equals("lid")) {
                     texture = SURFACE;
                     color = pigment(element, variant, variant.headPalette().head());

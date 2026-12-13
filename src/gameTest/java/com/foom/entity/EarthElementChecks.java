@@ -38,7 +38,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class EarthElementChecks {
     private static final String ARENA = "stone_cannon_range";
-    private static final Address TOP = new Address(0, Point.TOP);
+    private static final Address PORT = new Address(0, Point.PORT);
 
     @GameTest(template = ARENA, batch = "earth")
     public static void earthDropsRecipesAndMasterOffers(GameTestHelper helper) {
@@ -91,19 +91,19 @@ public final class EarthElementChecks {
         var owner = (Player) foom.getControllingPassenger();
         var equipment = foom.equipment();
         var cannon = new ItemStack(Foom.EARTH_TURRET.get());
-        helper.assertTrue(!equipment.canInstall(new Address(0, Point.LEFT), cannon) && equipment.install(owner, TOP, cannon),
+        helper.assertTrue(!equipment.canInstall(new Address(0, Point.LEFT), cannon) && equipment.install(owner, PORT, cannon),
                 "Stone cannon needs the top turret socket");
-        var menu = new TurretMenu(1, owner.getInventory(), foom, TOP);
+        var menu = new TurretMenu(1, owner.getInventory(), foom, PORT);
         var ammo = new ItemStack(CrystalRegistry.EARTH_CRYSTAL.get(), 5);
         menu.getSlot(0).set(ammo);
         for (int count = 1; count <= 4; count++) {
-            helper.assertTrue(menu.clickMenuButton(owner, TurretMenu.REFUEL_BUTTON) && equipment.turretEnergy(TOP) == count * 10,
+            helper.assertTrue(menu.clickMenuButton(owner, TurretMenu.REFUEL_BUTTON) && equipment.turretEnergy(PORT) == count * 10,
                     "Each earth crystal should add ten units");
         }
         helper.assertTrue(!menu.clickMenuButton(owner, TurretMenu.REFUEL_BUTTON) && ammo.getCount() == 1,
                 "A fifth crystal must not be used");
-        var full = equipment.remove(owner, TOP);
-        helper.assertTrue(equipment.install(owner, TOP, full) && equipment.turretEnergy(TOP) == 40,
+        var full = equipment.remove(owner, PORT);
+        helper.assertTrue(equipment.install(owner, PORT, full) && equipment.turretEnergy(PORT) == 40,
                 "Removing a loaded cannon lost energy");
         for (var weapon : List.of(TurretWeapon.CRYSTAL, TurretWeapon.FIRE, TurretWeapon.WATER)) {
             helper.assertTrue(weapon.capacity() == 30, "Capacity changed for " + weapon);
@@ -111,7 +111,7 @@ public final class EarthElementChecks {
         var hits = new ArrayList<Long>();
         // Register callbacks before GameTest starts iterating its scheduled tasks.
         helper.runAfterDelay(3, () -> {
-            var geometry = TurretGeometryData.mounted(foom, 0, CaterpillarMotion.sample(foom, 1), TurretWeapon.EARTH);
+            var geometry = TurretGeometryData.mounted(foom, PORT, CaterpillarMotion.sample(foom, 1), TurretWeapon.EARTH);
             var muzzle = geometry.shot(0, 0);
             var target = new Slime(EntityType.SLIME, helper.getLevel()) {
                 @Override
@@ -130,21 +130,21 @@ public final class EarthElementChecks {
             if (observed[0] == hits.size()) return;
             observed[0] = hits.size();
             if (hits.size() == 1) {
-                helper.assertTrue(equipment.turretEnergy(TOP) == 30, "The first volley must reserve the full charge");
+                helper.assertTrue(equipment.turretEnergy(PORT) == 30, "The first volley must reserve the full charge");
                 var saved = new CompoundTag();
                 foom.addAdditionalSaveData(saved);
                 var restored = Foom.CATERPILLAR.get().create(helper.getLevel());
                 restored.readAdditionalSaveData(saved);
-                helper.assertTrue(restored.equipment().turretEnergy(TOP) == 30
-                                && restored.equipment().turretCooldown(TOP) == 80,
+                helper.assertTrue(restored.equipment().turretEnergy(PORT) == 30
+                                && restored.equipment().turretCooldown(PORT) == 80,
                         "Loading an interrupted burst must retain spent energy and start in cooldown");
             }
             if (hits.size() % 3 == 0) {
-                helper.assertTrue(equipment.turretCooldown(TOP) == 80, "Cooldown must start with the third volley");
+                helper.assertTrue(equipment.turretCooldown(PORT) == 80, "Cooldown must start with the third volley");
             }
         });
         helper.runAfterDelay(383, () -> {
-            helper.assertTrue(hits.size() == 12 && equipment.turretEnergy(TOP) == 0, "Expected twelve hits, got " + hits);
+            helper.assertTrue(hits.size() == 12 && equipment.turretEnergy(PORT) == 0, "Expected twelve hits, got " + hits);
             for (int i = 0; i < hits.size(); i++) {
                 long expected = hits.getFirst() + 88L * (i / 3) + 4L * (i % 3);
                 helper.assertTrue(hits.get(i) == expected, "Expected a 4/4/80 tick rhythm, got " + hits);
@@ -188,7 +188,7 @@ public final class EarthElementChecks {
     }
 
     private static Caterpillar mount(GameTestHelper helper) {
-        var foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
+        var foom = helper.spawn(Foom.CATERPILLAR.get(), 7, 1, 4); // Leave the port firing lane inside the arena.
         foom.setNoAi(true);
         foom.setNoGravity(true);
         foom.setGenome(CaterpillarGenome.DEFAULT);
@@ -206,6 +206,8 @@ public final class EarthElementChecks {
         };
         owner.setPos(foom.position());
         foom.tame(owner);
+        helper.assertTrue(foom.equipment().install(owner, new Address(0, Point.TOP),
+                new ItemStack(Foom.RACKS.get(com.foom.equipment.WeaponRack.MEDIUM).get())), "Missing medium rack");
         foom.setSaddle(new ItemStack(Items.SADDLE));
         helper.assertTrue(owner.startRiding(foom), "Could not mount the foom");
         return foom;

@@ -122,15 +122,34 @@ public final class CaterpillarGeneticsChecks {
     @GameTest(template = TEMPLATE)
     public static void naturalPhenotypesAndMutationSlotsMatchDistribution(GameTestHelper helper) {
         int[] counts = new int[4];
-        int[] expected = {50, 25, 20, 5};
+        double[] expected = {48.75, 26.25, 16.25, 8.75};
+        int special = 0, bothPools = 0, nativePicks = 0, foreignOnly = 0;
+        var choices = Arrays.stream(Organ.values()).filter(o -> o.spawnChance > 0 && o.slot() == MutationSlot.ELEMENTAL).toList();
         RandomSource random = RandomSource.create(10735);
         for (int sample = 0; sample < 40_000; sample++) {
             var genome = CaterpillarGenome.random(random);
             checkSlots(helper, genome);
-            int category = genome.form() == Form.LAND ? 0 : 2;
-            helper.assertTrue(genome.mutations().size() <= 1, "Natural mutation presence changed");
-            counts[category + (genome.mutations().isEmpty() ? 0 : 1)]++;
+            if (genome.form() != Form.LAND) special++;
+            var extra = genome.mutations().get(MutationSlot.ELEMENTAL);
+            counts[(extra == null ? 0 : 1) + (genome.mutations().containsKey(MutationSlot.NON_ELEMENTAL) ? 2 : 0)]++;
+            for (var organ : genome.mutations().values())
+                helper.assertTrue(CaterpillarGenome.eligible(genome.element(), genome.form(), organ, Map.of()), "Invalid roll");
+            if (extra != null) {
+                boolean local = false, foreign = false;
+                for (var organ : choices) if (CaterpillarGenome.eligible(genome.element(), genome.form(), organ, Map.of())) {
+                    if (organ.element() == genome.element()) local = true;
+                    else foreign = true;
+                }
+                if (local && foreign) {
+                    bothPools++;
+                    if (extra.element() == genome.element()) nativePicks++;
+                } else if (!local) foreignOnly++;
+            }
         }
+        System.out.println("FOOM_GENETICS 40000 " + Arrays.toString(counts) + " special=" + special
+                + " native=" + nativePicks + "/" + bothPools + " foreignOnly=" + foreignOnly);
+        helper.assertTrue(Math.abs(special - 10000) < 400 && bothPools > 1000
+                && Math.abs(nativePicks / (double) bothPools - .65) < .03, "Phenotype or origin distribution");
         for (int category = 0; category < counts.length; category++) {
             helper.assertTrue(Math.abs(counts[category] / 400.0 - expected[category]) < 1,
                     "Natural category " + category + " fell outside the expected range: " + counts[category]);

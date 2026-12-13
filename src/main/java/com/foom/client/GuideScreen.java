@@ -39,7 +39,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class GuideScreen extends Screen {
     private enum Page {
         HOME, FOOMS, DELIVERY, WORLD, HELP, UPGRADES, UPGRADES_2, MATERIALS, MINE, ANATOMY,
-        ASCENDED_ETHER, TURRETS, TURRET_COMPONENTS, TRADING, CARAVANS, CRYSTAL_BUILDING, MINERALS,
+        ASCENDED_ETHER, TURRETS, TURRET_COMPONENTS, RACKS, RACKS_2, RACKS_3, TRADING, CARAVANS, CRYSTAL_BUILDING, MINERALS,
         BREEDING, BREEDING_PAIR, BREEDING_INHERITANCE, BREEDING_GROWTH
     }
 
@@ -87,6 +87,9 @@ public final class GuideScreen extends Screen {
             case UPGRADES_2 -> recipes("upgrades_2", "lava_walkers", "icarus_wings", "crystal_core");
             case MATERIALS -> recipes("materials", "small_magic_crystal", "saturated_magic_crystal", "concentrated_magic_crystal");
             case ASCENDED_ETHER -> recipes("ascended_ether", "ascended_ether_core");
+            case RACKS -> recipes("racks", "diamond_strap", "light_rack", "medium_rack");
+            case RACKS_2 -> recipes("racks_2", "twin_light_rack", "mixed_rack", "twin_medium_rack");
+            case RACKS_3 -> recipes("racks_3", "heavy_rack", "defensive_rack");
             case TURRETS -> recipes("turrets", "crystal_turret", "fire_turret", "water_turret", "earth_cannon", "earth_core");
             case TURRET_COMPONENTS -> recipes("turret_components", "crystal_turret_from_components",
                     "fire_turret_from_components", "water_turret_from_components");
@@ -161,6 +164,15 @@ public final class GuideScreen extends Screen {
         if (page == Page.TURRETS) {
             button(label("turret_components"), contentX, footer, Math.min(innerWidth - 78, 160),
                     () -> go(Page.TURRET_COMPONENTS));
+        }
+        if (page == Page.TURRET_COMPONENTS) {
+            button(label("racks"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.RACKS));
+        }
+        if (page == Page.RACKS_2) {
+            button(label("racks_3"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.RACKS_3));
+        }
+        if (page == Page.RACKS) {
+            button(label("racks_2"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.RACKS_2));
         }
         if (page == Page.DELIVERY) {
             button(label("trading"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.TRADING));
@@ -259,7 +271,8 @@ public final class GuideScreen extends Screen {
             renderUpgradeRecipes(graphics, mouseX, mouseY);
             paragraph(graphics, label("breeding.foliage"), top + 117);
         } else if (page == Page.UPGRADES || page == Page.UPGRADES_2 || page == Page.MATERIALS
-                || page == Page.TURRETS || page == Page.TURRET_COMPONENTS) {
+                || page == Page.TURRETS || page == Page.TURRET_COMPONENTS || page == Page.RACKS
+                || page == Page.RACKS_2 || page == Page.RACKS_3) {
             renderUpgradeRecipes(graphics, mouseX, mouseY);
         } else if (!hasBreedingText() && page != Page.CRYSTAL_BUILDING && page != Page.MINERALS) {
             for (int section = 1; section <= 3; section++) {

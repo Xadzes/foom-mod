@@ -13,6 +13,9 @@ import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -22,13 +25,14 @@ import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSeriali
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePiecesBuilder;
 
 public final class VillageStationPiece extends StructurePiece {
-    private static final int RADIUS = 3;
+    private static final int RADIUS = 4;
+    private static final int FRONT = -3, BACK = 7, HEIGHT = 9;
     private static final int DEPTH = 5;
     private final BlockPos village;
     private final int floorY;
     private final String style;
 
-    private VillageStationPiece(BlockPos floor, BlockPos village, String style) {
+    public VillageStationPiece(BlockPos floor, BlockPos village, String style) {
         super(CrystalRegistry.STATION_PIECE.get(), 0, bounds(floor));
         this.floorY = floor.getY();
         this.village = village;
@@ -55,20 +59,21 @@ public final class VillageStationPiece extends StructurePiece {
                     if (dx != -ring && dx != ring && dz != -ring && dz != ring) continue;
                     int x = center.getX() + dx;
                     int z = center.getZ() + dz;
-                    var footprint = new BoundingBox(x - 4, context.heightAccessor().getMinBuildHeight(), z - 4,
-                            x + 4, context.heightAccessor().getMaxBuildHeight() - 1, z + 4);
+                    var footprint = new BoundingBox(x - RADIUS, context.heightAccessor().getMinBuildHeight(), z + FRONT,
+                            x + RADIUS, context.heightAccessor().getMaxBuildHeight() - 1, z + BACK);
                     if (pieces.findCollisionPiece(footprint) != null) continue;
                     sampled++;
                     int middle = height(context, x, z, Heightmap.Types.WORLD_SURFACE_WG);
                     int lowest = middle;
                     int highest = middle;
                     for (int ox : new int[]{-RADIUS, RADIUS}) {
-                        for (int oz : new int[]{-RADIUS, RADIUS}) {
+                        for (int oz : new int[]{FRONT, BACK}) {
                             int y = height(context, x + ox, z + oz, Heightmap.Types.WORLD_SURFACE_WG);
                             lowest = Math.min(lowest, y);
                             highest = Math.max(highest, y);
                         }
                     }
+                    if (highest + HEIGHT > context.heightAccessor().getMaxBuildHeight()) continue;
                     boolean dry = middle == height(context, x, z, Heightmap.Types.OCEAN_FLOOR_WG);
                     int score = (dry ? 0 : 400) + (highest - lowest) * 32 + ring;
                     if (score < bestScore) {
@@ -92,8 +97,8 @@ public final class VillageStationPiece extends StructurePiece {
     }
 
     private static BoundingBox bounds(BlockPos floor) {
-        return new BoundingBox(floor.getX() - RADIUS, floor.getY() - DEPTH, floor.getZ() - RADIUS,
-                floor.getX() + RADIUS, floor.getY() + 4, floor.getZ() + RADIUS);
+        return new BoundingBox(floor.getX() - RADIUS, floor.getY() - DEPTH, floor.getZ() + FRONT,
+                floor.getX() + RADIUS, floor.getY() + HEIGHT, floor.getZ() + BACK);
     }
 
     @Override
@@ -111,13 +116,13 @@ public final class VillageStationPiece extends StructurePiece {
 
     public void place(WorldGenLevel level, BoundingBox limit) {
         BlockPos center = new BlockPos((boundingBox.minX() + boundingBox.maxX()) / 2, floorY,
-                (boundingBox.minZ() + boundingBox.maxZ()) / 2);
+                boundingBox.minZ() - FRONT);
         Palette palette = Palette.forVillage(style);
-        for (int x = -RADIUS; x <= RADIUS; x++) {
-            for (int z = -RADIUS; z <= RADIUS; z++) {
+        for (int x = -3; x <= 3; x++) {
+            for (int z = FRONT; z < BACK; z++) {
                 BlockPos floor = center.offset(x, 0, z);
                 if (!limit.isInside(floor)) continue;
-                if (Math.abs(x) == RADIUS || Math.abs(z) == RADIUS) {
+                if (Math.abs(x) == 3 || z == FRONT || z == BACK - 1) {
                     put(level, limit, floor, palette.trim);
                 } else {
                     put(level, limit, floor, palette.floor);
@@ -129,7 +134,7 @@ public final class VillageStationPiece extends StructurePiece {
                     put(level, limit, support, palette.trim);
                 }
                 // Clear only replaceable natural clutter inside the platform's headroom.
-                for (int y = 1; y <= 3; y++) {
+                for (int y = 1; y <= (z >= 1 ? 7 - Math.abs(x) : 3); y++) {
                     BlockPos headroom = floor.above(y);
                     if (!limit.isInside(headroom)) continue;
                     var state = level.getBlockState(headroom);
@@ -139,17 +144,7 @@ public final class VillageStationPiece extends StructurePiece {
                 }
             }
         }
-        for (int x : new int[]{-RADIUS, RADIUS}) {
-            for (int z : new int[]{-RADIUS, RADIUS}) {
-                for (int y = 1; y <= 3; y++) put(level, limit, center.offset(x, y, z), palette.post);
-                put(level, limit, center.offset(x, 4, z), palette.trim);
-                put(level, limit, center.offset(x, 1, z + (z > 0 ? -1 : 1)), Blocks.LANTERN);
-            }
-        }
-        for (int x = -3; x <= 3; x++) {
-            put(level, limit, center.offset(x, 4, 3), palette.roof);
-            put(level, limit, center.offset(x, 4, 2), palette.roof);
-        }
+        workshop(level, limit, center, palette);
         BlockPos terminal = center.offset(-2, 1, 2);
         if (limit.isInside(terminal) && limit.isInside(terminal.above())) {
             FoomEconomy.CRYSTAL_TRADE_TERMINAL.get().placeAt(level, terminal, Direction.NORTH, Block.UPDATE_CLIENTS);
@@ -162,6 +157,120 @@ public final class VillageStationPiece extends StructurePiece {
             if (level.getBlockEntity(beacon) instanceof CrystalBeacon blockEntity) {
                 blockEntity.setStation(village, style);
             }
+        }
+    }
+
+    // The beacon stays in the courtyard. Its job site is two blocks east and south.
+    private void workshop(WorldGenLevel level, BoundingBox limit, BlockPos center, Palette palette) {
+        var house = new Builder(level, limit, center);
+        String element = switch (style) {
+            case "desert" -> "lightning";
+            case "savanna" -> "fire";
+            case "taiga" -> "water";
+            case "snowy" -> "ice";
+            default -> "ether";
+        };
+        Block pillar = crystal(element, "pillar");
+        Block bricks = crystal(element, "bricks");
+        Block plaster = style.equals("desert") ? Blocks.SMOOTH_SANDSTONE : Blocks.WHITE_TERRACOTTA;
+        Block roof = style.equals("desert") ? Blocks.RED_SANDSTONE_STAIRS : Blocks.DARK_OAK_STAIRS;
+
+        // Timber frame, inset windows and a north-facing sales hatch.
+        for (int side : new int[]{-1,1}) {
+            for (int z=1; z<=6; z++) {
+                int x=side*3;
+                boolean post=z==1 || z==6;
+                house.at(x,1,z,post ? palette.post : palette.trim);
+                for (int y=2; y<=3; y++)
+                    house.at(x,y,z,post ? palette.post : z==3 || z==4 ? Blocks.CYAN_STAINED_GLASS : plaster);
+                house.at(x,4,z,palette.post);
+            }
+            house.at(side*3,1,-2,palette.trim);
+            house.at(side*3,2,-2,Blocks.LANTERN);
+            for (int z=-1;z<=0;z++) house.at(side*3,1,z,Blocks.SPRUCE_FENCE);
+            house.at(side*3,2,0,pillar);
+            house.at(side*3,3,0,palette.post);
+            house.at(side*2,4,0,palette.post);
+            if (side>0) house.at(side*2,3,0,Blocks.LANTERN.defaultBlockState().setValue(BlockStateProperties.HANGING,true));
+
+        }
+        for (int x=-2;x<=2;x++) {
+            house.at(x,1,6,palette.trim);
+            for (int y=2;y<=3;y++) house.at(x,y,6,Math.abs(x)==1 ? Blocks.CYAN_STAINED_GLASS : plaster);
+            house.at(x,3,1,palette.post);
+        }
+        house.at(2,1,1,bricks);
+        house.at(2,2,1,Blocks.CYAN_STAINED_GLASS);
+        house.at(-2,3,1,bricks);
+        house.at(2,3,1,bricks);
+        // Offset the door so the outdoor beacon never blocks the threshold.
+        house.at(-1,1,1,palette.post);
+        house.at(-1,2,1,pillar);
+        house.at(0,1,1,palette.post);
+        house.at(0,2,1,pillar);
+        var door=Blocks.SPRUCE_DOOR.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.NORTH);
+        house.at(1,1,1,door);
+        house.at(1,2,1,door.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF,DoubleBlockHalf.UPPER));
+
+        // Front and rear gables. Leave the shaft over the outdoor beacon open.
+        for (int z : new int[]{1,6}) {
+            for (int x=-3;x<=3;x++) {
+                house.at(x,4,z,palette.post);
+                for (int y=5;y<=7-Math.abs(x);y++)
+                    house.at(x,y,z,x==0 ? (y==6 ? bricks : palette.post) :
+                            Math.abs(x)==1 && y==5 ? Blocks.CYAN_STAINED_GLASS : plaster);
+            }
+        }
+        for (int z=0;z<=7;z++) {
+            for (int x=-4;x<=4;x++) {
+                if (x==0 && z==0) continue;
+                int y=8-Math.abs(x);
+                if (x==0) {
+                    house.at(x,y,z,palette.roof);
+                    house.at(x,y-1,z,palette.post);
+                } else {
+                    Direction facing=x<0 ? Direction.EAST : Direction.WEST;
+                    Block tile=z==0 || z==7 ? Blocks.DEEPSLATE_TILE_STAIRS : roof;
+                    house.at(x,y,z,tile.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,facing));
+                    if (z==0 && Math.abs(x)<=3) house.at(x,y-1,z,Math.abs(x)==1 ? bricks : palette.post);
+                }
+            }
+        }
+        // Striped market awning and an exposed crystal lintel above the front counter.
+        for (int x=-3;x<=-1;x++) {
+            house.at(x,3,-1,x==-2 ? Blocks.WHITE_WOOL : Blocks.CYAN_WOOL);
+            house.at(x,3,0,x==-2 ? Blocks.WHITE_WOOL : Blocks.CYAN_WOOL);
+        }
+        house.at(-3,1,-1,palette.post);
+        house.at(-3,2,-1,palette.post);
+        house.at(-1,2,-1,Blocks.LANTERN.defaultBlockState().setValue(BlockStateProperties.HANGING,true));
+        house.at(2,1,0,Blocks.SPRUCE_PLANKS);
+        house.at(2,2,0,Blocks.POTTED_AZURE_BLUET);
+        // Warm workshop, sleeping nook and the mason's flue.
+        for (int y=1;y<=8;y++) house.at(2,y,5,y==1 ? Blocks.FURNACE : Blocks.STONE_BRICKS);
+        house.at(2,9,5,Blocks.STONE_BRICK_SLAB);
+        house.at(1,1,5,Blocks.BOOKSHELF);
+        house.at(1,2,5,Blocks.POTTED_CORNFLOWER);
+        var bed=Blocks.CYAN_BED.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.SOUTH);
+        house.at(-2,1,4,bed);
+        house.at(-2,1,5,bed.setValue(BlockStateProperties.BED_PART,BedPart.HEAD));
+        house.at(-1,1,5,Blocks.SPRUCE_PLANKS);
+        house.at(-1,2,5,Blocks.LANTERN);
+        for (int z=2;z<=4;z++) house.at(0,1,z,Blocks.CYAN_CARPET);
+        for (int x=-2;x<=2;x++) house.at(x,4,3,palette.post);
+        house.at(0,3,3,Blocks.LANTERN.defaultBlockState().setValue(BlockStateProperties.HANGING,true));
+    }
+
+    private static Block crystal(String element, String shape) {
+        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(
+                FoomEconomy.id(element + "_crystal_" + shape)).orElseThrow();
+    }
+
+    private record Builder(WorldGenLevel level, BoundingBox limit, BlockPos center) {
+        void at(int x,int y,int z,Block block) { at(x,y,z,block.defaultBlockState()); }
+        void at(int x,int y,int z,BlockState state) {
+            var pos=center.offset(x,y,z);
+            if (limit.isInside(pos)) level.setBlock(pos,state,Block.UPDATE_CLIENTS);
         }
     }
 

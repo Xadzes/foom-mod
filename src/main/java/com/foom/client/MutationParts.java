@@ -49,7 +49,7 @@ final class MutationParts {
     }
 
     void head(PoseStack poses, StudioRender studio, int light, int overlay, CaterpillarGenome genome,
-              CaterpillarVariant variant, int glow, float pitch, float sway, CaterpillarMotion motion) {
+              CaterpillarVariant variant, int glow, float pitch, float sway, CaterpillarMotion motion, boolean longAntennae) {
         int root = PolygonPalette.pigment(genome.element(), variant, variant.headPalette().head());
         if (genome.supports(GILLS) && genome.element() != CaterpillarElement.WATER)
             draw(GILLS, poses, studio, light, overlay, root, -1, 5, (side, p) -> {
@@ -70,6 +70,7 @@ final class MutationParts {
             draw(scan ? SCANNER : GLOW_TIPS, poses, studio, light, overlay, root, glow == 0 ? -1 : glow,
                     scan ? motion.scan() * 15 : glow == 0 ? 6 : 15, (side, p) -> {
                 if (genome.element() == CaterpillarElement.LIGHTNING) p.translate(0, 0, .05F);
+                if (longAntennae) p.scale(1.13F, 1.49F, 1.19F);
                 PolygonFoomParts.antennaRotation(p, side.equals("right") ? 1 : -1, pitch, sway, motion.pettingWave());
                 return true;
             });
@@ -86,7 +87,7 @@ final class MutationParts {
         boolean claws = index == 0 && genome.supports(FRONT_CLAWS);
         PolygonModel.Motion flank = (side, p) -> {
             if (side.equals("right") ? right : left) {
-                p.translate(0, -.17F, -.23F);
+                p.translate(side.equals("right") ? -.035F : .035F, -.115F, -.185F);
                 p.scale(.63F, .58F, .5F);
             }
             return true;
@@ -99,7 +100,7 @@ final class MutationParts {
         if (genome.supports(FINS)) draw(FINS, poses, studio, light, overlay, root, -1, 4, (side, p) -> {
             int sign = side.equals("right") ? 1 : -1;
             if (claws || (sign > 0 ? right : left)) {
-                p.translate(0, -.06F, -.12F);
+                p.translate(sign * -.025F, -.047F, -.11F);
                 p.scale(.83F, .85F, .63F);
             }
             p.mulPose(Axis.YP.rotation(sign * motion.stroke() * .47F));
@@ -107,6 +108,10 @@ final class MutationParts {
             return true;
         });
         if (claws) draw(FRONT_CLAWS, poses, studio, light, overlay, root, -1, 0, (side, p) -> {
+            if ((side.equals("right") ? right : left) && !side.startsWith("pincer")) {
+                p.translate(0, -.02F, -.035F);
+                p.scale(.88F, .86F, .86F);
+            }
             if (side.startsWith("pincer")) p.mulPose(Axis.XP.rotation(-motion.claw() * .42F));
             else p.mulPose(Axis.XP.rotation(motion.claw()));
             return true;

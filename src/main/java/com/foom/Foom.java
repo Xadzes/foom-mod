@@ -6,6 +6,7 @@ import com.foom.crystal.CrystalRegistry;
 import com.foom.caravan.CaravanTrader;
 import com.foom.economy.FoomEconomy;
 import com.foom.equipment.TurretWeapon;
+import com.foom.equipment.WeaponRack;
 import com.foom.entity.BoneGuardianFoom;
 import com.foom.entity.BubbleLiftEffect;
 import com.foom.entity.Caterpillar;
@@ -131,6 +132,12 @@ public final class Foom {
     public static final DeferredItem<DeferredSpawnEggItem> FLYING_CRYSTALLIX_SPAWN_EGG =
             ITEMS.register("flying_crystallix_spawn_egg", () -> new DeferredSpawnEggItem(
                     FLYING_CRYSTALLIX, 0x3A2638, 0xC89CFF, new Item.Properties()));
+
+    public static final DeferredItem<net.minecraft.world.item.Item> DIAMOND_STRAP =
+            ITEMS.registerSimpleItem("diamond_strap");
+    public static final java.util.Map<WeaponRack, DeferredItem<WeaponRack.RackItem>> RACKS =
+            java.util.Arrays.stream(WeaponRack.values()).collect(java.util.stream.Collectors.toUnmodifiableMap(
+                    rack -> rack, rack -> ITEMS.register(rack.id(), () -> new WeaponRack.RackItem(rack))));
 
     public static final DeferredItem<CrystalTurretItem> CRYSTAL_TURRET =
             ITEMS.register("crystal_turret", () -> new CrystalTurretItem(TurretWeapon.CRYSTAL));

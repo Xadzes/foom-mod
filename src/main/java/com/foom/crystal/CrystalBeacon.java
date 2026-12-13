@@ -94,6 +94,13 @@ public final class CrystalBeacon extends BlockEntity {
     }
 
     private BlockPos findSpawn(ServerLevel level, Villager master) {
+        // Prefer the aisle adjacent to the counter when its chunk is already available.
+        BlockPos aisle = workbench().west();
+        if (level.hasChunkAt(aisle) && level.getFluidState(aisle).isEmpty()
+                && level.getBlockState(aisle.below()).isFaceSturdy(level, aisle.below(), net.minecraft.core.Direction.UP)) {
+            master.moveTo(aisle.getX()+.5, aisle.getY(), aisle.getZ()+.5, 180, 0);
+            if (level.noCollision(master)) return aisle;
+        }
         for (int distance = 1; distance <= 2; distance++) {
             for (int x = -distance; x <= distance; x++) {
                 for (int z = -distance; z <= distance; z++) {

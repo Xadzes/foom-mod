@@ -40,9 +40,6 @@ public enum CaterpillarVariant {
     private static final int RARE_WEIGHT = Arrays.stream(RARE).mapToInt(variant -> variant.weight).sum();
     private static final int BASE_WEIGHT = Arrays.stream(BASE).mapToInt(variant -> variant.weight).sum();
     private static final Map<String, CaterpillarVariant> BY_ID = index();
-    private static final Palette FOREST_HEAD = new Palette(
-            0xFF895AB0, FOREST.palette.middle(), FOREST.palette.tail(), 0xFFE7BAA8, 0xFF46F4FF,
-            0xFFAB85D0, 0xFF34F5FF, FOREST.palette.feet(), FOREST.palette.antennae());
 
     public record Palette(int head, int middle, int tail, int belly, int spots, int fur, int iris, int feet, int antennae) {}
 
@@ -65,7 +62,7 @@ public enum CaterpillarVariant {
     }
 
     public Palette palette() { return palette; }
-    public Palette headPalette() { return this == FOREST ? FOREST_HEAD : palette; }
+    public Palette headPalette() { return palette; }
     public boolean eclipse() { return this == ECLIPSE; }
 
     static CaterpillarVariant random(RandomSource random) {

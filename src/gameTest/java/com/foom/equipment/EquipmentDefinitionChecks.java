@@ -28,7 +28,8 @@ public final class EquipmentDefinitionChecks {
             helper.assertTrue(actual instanceof FoomEquipmentItem gear && definition != null
                             && definition.category() == gear.equipmentCategory() && !definition.registerItem(),
                     "Stock equipment registration changed: " + id);
-            var points = definition.category() == Category.UPGRADE ? Set.of(Point.LEFT, Point.RIGHT) : Set.of(Point.TOP);
+            var points = definition.category() == Category.UPGRADE ? Set.of(Point.LEFT, Point.RIGHT)
+                    : definition.category() == Category.WEAPON ? Set.of(Point.PORT, Point.STARBOARD) : Set.of(Point.TOP);
             helper.assertTrue(definition.slots().equals(points)
                             && definition.flightCompatible() == !List.of("iron_cargo_module", "diamond_cargo_module").contains(path),
                     "Stock equipment compatibility changed: " + id);

@@ -110,6 +110,7 @@ public final class ContractClient {
 
     @SubscribeEvent
     public static void registerKey(RegisterKeyMappingsEvent event) {
+        event.register(CaterpillarHud.POWER);
         event.register(INTERACT);
         event.register(HUD_TOGGLE);
     }

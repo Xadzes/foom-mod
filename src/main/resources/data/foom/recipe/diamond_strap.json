@@ -1,0 +1,20 @@
+{
+  "type": "foom:crystal_shaped",
+  "category": "equipment",
+  "pattern": [
+    "DDD",
+    "HHH"
+  ],
+  "key": {
+    "D": {
+      "item": "minecraft:diamond"
+    },
+    "H": {
+      "item": "minecraft:leather"
+    }
+  },
+  "result": {
+    "id": "foom:diamond_strap",
+    "count": 1
+  }
+}

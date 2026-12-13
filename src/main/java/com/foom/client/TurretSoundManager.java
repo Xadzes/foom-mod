@@ -18,7 +18,7 @@ final class TurretSoundManager {
     private TurretSoundManager() {}
 
     static void update(Caterpillar mount, Address address, CompoundTag turret) {
-        Key key = new Key(mount.getUUID(), address.segment());
+        Key key = new Key(mount.getUUID(), address);
         if (!turret.getString("state").equals("FIRING") || !mount.isAlive()) {
             stop(key);
             return;
@@ -40,7 +40,7 @@ final class TurretSoundManager {
         }
     }
 
-    private record Key(java.util.UUID entity, int segment) {}
+    private record Key(java.util.UUID entity, Address address) {}
 
     private static final class BeamLoop extends AbstractTickableSoundInstance {
         private final Key key;

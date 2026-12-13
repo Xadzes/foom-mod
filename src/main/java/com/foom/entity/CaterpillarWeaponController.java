@@ -26,10 +26,10 @@ import net.minecraft.world.phys.Vec3;
 
 final class CaterpillarWeaponController {
     static final int SEARCH_INTERVAL = 10;
-    static final int FIRE_TICKS = 60;
-    static final int DAMAGE_INTERVAL = 10;
+    static final int FIRE_TICKS = TurretWeapon.CRYSTAL.durationTicks;
+    static final int DAMAGE_INTERVAL = TurretWeapon.CRYSTAL.damageInterval;
     private static final int EARTH_SHOT_INTERVAL = 4;
-    private static final int EARTH_LAST_SHOT = 2 * EARTH_SHOT_INTERVAL;
+    private static final int EARTH_LAST_SHOT = (TurretWeapon.EARTH.volleys - 1) * EARTH_SHOT_INTERVAL;
     static final float MAX_YAW_STEP = 8.0F;
     static final float MAX_PITCH_STEP = 5.0F;
     static final float MAX_PITCH = 65.0F;
@@ -41,7 +41,7 @@ final class CaterpillarWeaponController {
     private final Caterpillar mount;
     private final Function<Address, ItemStack> installedStack;
     private final Map<Address, Turret> turrets = new HashMap<>();
-    private Address[] topSlots;
+    private Address[] sockets;
 
     CaterpillarWeaponController(Caterpillar mount, Function<Address, ItemStack> installedStack) {
         this.mount = mount;
@@ -52,16 +52,18 @@ final class CaterpillarWeaponController {
         var passenger = mount.getControllingPassenger();
         boolean operating = passenger instanceof Player player && mount.isOwner(player)
                 || passenger instanceof NpcFoomRider rider && rider.canOperateFoomWeapons(mount);
-        if (topSlots == null) {
-            topSlots = new Address[mount.bodyCapacity()];
-            for (int segment = 0; segment < topSlots.length; segment++) {
-                topSlots[segment] = new Address(segment, EquipmentLayout.Point.TOP);
+        if (sockets == null) {
+            sockets = new Address[mount.bodyCapacity() * 3];
+            for (int i = 0; i < mount.bodyCapacity(); i++) {
+                sockets[i * 3] = new Address(i, EquipmentLayout.Point.PORT);
+                sockets[i * 3 + 1] = new Address(i, EquipmentLayout.Point.STARBOARD);
+                sockets[i * 3 + 2] = new Address(i, EquipmentLayout.Point.CENTER);
             }
         }
         int segments = mount.getSegmentCount();
         int activeTurrets = 0;
-        for (int segment = 0; segment < segments; segment++) {
-            Address address = topSlots[segment];
+        for (int i = 0; i < segments * 3; i++) {
+            Address address = sockets[i];
             ItemStack stack = installedStack.apply(address);
             TurretWeapon weapon = TurretWeapon.of(stack.getItem());
             if (weapon == null) {
@@ -80,7 +82,7 @@ final class CaterpillarWeaponController {
         Iterator<Map.Entry<Address, Turret>> iterator = turrets.entrySet().iterator();
         while (iterator.hasNext()) {
             Address address = iterator.next().getKey();
-            if (address.point() != EquipmentLayout.Point.TOP || address.segment() < 0
+            if (!address.point().socket() || address.segment() < 0
                     || address.segment() >= segments || TurretWeapon.of(installedStack.apply(address).getItem()) == null) {
                 iterator.remove();
             }
@@ -134,11 +136,12 @@ final class CaterpillarWeaponController {
 
     private void tickArmed(ServerLevel level, Turret turret, Address address) {
         TurretWeapon weapon = turret.weapon;
-        TurretGeometryData geometry = TurretGeometryData.mounted(mount, address.segment(),
+        TurretGeometryData geometry = TurretGeometryData.mounted(mount, address,
                 CaterpillarMotion.sample(mount, 1), weapon);
         ShotPose shot = geometry.shot(turret.yaw, turret.pitch);
         if (weapon == TurretWeapon.FIRE && turret.status == Status.FIRING) {
-            if (turret.target != null && validTarget(weapon, shot.center(), turret.target)) {
+            if (turret.target != null && validTarget(weapon, shot.center(), turret.target)
+                    && geometry.covers(turret.target.getBoundingBox().getCenter())) {
                 aimAt(turret, geometry, shot.center(), turret.target);
                 shot = geometry.shot(turret.yaw, turret.pitch);
             }
@@ -154,7 +157,8 @@ final class CaterpillarWeaponController {
         }
         if (weapon == TurretWeapon.EARTH && turret.status == Status.FIRING) {
             turret.fireTicks++;
-            if (turret.target != null && validTarget(weapon, shot.center(), turret.target)) {
+            if (turret.target != null && validTarget(weapon, shot.center(), turret.target)
+                    && geometry.covers(turret.target.getBoundingBox().getCenter())) {
                 aimAt(turret, geometry, shot.center(), turret.target);
                 shot = geometry.shot(turret.yaw, turret.pitch);
             }
@@ -173,13 +177,14 @@ final class CaterpillarWeaponController {
         }
         turret.scanTicks++;
         LivingEntity previousTarget = turret.target;
-        if (turret.target != null && !validTarget(weapon, shot.center(), turret.target)) {
+        if (turret.target != null && (!validTarget(weapon, shot.center(), turret.target)
+                || !geometry.covers(turret.target.getBoundingBox().getCenter()))) {
             turret.target = null;
         }
         if (turret.scanTicks >= SEARCH_INTERVAL) {
             turret.scanTicks = 0;
             if (turret.target == null) {
-                turret.target = findTarget(weapon, shot.center());
+                turret.target = findTarget(weapon, shot.center(), geometry);
             }
             if (turret.target == null && turret.status == Status.FIRING) {
                 stopFire(level, turret);
@@ -293,10 +298,10 @@ final class CaterpillarWeaponController {
         }
     }
 
-    private LivingEntity findTarget(TurretWeapon weapon, Vec3 center) {
+    private LivingEntity findTarget(TurretWeapon weapon, Vec3 center, TurretGeometryData geometry) {
         for (LivingEntity candidate : CaterpillarTargets.nearby(mount, center, weapon.range,
                 target -> CaterpillarTargets.turretHostile(mount, target))) {
-            if (!validTarget(weapon, center, candidate)) {
+            if (!geometry.covers(candidate.getBoundingBox().getCenter()) || !validTarget(weapon, center, candidate)) {
                 continue;
             }
             return candidate;
@@ -317,7 +322,7 @@ final class CaterpillarWeaponController {
         float desiredYaw = Mth.wrapDegrees((float) (Mth.atan2(-direction.x, -direction.z) * Mth.RAD_TO_DEG));
         float desiredPitch = Mth.clamp((float) (Mth.atan2(direction.y, direction.horizontalDistance()) * Mth.RAD_TO_DEG),
                 MIN_PITCH, MAX_PITCH);
-        turret.yaw = Mth.approachDegrees(turret.yaw, desiredYaw, MAX_YAW_STEP);
+        turret.yaw = geometry.limitYaw(Mth.approachDegrees(turret.yaw, geometry.limitYaw(desiredYaw), MAX_YAW_STEP));
         turret.pitch = Mth.approach(turret.pitch, desiredPitch, MAX_PITCH_STEP);
     }
 

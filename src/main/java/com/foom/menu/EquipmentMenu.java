@@ -1,6 +1,7 @@
 package com.foom.menu;
 
 import com.foom.Foom;
+import com.foom.equipment.WeaponRack;
 import com.foom.entity.Caterpillar;
 import com.foom.equipment.EquipmentLayout;
 import com.foom.equipment.EquipmentLayout.Address;
@@ -28,13 +29,9 @@ public final class EquipmentMenu extends AbstractContainerMenu {
     public static final int SCANNER_BUTTON = 100;
     public static final int DIGGING_BUTTON = 101;
     public static final int OPEN_TURRET_BUTTON = 102;
-    public static final int WIDTH = 306;
-    public static final int SELECTOR_X = 168;
-    public static final int SELECTOR_Y = 30;
-    public static final int SELECTOR_COLUMNS = 5;
-    public static final int SELECTOR_WIDTH = 25;
-    public static final int SELECTOR_HEIGHT = 19;
-    private static final int EQUIPMENT_COLUMNS = 7;
+    public static final int MIRROR_BUTTON = 105;
+    public static final List<Point> SOCKETS = List.of(Point.PORT, Point.STARBOARD, Point.CENTER);
+    public static final int WIDTH = 314;
     private static final int PLAYER_X = (WIDTH - 9 * 18) / 2 + 1;
 
     private final Caterpillar mount;
@@ -49,9 +46,14 @@ public final class EquipmentMenu extends AbstractContainerMenu {
     private final DataSlot swimSpeed = DataSlot.standalone();
     private final DataSlot attackDamage = DataSlot.standalone();
     private final DataSlot scannerSeconds = DataSlot.standalone();
-    private final int equipmentY;
-    private final int detailsY;
-    private final int inventoryY;
+    private final int inventoryY = 148;
+    private final List<DataSlot> effects = new ArrayList<>();
+    private final DataSlot flight = DataSlot.standalone();
+    private boolean inspecting;
+
+    public void inspect(boolean value) { inspecting = value; }
+    public double flightSpeed() { return flight.get() / 1000.0; }
+    public boolean hasEffect(int id) { return (effects.get(id / 15).get() & (1 << (id % 15))) != 0; }
 
     public EquipmentMenu(int menuId, Inventory inventory, RegistryFriendlyByteBuf buffer) {
         this(menuId, inventory, null, buffer.readVarInt(), EquipmentLayout.read(buffer));
@@ -67,15 +69,8 @@ public final class EquipmentMenu extends AbstractContainerMenu {
         this.mountId = mountId;
         this.layout = layout;
         this.inventory = inventory;
-        int equipmentRows = 1;
-        int slotsCount = 0;
-        for (Segment segment : layout.segments()) {
-            equipmentRows = Math.max(equipmentRows, rows(segment.mounts().size(), EQUIPMENT_COLUMNS));
-            slotsCount += segment.mounts().size();
-        }
-        equipmentY = SELECTOR_Y + rows(layout.segments().size(), SELECTOR_COLUMNS) * SELECTOR_HEIGHT + 21;
-        detailsY = equipmentY + equipmentRows * 18 + 3;
-        inventoryY = Math.max(130, detailsY + 38);
+        addDataSlot(selection);
+        int slotsCount = layout.segments().stream().mapToInt(segment -> segment.mounts().size()).sum();
         SimpleContainer clientSlots = new SimpleContainer(slotsCount);
         for (int i = 0; i < layout.segments().size(); i++) {
             Segment segment = layout.segments().get(i);
@@ -86,22 +81,35 @@ public final class EquipmentMenu extends AbstractContainerMenu {
             for (int j = 0; j < segment.mounts().size(); j++) {
                 Mount definition = segment.mounts().get(j);
                 EquipmentSlot slot = new EquipmentSlot(clientSlots, equipmentSlots.size(),
-                        SELECTOR_X + 1 + j % EQUIPMENT_COLUMNS * 18, equipmentY + j / EQUIPMENT_COLUMNS * 18,
+                        switch (definition.point()) {
+                            case LEFT -> 213;
+                            case RIGHT -> 279;
+                            case PORT -> 222;
+                            case STARBOARD -> 270;
+                            default -> 246;
+                        }, definition.point().socket() ? 101 : 65,
                         i, new Address(segment.id(), definition.point()), definition);
+                if (definition.point().socket()) addDataSlot(slot.energy);
                 equipmentSlots.add(slot);
                 addSlot(slot);
             }
         }
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(inventory, row * 9 + col + 9, PLAYER_X + col * 18, inventoryY + row * 18));
+                addSlot(new Slot(inventory, row * 9 + col + 9, PLAYER_X + col * 18, inventoryY + row * 18) {
+                @Override public boolean isActive() { return !inspecting; }
+            });
             }
         }
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(inventory, col, PLAYER_X + col * 18, inventoryY + 58));
+            addSlot(new Slot(inventory, col, PLAYER_X + col * 18, inventoryY + 58) {
+                @Override public boolean isActive() { return !inspecting; }
+            });
         }
+        addDataSlot(flight);
+        for (int id = 0; id < net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.size(); id += 15)
+            effects.add(addDataSlot(DataSlot.standalone()));
         refreshStats();
-        addDataSlot(selection);
         addDataSlot(health);
         addDataSlot(maxHealth);
         addDataSlot(landSpeed);
@@ -110,9 +118,7 @@ public final class EquipmentMenu extends AbstractContainerMenu {
         addDataSlot(scannerSeconds);
     }
 
-    private static int rows(int entries, int columns) {
-        return (entries + columns - 1) / columns;
-    }
+
 
     public int mountId() {
         return mountId;
@@ -122,13 +128,20 @@ public final class EquipmentMenu extends AbstractContainerMenu {
         return layout;
     }
 
+    public void selectSegment(int segment) {
+        for (int i=0; i<layout.segments().size(); i++) {
+            if (layout.segments().get(i).id()==segment) {
+                selection.set(i);
+                return;
+            }
+        }
+    }
+
     public int selectedIndex() {
         return selection.get();
     }
 
-    public int detailsY() {
-        return detailsY;
-    }
+
 
     public int inventoryY() {
         return inventoryY;
@@ -156,13 +169,28 @@ public final class EquipmentMenu extends AbstractContainerMenu {
         return stack.getItem() instanceof CargoModuleItem ? stack : ItemStack.EMPTY;
     }
 
-    public boolean selectedTurret() {
-        return selectedTopItem().getItem() instanceof com.foom.item.CrystalTurretItem;
+    public boolean selectedTurret(Point point) {
+        for (EquipmentSlot slot : equipmentSlots) {
+            if (slot.address.point() == point && slot.isActive()
+                    && slot.getItem().getItem() instanceof com.foom.item.CrystalTurretItem) return true;
+        }
+        return false;
+    }
+
+    public boolean canMirror() {
+        var rack = WeaponRack.of(selectedTopItem());
+        return rack != null && rack.asymmetric();
+    }
+
+    public WeaponRack.Size socket(Point point) {
+        var parent = selectedTopItem();
+        var rack = WeaponRack.of(parent);
+        return rack == null ? null : rack.socket(point, WeaponRack.mirrored(parent));
     }
 
     private ItemStack selectedTopItem() {
         for (EquipmentSlot slot : equipmentSlots) {
-            if (slot.isActive() && slot.address.point() == Point.TOP) {
+            if (slot.address.point() == Point.TOP && slot.isActive()) {
                 return slot.getItem();
             }
         }
@@ -188,6 +216,19 @@ public final class EquipmentMenu extends AbstractContainerMenu {
             swimSpeed.set((int) Math.round(mount.getAttributeValue(NeoForgeMod.SWIM_SPEED) * 1000));
             attackDamage.set((int) Math.round(mount.getAttributeValue(Attributes.ATTACK_DAMAGE) * 100));
             scannerSeconds.set(mount.scannerSeconds());
+            for (var slot : equipmentSlots) if (slot.address.point().socket())
+                slot.energy.set(mount.equipment().turretEnergy(slot.address));
+            flight.set((int) Math.round(1000 * (mount.genome().supports(com.foom.entity.CaterpillarAbility.WINGS)
+                    ? com.foom.entity.CaterpillarStats.naturalFlightSpeed()
+                    : mount.equipment().hasUpgrade(com.foom.item.FoomUpgradeItem.Upgrade.ICARUS_WINGS)
+                    ? com.foom.entity.CaterpillarStats.equippedFlightSpeed() : 0)));
+            for (var bits : effects) bits.set(0);
+            for (var effect : mount.getActiveEffects()) {
+                int id = net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.getId(effect.getEffect().value());
+                if (id < 0 || id / 15 >= effects.size()) continue;
+                var bits = effects.get(id / 15);
+                bits.set(bits.get() | (1 << (id % 15)));
+            }
         }
     }
 
@@ -199,10 +240,12 @@ public final class EquipmentMenu extends AbstractContainerMenu {
         if (id == OPEN_CARGO_BUTTON) {
             return !selectedCargo().isEmpty() && mount.equipment().openCargo(player, layout.segments().get(selectedIndex()).id());
         }
-        if (id == OPEN_TURRET_BUTTON) {
-            return player instanceof net.minecraft.server.level.ServerPlayer serverPlayer && selectedTurret()
-                    && mount.equipment().openTurret(serverPlayer,
-                            new Address(layout.segments().get(selectedIndex()).id(), Point.TOP));
+        int segment = layout.segments().get(selectedIndex()).id();
+        if (id == MIRROR_BUTTON) return mount.equipment().mirror(player, segment);
+        if (id >= OPEN_TURRET_BUTTON && id < OPEN_TURRET_BUTTON + SOCKETS.size()) {
+            Point point = SOCKETS.get(id - OPEN_TURRET_BUTTON);
+            return player instanceof net.minecraft.server.level.ServerPlayer serverPlayer && selectedTurret(point)
+                    && mount.equipment().openTurret(serverPlayer, new Address(segment, point));
         }
         if (id == SCANNER_BUTTON) return mount.activateScanner(player);
         if (id == DIGGING_BUTTON) return mount.toggleDigging(player);
@@ -297,6 +340,9 @@ public final class EquipmentMenu extends AbstractContainerMenu {
         private final int segmentIndex;
         private final Address address;
         private final Mount definition;
+        private final DataSlot energy = DataSlot.standalone();
+        public int energy() { return energy.get(); }
+        public Address address() { return address; }
 
         private EquipmentSlot(SimpleContainer container, int index, int x, int y, int segmentIndex,
                               Address address, Mount definition) {
@@ -312,7 +358,7 @@ public final class EquipmentMenu extends AbstractContainerMenu {
 
         @Override
         public boolean isActive() {
-            return segmentIndex == selectedIndex();
+            return !inspecting && segmentIndex == selectedIndex() && (!address.point().socket() || socket(address.point()) != null);
         }
 
         @Override

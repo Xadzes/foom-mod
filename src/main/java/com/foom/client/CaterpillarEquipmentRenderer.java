@@ -6,6 +6,9 @@ import com.foom.equipment.EquipmentLayout.Address;
 import com.foom.equipment.EquipmentLayout.Mount;
 import com.foom.equipment.EquipmentLayout.Point;
 import com.foom.equipment.TurretWeapon;
+import com.foom.equipment.WeaponRack;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.RenderType;
 import com.foom.item.CargoModuleItem.Type;
 import com.foom.model.FoomEquipmentAnchors;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -29,7 +32,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 final class CaterpillarEquipmentRenderer {
+    static TurretModel turretModel(TurretWeapon weapon) { return TURRET_MODELS.get(weapon); }
+
     private static final Map<TurretWeapon, TurretModel> TURRET_MODELS = TurretModel.variants();
+    private static final Map<WeaponRack, ModelPart> RACKS = new java.util.EnumMap<>(WeaponRack.class);
+    private static final ResourceLocation RACK_TEXTURE = ResourceLocation.fromNamespaceAndPath("foom",
+            "textures/equipment/racks.png");
     private static final ModelPart UPGRADE_BRACKET = upgradeBracket();
     private static Map<Type, ModelPart> cargoModels = Map.of();
 
@@ -41,6 +49,14 @@ final class CaterpillarEquipmentRenderer {
     private CaterpillarEquipmentRenderer() {}
 
     static void reload(ResourceManager resources) {
+        for (var rack : WeaponRack.values()) {
+            var id = ResourceLocation.fromNamespaceAndPath("foom", "anatomy/racks/" + rack.id() + ".json");
+            try (var reader = resources.openAsReader(id)) {
+                RACKS.put(rack, TurretGeometry.part(com.google.gson.JsonParser.parseReader(reader).getAsJsonObject()));
+            } catch (java.io.IOException exception) {
+                throw new IllegalStateException("Cannot load " + id, exception);
+            }
+        }
         TURRET_MODELS.values().forEach(model -> model.reload(resources));
         cargoModels = Map.of(Type.WOOD, loadCargo(resources, Type.WOOD),
                 Type.IRON, loadCargo(resources, Type.IRON), Type.DIAMOND, loadCargo(resources, Type.DIAMOND));
@@ -81,7 +97,7 @@ final class CaterpillarEquipmentRenderer {
         }
         for (Mount slot : definition.mounts()) {
             Attachment attachment = ATTACHMENTS.get(slot.point());
-            if (attachment == null) {
+            if (attachment == null && !slot.point().socket()) {
                 continue;
             }
             var cargo = slot.point() == Point.TOP ? foom.getCargoModuleType(segment) : null;
@@ -91,24 +107,30 @@ final class CaterpillarEquipmentRenderer {
                 var visual = foom.equipment().visualItem(new Address(segment, slot.point()));
                 if (visual != null) {
                     TurretWeapon weapon = TurretWeapon.of(BuiltInRegistries.ITEM.get(visual));
-                    if (slot.point() == Point.TOP && weapon != null) {
+                    if (BuiltInRegistries.ITEM.get(visual) instanceof WeaponRack.RackItem item) {
+                        poses.pushPose();
+                        if (foom.equipment().mirrored(segment)) poses.scale(-1, 1, 1);
+                        RACKS.get(item.rack).render(poses, buffers.getBuffer(RenderType.entityCutoutNoCull(RACK_TEXTURE)),
+                                light, overlay);
+                        poses.popPose();
+                    } else if (slot.point().socket() && weapon != null) {
                         TurretModel turretModel = TURRET_MODELS.get(weapon);
                         Address address = new Address(segment, slot.point());
                         CompoundTag turret = foom.equipment().turretVisual(address);
                         if (weapon == TurretWeapon.CRYSTAL) TurretSoundManager.update(foom, address, turret);
                         float yaw = Mth.rotLerp(partialTick, turret.getFloat("yawOld"), turret.getFloat("yaw"));
                         float pitch = Mth.lerp(partialTick, turret.getFloat("pitchOld"), turret.getFloat("pitch"));
-                        var frame = turretModel.rig().mountFrame(FoomEquipmentAnchors.dorsal());
+                        var frame = turretModel.rig().mountFrame(FoomEquipmentAnchors.weapon(slot.point()));
                         poses.pushPose();
                         poses.mulPose(frame);
                         turretModel.renderMounted(poses, buffers, light, overlay, yaw, pitch, turret.getString("state"),
                                 turret.getInt("energy"), turret.getInt("burstTick"), turret.getInt("cooldown"),
-                                foom, segment, partialTick, polygon);
+                                foom, segment, partialTick);
                         poses.popPose();
                         if (turret.contains("beam", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
                             BeamRenderer.render(poses, buffers, turret, turretModel.rig().shotPose(frame, yaw, pitch).muzzles());
                         }
-                    } else {
+                    } else if (attachment != null) {
                         BuiltInRegistries.ITEM.getOptional(visual).ifPresent(item -> {
                             poses.pushPose();
                             if (polygon && slot.point() != Point.TOP) {

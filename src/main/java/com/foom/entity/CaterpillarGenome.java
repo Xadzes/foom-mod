@@ -227,8 +227,16 @@ public record CaterpillarGenome(CaterpillarElement element, Lineage lineage, Bod
         var element = outerEnd ? CaterpillarElement.ETHER : CaterpillarElement.ordinary(random);
         var lineage = outerEnd ? Lineage.ASCENDED_ETHER : Lineage.COMMON;
         Form form = outerEnd ? Form.FLYING : category < 75 ? Form.LAND : randomSpecialForm(random);
-        Organ mutation = category >= 50 && category < 75 || category >= 95 ? randomMutation(form, element, null, Map.of(), random) : null;
-        return new CaterpillarGenome(element, lineage, randomBody(element, random), form, slots(mutation),
+        var selected = new EnumMap<MutationSlot, Organ>(MutationSlot.class);
+        boolean elemental = random.nextInt(100) < FoomGeneticsConfig.spawnPercent(MutationSlot.ELEMENTAL);
+        boolean functional = random.nextInt(100) < FoomGeneticsConfig.spawnPercent(MutationSlot.NON_ELEMENTAL);
+        for (MutationSlot slot : MutationSlot.values()) {
+            if (slot == MutationSlot.ELEMENTAL ? elemental : functional) {
+                Organ organ = randomMutation(form, element, slot, selected, random);
+                if (organ != null) selected.put(slot, organ);
+            }
+        }
+        return new CaterpillarGenome(element, lineage, randomBody(element, random), form, selected,
                 (85 + random.nextInt(31)) / 100F,
                 Pattern.random(random), Color.random(random), random.nextInt(3) == 0 ? Color.random(random) : Color.NATURAL);
     }

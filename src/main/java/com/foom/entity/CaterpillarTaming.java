@@ -32,6 +32,8 @@ final class CaterpillarTaming {
             caterpillar.playCaterpillarSound(FoomSounds.EAT.get(), 0.45F);
             if (success) {
                 caterpillar.tame(player);
+                if (player instanceof net.minecraft.server.level.ServerPlayer owner)
+                    FoomCompanions.tamed(owner, caterpillar);
                 caterpillar.getNavigation().stop();
                 caterpillar.cueContent();
             }

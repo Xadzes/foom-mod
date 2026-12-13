@@ -20,6 +20,12 @@ public final class FoomGeneticsConfig {
     private static final HashMap<Organ, ModConfigSpec.IntValue> ORGANS = new HashMap<>();
     private static final EnumMap<MutationSlot, ModConfigSpec.IntValue> INHERITANCE = new EnumMap<>(MutationSlot.class);
     private static final ModConfigSpec.IntValue NEW_MUTATION;
+    private static final ModConfigSpec.IntValue ELEMENTAL, FUNCTIONAL;
+
+    public static int spawnPercent(MutationSlot slot) {
+        boolean elemental = slot == MutationSlot.ELEMENTAL;
+        return SPEC.isLoaded() ? (elemental ? ELEMENTAL : FUNCTIONAL).get() : elemental ? 35 : 25;
+    }
     private static final EnumMap<CaterpillarElement, EnumMap<Body, ModConfigSpec.IntValue>> BODY_WEIGHTS =
             new EnumMap<>(CaterpillarElement.class);
     private static final EnumMap<CaterpillarElement, ModConfigSpec.ConfigValue<List<? extends String>>> PALETTES =
@@ -38,7 +44,10 @@ public final class FoomGeneticsConfig {
             if (organ.spawnChance > 0) ORGANS.put(organ, builder.defineInRange(key(organ.name()), organ.spawnChance, 1, 1000));
         }
         builder.pop();
-        builder.push("inheritance");
+        builder.push("naturalSpawn");
+        ELEMENTAL = builder.defineInRange("elementalPercent", 35, 0, 100);
+        FUNCTIONAL = builder.defineInRange("functionalPercent", 25, 0, 100);
+        builder.pop().push("inheritance");
         for (MutationSlot slot : MutationSlot.values()) {
             INHERITANCE.put(slot, builder.comment("Percent chance to copy this slot from one parent, chosen equally.")
                     .defineInRange(key(slot.name()), 90, 0, 100));

@@ -1,186 +1,174 @@
 package com.foom.client;
 
-import com.foom.entity.Caterpillar;
-import com.foom.entity.CaterpillarAbility;
-import com.foom.entity.CaterpillarStats;
+import static com.foom.client.EquipmentScreen.*;
+import com.foom.entity.*;
+import com.foom.entity.CaterpillarGenome.MutationSlot;
+import com.foom.equipment.TurretWeapon;
 import com.foom.menu.EquipmentMenu;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.Font;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 
-final class FoomAnatomyScreen extends Screen {
-    private final EquipmentScreen parent;
-    private final Caterpillar mount;
-    private final List<FormattedCharSequence> lines = new ArrayList<>();
-    private int firstLine;
-    private int pageLines;
-    private int previewHeight;
-    private int left;
-    private int top;
-    private int panelWidth;
-    private int panelHeight;
-    private Button scan;
-    private Button dig;
-    private int lastScannerSeconds = -1;
+/** Details remain inside the open equipment container. */
+final class FoomAnatomyScreen {
+    private final EquipmentScreen ui;
+    private final EquipmentMenu menu;
+    int scroll;
+    private int y;
+    private Font font;
 
-    FoomAnatomyScreen(EquipmentScreen parent, Caterpillar mount) {
-        super(Component.translatable("foom.anatomy.title"));
-        this.parent = parent;
-        this.mount = mount;
+    FoomAnatomyScreen(EquipmentScreen parent) {
+        ui = parent;
+        menu = parent.getMenu();
     }
 
-    @Override
-    protected void init() {
-        panelWidth = Math.min(width - 16, 316);
-        panelHeight = Math.min(height - 16, 224);
-        left = (width - panelWidth) / 2;
-        top = (height - panelHeight) / 2;
+    void draw(int tab, Caterpillar mount, Font font) {
+        this.font = font;
+        ui.clip(6,30,308,201);
+        y = 31 - scroll;
+        if (tab == 1) genetics(mount);
+        if (tab == 2) appearance(mount);
+        if (tab == 3) status(mount);
+        ui.canvas.disableScissor();
+        int max = Math.max(0, y + scroll - 201);
+        scroll = Math.min(max,scroll);
+        if (max > 0) {
+            int thumb = 31+146*scroll/max;
+            ui.canvas.fill(306,thumb,308,thumb+22,JADE);
+            ui.label(tr("wheel"),245,210,61,DIM);
+        }
+        if (tab != 1) return;
+        if (mount.genome().supports(CaterpillarAbility.SCANNER)) {
+            int wait = menu.scannerSeconds();
+            ui.button(7,204,110,18,wait == 0 ? Component.translatable("foom.anatomy.scan")
+                    : Component.translatable("foom.anatomy.scan_wait",wait),false,
+                    () -> { if (menu.scannerSeconds()==0) ui.sendButton(EquipmentMenu.SCANNER_BUTTON); });
+        }
+        if (mount.genome().supports(CaterpillarAbility.DIGGING_JAWS))
+            ui.button(120,204,119,18,Component.translatable(mount.diggingEnabled()
+                    ? "foom.anatomy.dig_on" : "foom.anatomy.dig_off"),mount.diggingEnabled(),
+                    () -> ui.sendButton(EquipmentMenu.DIGGING_BUTTON));
+    }
+
+    private void card(String icon, Component heading, Component name, Component body) {
+        var lines = font.split(body,252);
+        int height = 28 + Math.max(1,lines.size())*10;
+        ui.panel(7,y,297,height,0xff192535,0xff3c5061);
+        ui.icon(icon,11,y+5,28);
+        ui.label(heading,44,y+4,icon.startsWith("element_") ? 232 : 255,GOLD);
+        ui.label(name,44,y+15,255,JADE);
+        int row = y+26;
+        for (var line:lines) {
+            ui.canvas.drawString(font,line,44,row,TEXT,false);
+            row+=10;
+        }
+        y+=height+3;
+    }
+
+    private void genetics(Caterpillar mount) {
         var genome = mount.genome();
-        boolean canDig = genome.supports(CaterpillarAbility.DIGGING_JAWS);
-        previewHeight = panelHeight >= 165 ? 52 : 0;
-        pageLines = Math.max(1, (panelHeight - previewHeight - (canDig ? 83 : 60)) / 11);
-        lines.clear();
-        heading("phenotype");
-        var element = genome.lineage() == com.foom.entity.CaterpillarGenome.Lineage.ASCENDED_ETHER
-                ? Component.translatable("foom.anatomy.element.ascended_ether") : key("element", genome.element());
-        line(Component.translatable("foom.anatomy.element", element));
-        line(Component.translatable("foom.anatomy.profile",
-                Component.translatable(genome.form().key()), key("body", genome.body()), mount.getSegmentCount(),
-                number(genome.scale())));
-        line(Component.translatable(genome.form().key() + ".desc"));
-        var menu = parent.getMenu();
-        line(Component.translatable("foom.anatomy.stats", number(menu.maxHealth()), number(menu.landSpeed()),
-                number(menu.swimSpeed()), number(menu.attackDamage())));
-        if (genome.supports(CaterpillarAbility.WINGS)) {
-            line(Component.translatable("foom.anatomy.flight_speed", number(CaterpillarStats.naturalFlightSpeed())));
-        } else if (mount.equipment().hasUpgrade(com.foom.item.FoomUpgradeItem.Upgrade.ICARUS_WINGS)) {
-            line(Component.translatable("foom.anatomy.flight_speed", number(CaterpillarStats.equippedFlightSpeed())));
+        var element = genome.element();
+        boolean ascended = genome.lineage() == CaterpillarGenome.Lineage.ASCENDED_ETHER;
+        String id = element.name().toLowerCase(Locale.ROOT);
+        card("element_"+id,tr("innate").append("  /  ").append(anatomy("element",ascended ? "ascended_ether" : id)),
+                tr("power."+id),tr("desc."+id,CaterpillarHud.POWER.getTranslatedKeyMessage()));
+        ui.icon("power_"+id,278,34-scroll,20);
+        for (var slot : MutationSlot.values()) {
+            var organ = genome.mutations().get(slot);
+            var heading = tr(slot == MutationSlot.ELEMENTAL ? "elemental" : "functional");
+            if (organ == null) {
+                card("empty",heading,tr("absent"),Component.empty());
+                continue;
+            }
+            if (slot == MutationSlot.ELEMENTAL)
+                heading.append("  /  ").append(anatomy("element",organ.element())).append(" · ")
+                        .append(tr(organ.element()==element ? "native" : "foreign"));
+            card(organ.name(),heading,Component.translatable(organ.key()),Component.translatable(organ.key()+".desc"));
         }
-        line(Component.translatable("foom.anatomy.mutation", genome.mutations().size()).withColor(CrystalPalette.GOLD));
-        if (genome.mutations().isEmpty()) line(Component.translatable("foom.anatomy.none"));
-        for (var organ : genome.mutations().values()) {
-            line(Component.translatable(organ.key()).withColor(CrystalPalette.TURQUOISE));
-            line(Component.translatable(organ.key() + ".desc"));
-            if (organ.interval() > 0) line(Component.translatable("foom.anatomy.interval", organ.interval()));
+        card("form",tr("form"),Component.translatable(genome.form().key()),Component.translatable(genome.form().key()+".desc"));
+    }
+
+    private void appearance(Caterpillar mount) {
+        var g=mount.genome();
+        ui.panel(7,y,139,112,0xff0a131d,0xff374c60);
+        ui.drawPreview(ui.canvas,mount,8,y+1,145,y+110);
+        int row=y;
+        field("color",anatomy("color",mount.getVariant().id()));
+        field("eyes",anatomy("eye",mount.getEyeShape().id()));
+        field("pigment",anatomy("pigment",g.eyeColor()));
+        field("pattern",anatomy("pattern",g.pattern()));
+        field("glow",anatomy("pigment",g.visibleGlowColor()));
+        field("scale",Component.literal(Math.round(g.scale()*100)+"%"));
+        field("body",anatomy("body",g.body()));
+        field("nature",anatomy("temperament",mount.temperament()));
+        y=row+117;
+        ui.label(tr("traits"),9,y,280,GOLD);
+        y+=11;
+        if (mount.getVisualTraits().isEmpty()) ui.label(tr("absent"),9,y,250,DIM);
+        int n=0;
+        for (var trait : mount.getVisualTraits()) {
+            int x=8+(n%2)*148;
+            ui.icon(trait.id(),x,y,18);
+            ui.label(anatomy("trait",trait.id()),x+20,y+5,127,TEXT);
+            if (++n%2==0) y+=19;
         }
-        heading("appearance");
-        String rarity = genome.rarity() <= 5 ? "rare" : genome.rarity() <= 15 ? "uncommon" : "common";
-        line(Component.translatable("foom.anatomy.cosmetics", Component.translatable("foom.anatomy.eye." + mount.getEyeShape().id()),
-                Component.translatable("foom.anatomy.color." + mount.getVariant().id()),
-                Component.translatable("foom.anatomy.rarity." + rarity)));
-        line(Component.translatable("foom.anatomy.eye_pigment", key("pigment", genome.eyeColor())));
-        var pattern = key("pattern", genome.pattern());
-        line(genome.pattern() == com.foom.entity.CaterpillarMarkings.Pattern.NONE
-                ? Component.translatable("foom.anatomy.bioluminescence_none", pattern)
-                : Component.translatable("foom.anatomy.bioluminescence", pattern, key("pigment", genome.visibleGlowColor())));
-        for (var trait : mount.getVisualTraits()) line(Component.translatable("foom.anatomy.trait." + trait.id()));
-        heading("temperament");
-        line(key("temperament", mount.temperament()));
-        line(Component.translatable("foom.anatomy.temperament." + mount.temperament().name().toLowerCase(Locale.ROOT) + ".desc"));
-        firstLine = Math.min(firstLine, maxOffset());
-        int navigationY = top + panelHeight - 26;
-        addRenderableWidget(Button.builder(Component.translatable("foom.guide.back"), button -> onClose())
-                .bounds(left + 10, navigationY, 72, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("▲"), button -> scroll(-pageLines))
-                .bounds(left + panelWidth - 62, navigationY, 24, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("▼"), button -> scroll(pageLines))
-                .bounds(left + panelWidth - 34, navigationY, 24, 20).build());
-        scan = genome.supports(CaterpillarAbility.SCANNER)
-                ? addRenderableWidget(Button.builder(Component.empty(), button -> parent.sendButton(EquipmentMenu.SCANNER_BUTTON))
-                        .bounds(left + 85, navigationY, panelWidth - 153, 20).build())
-                : null;
-        dig = canDig ? addRenderableWidget(Button.builder(Component.empty(),
-                button -> parent.sendButton(EquipmentMenu.DIGGING_BUTTON))
-                .bounds(left + 10, navigationY - 23, panelWidth - 20, 20).build()) : null;
-        lastScannerSeconds = -1;
-        refreshScanner();
-        refreshDigging();
+        if (n%2==1) y+=19;
     }
 
-    @Override
-    public void tick() {
-        if (minecraft.player == null || minecraft.player.containerMenu != parent.getMenu()) {
-            onClose();
-            return;
+    private void field(String key, Component value) {
+        ui.label(tr(key),151,y+3,64,GOLD);
+        ui.label(value,217,y+3,87,TEXT);
+        y+=14;
+    }
+
+    private void stat(String id,String value,int x) {
+        ui.icon(id,x,y,17);
+        ui.label(tr(id),x+20,y+5,71,GOLD);
+        ui.label(Component.literal(value),x+92,y+5,54,TEXT);
+    }
+
+    private static String num(double v) { return String.format(Locale.ROOT,"%.2f",v); }
+
+    private void status(Caterpillar mount) {
+        stat("health",Math.round(menu.health())+"/"+Math.round(menu.maxHealth()),8);
+        stat("stamina",mount.stamina()+"/"+mount.maxStamina(),157);
+        y+=20;
+        stat("land",num(menu.landSpeed()),8);
+        stat("swim",num(menu.swimSpeed())+"×",157);
+        y+=20;
+        stat("damage",num(menu.attackDamage()),8);
+        if (menu.flightSpeed()>0) stat("flight",num(menu.flightSpeed()),157);
+        y+=23;
+        ui.label(tr("effects"),10,y,290,GOLD);
+        y+=13;
+        boolean any=false;
+        for (var effect : BuiltInRegistries.MOB_EFFECT) {
+            if (!menu.hasEffect(BuiltInRegistries.MOB_EFFECT.getId(effect))) continue;
+            ui.label(effect.getDisplayName(),11,y,280,switch(effect.getCategory()) {
+                case BENEFICIAL -> JADE;
+                case HARMFUL -> 0xffff9084;
+                default -> TEXT;
+            });
+            any=true;
+            y+=11;
         }
-        refreshScanner();
-        refreshDigging();
-    }
-
-    private void refreshDigging() {
-        if (dig != null) dig.setMessage(Component.translatable(mount.diggingEnabled()
-                ? "foom.anatomy.dig_on" : "foom.anatomy.dig_off"));
-    }
-
-    private void refreshScanner() {
-        if (scan == null) return;
-        int seconds = parent.getMenu().scannerSeconds();
-        if (seconds == lastScannerSeconds) return;
-        lastScannerSeconds = seconds;
-        scan.active = seconds == 0;
-        scan.setMessage(seconds == 0 ? Component.translatable("foom.anatomy.scan")
-                : Component.translatable("foom.anatomy.scan_wait", seconds));
-    }
-
-    private void line(Component text) {
-        lines.addAll(font.split(text, panelWidth - 22));
-    }
-
-    private void heading(String key) {
-        line(Component.translatable("foom.anatomy." + key).withColor(CrystalPalette.GOLD));
-    }
-
-    private static Component key(String family, Enum<?> value) {
-        return Component.translatable("foom.anatomy." + family + "." + value.name().toLowerCase(Locale.ROOT));
-    }
-
-    private static String number(double value) { return String.format(Locale.ROOT, "%.2f", value); }
-
-    @Override
-    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderTransparentBackground(graphics);
-        graphics.fill(left, top, left + panelWidth, top + panelHeight, CrystalPalette.PANEL);
-        graphics.renderOutline(left, top, panelWidth, panelHeight, CrystalPalette.PURPLE);
-        graphics.drawString(font, title, left + 10, top + 10, CrystalPalette.GOLD, false);
-        var stamina = Component.translatable("foom.stamina.readout", mount.stamina(), mount.maxStamina());
-        int staminaWidth = font.width(stamina);
-        if (staminaWidth + font.width(title) + 30 <= panelWidth) {
-            graphics.drawString(font, stamina, left + panelWidth - 10 - staminaWidth, top + 10, CrystalPalette.TURQUOISE, false);
+        if (!any) { ui.label(tr("absent"),11,y,280,DIM); y+=11; }
+        y+=5;
+        ui.label(tr("weapons"),10,y,280,GOLD);
+        y+=12;
+        any=false;
+        for (var slot:menu.equipmentSlots()) {
+            var weapon=TurretWeapon.of(slot.getItem().getItem());
+            if (weapon==null) continue;
+            any=true;
+            ui.panel(7,y,297,21,0xff192535,0xff3c5061);
+            ui.canvas.renderItem(slot.getItem(),10,y+2);
+            ui.label(Component.literal("#"+(slot.address().segment()+1)+" · ").append(slot.definition().label()),30,y+7,62,JADE);
+            ui.label(slot.getItem().getHoverName(),93,y+7,149,TEXT);
+            ui.label(Component.literal(slot.energy()+"/"+weapon.capacity()),248,y+7,54,GOLD);
+            y+=23;
         }
-        if (previewHeight > 0) {
-            parent.drawPreview(graphics, mount, left + 10, top + 23, left + panelWidth - 10, top + 23 + previewHeight);
-        }
-        int end = Math.min(lines.size(), firstLine + pageLines);
-        for (int index = firstLine; index < end; index++) {
-            graphics.drawString(font, lines.get(index), left + 10, top + 28 + previewHeight + (index - firstLine) * 11,
-                    CrystalPalette.TEXT, false);
-        }
-    }
-
-    private int maxOffset() { return Math.max(0, lines.size() - pageLines); }
-
-    private void scroll(int change) {
-        firstLine = net.minecraft.util.Mth.clamp(firstLine + change, 0, maxOffset());
-    }
-
-    @Override
-    public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
-        scroll(vertical > 0 ? -3 : 3);
-        return true;
-    }
-
-    @Override public boolean isPauseScreen() { return false; }
-
-    @Override public void onClose() {
-        if (minecraft.player != null && minecraft.player.containerMenu == parent.getMenu()) {
-            minecraft.setScreen(parent);
-        } else {
-            super.onClose();
-        }
+        if (!any) ui.label(tr("absent"),11,y,280,DIM);
     }
 }

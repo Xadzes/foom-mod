@@ -17,10 +17,11 @@ import net.minecraft.world.item.ItemStack;
 public final class TurretMenu extends AbstractContainerMenu {
     public static final int REFUEL_BUTTON = 0;
     public static final int TOGGLE_BUTTON = 1;
-    public static final int WIDTH = 230;
-    public static final int HEIGHT = 190;
-    public static final int PLAYER_X = 26;
-    public static final int PLAYER_Y = 108;
+    public static final int BACK_BUTTON = 2;
+    public static final int WIDTH = 316;
+    public static final int HEIGHT = 236;
+    public static final int PLAYER_X = 12;
+    public static final int PLAYER_Y = 154;
 
     private final Caterpillar mount;
     private final Address address;
@@ -33,18 +34,15 @@ public final class TurretMenu extends AbstractContainerMenu {
     private boolean fuelReturned;
 
     public TurretMenu(int menuId, Inventory inventory, RegistryFriendlyByteBuf buffer) {
-        this(menuId, inventory, resolveMount(inventory, buffer.readVarInt()), buffer.readVarInt());
+        this(menuId, inventory, resolveMount(inventory, buffer.readVarInt()),
+                new Address(buffer.readVarInt(), buffer.readEnum(Point.class)));
     }
 
     public TurretMenu(int menuId, Inventory inventory, Caterpillar mount, Address address) {
-        this(menuId, inventory, mount, address.segment());
-    }
-
-    private TurretMenu(int menuId, Inventory inventory, Caterpillar mount, int segment) {
         super(Foom.TURRET_MENU.get(), menuId);
         this.mount = mount;
-        this.address = new Address(segment, Point.TOP);
-        addSlot(new Slot(fuel, 0, 105, 55) {
+        this.address = address;
+        addSlot(new Slot(fuel, 0, 13, 128) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return stack.is(weapon().ammo());
@@ -135,6 +133,8 @@ public final class TurretMenu extends AbstractContainerMenu {
         if (!stillValid(player)) {
             return false;
         }
+        if (id == BACK_BUTTON && player instanceof net.minecraft.server.level.ServerPlayer server)
+            return mount.equipment().open(server, address.segment());
         if (id == REFUEL_BUTTON) {
             ItemStack crystal = fuel.getItem(0);
             if (mount.equipment().refuelTurret(player, address, crystal)) {

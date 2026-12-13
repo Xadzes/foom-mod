@@ -353,8 +353,12 @@ neoForge.runs {
 
     elementalGallery {
         client()
+        def individual = providers.gradleProperty('individualGallery').getOrElse('')
+        systemProperty 'foom.individualGallery', individual
+        def armament = providers.gradleProperty('armamentGallery').isPresent()
+        systemProperty 'foom.armamentGallery', armament.toString()
         def mutations = providers.gradleProperty('mutationGallery').isPresent()
-        gameDirectory = devRuns.map { it.dir(mutations ? 'mutation-gallery-v4' : 'v4-gallery') }
+        gameDirectory = devRuns.map { it.dir(individual ? 'individual-' + individual : armament ? 'armament-gallery' : mutations ? 'mutation-gallery-v4' : 'v4-gallery') }
         systemProperty 'foom.mutationGallery', mutations.toString()
         loadedMods.set([galleryProbeMod])
         systemProperty 'foom.v4Gallery', 'true'

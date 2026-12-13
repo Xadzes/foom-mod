@@ -25,7 +25,7 @@ import net.neoforged.neoforge.common.Tags;
 import org.joml.Vector3f;
 
 final class ElementalTurretAttacks {
-    static final int FIRE_TICKS = 60;
+    static final int FIRE_TICKS = TurretWeapon.FIRE.durationTicks;
     private static final double FIRE_COSINE = Math.cos(Math.toRadians(22.5));
     private static final double FIRE_SPREAD = Math.tan(Math.toRadians(22.5));
     private static final double BUBBLE_RADIUS = 0.36;
@@ -45,7 +45,7 @@ final class ElementalTurretAttacks {
 
     static void fire(ServerLevel level, Caterpillar mount, Vec3 origin, Vec3 forward, int tick) {
         var weapon = TurretWeapon.FIRE;
-        if (tick % 20 == 0) {
+        if (tick % TurretWeapon.FIRE.damageInterval == 0) {
             for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
                     AABB.ofSize(origin, weapon.range * 2, weapon.range * 2, weapon.range * 2),
                     candidate -> CaterpillarTargets.turretHostile(mount, candidate))) {

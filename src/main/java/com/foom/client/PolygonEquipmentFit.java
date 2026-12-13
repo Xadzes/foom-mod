@@ -1,7 +1,6 @@
 package com.foom.client;
 
 import com.foom.entity.Caterpillar;
-import com.foom.equipment.TurretWeapon;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.util.Mth;
@@ -48,22 +47,5 @@ final class PolygonEquipmentFit {
     static void side(PoseStack poses, int side) {
         PolygonSocket.SIDE.translate(poses, side);
         poses.mulPose(Axis.YP.rotationDegrees(side * 90F));
-    }
-
-    static Matrix4f foundation(TurretWeapon weapon, float collar) {
-        float drop = 1.45F;
-        float width = switch (weapon) {
-            case CRYSTAL, WATER -> 0.72F;
-            case FIRE -> 0.55F;
-            case EARTH -> 0.79F;
-        };
-        float length = switch (weapon) {
-            case CRYSTAL, WATER -> 0.88F;
-            case FIRE -> 0.75F;
-            case EARTH -> 0.95F;
-        };
-        // Feet reach the shell. The collar remains at the same height as the unmodified gun rig.
-        float height = collar > 0 ? (collar + drop) / collar : 1;
-        return new Matrix4f().translation(0, -drop * UNIT, 0).scale(width, height, length);
     }
 }

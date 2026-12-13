@@ -45,7 +45,7 @@ public final class BanditChecks {
         helper.assertTrue(address != null && mount.getControllingPassenger() == rider
                 && mount.getSegmentCount() == 3, "Incorrect mounted bandit equipment");
         int energy = mount.equipment().turretEnergy(address);
-        var aim = TurretGeometryData.mounted(mount, address.segment(), CaterpillarMotion.sample(mount, 1), weapon).shot(0, 0);
+        var aim = TurretGeometryData.mounted(mount, address, CaterpillarMotion.sample(mount, 1), weapon).shot(0, 0);
         var position = aim.center().add(aim.forward().scale(5));
         player.setPos(position.x, Math.max(site.getY(), position.y - player.getBbHeight() / 2), position.z);
         helper.succeedWhen(() -> {
@@ -75,7 +75,7 @@ public final class BanditChecks {
         helper.assertTrue(!CaterpillarTargets.hostile(mount, escort) && !CaterpillarTargets.turretHostile(mount, other),
                 "Bandits can target allies");
         long loadedWeapons = java.util.stream.IntStream.range(0, mount.getSegmentCount())
-                .filter(segment -> TurretWeapon.of(mount.equipment().display(new Address(segment, Point.TOP)).getItem()) != null)
+                .filter(segment -> TurretWeapon.of(mount.equipment().display(new Address(segment, Point.PORT)).getItem()) != null)
                 .count();
         helper.assertTrue(loadedWeapons >= 2 && loadedWeapons <= mount.getSegmentCount(), "Chief has an invalid loadout");
         leader.kill();
@@ -89,7 +89,7 @@ public final class BanditChecks {
 
     private static Address matchingSlot(Caterpillar mount, TurretWeapon weapon) {
         for (int segment = 0; segment < mount.getSegmentCount(); segment++) {
-            var address = new Address(segment, Point.TOP);
+            var address = new Address(segment, Point.PORT);
             if (TurretWeapon.of(mount.equipment().display(address).getItem()) == weapon) return address;
         }
         return null;

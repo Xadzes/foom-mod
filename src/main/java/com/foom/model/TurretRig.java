@@ -9,7 +9,7 @@ import org.joml.Vector3f;
 
 /** The crystal turret's binding paths and aim channels. Both logical sides use degrees for aim. */
 public final class TurretRig {
-    private static final float MOUNT_SCALE = 0.90F;
+    private static final float MOUNT_SCALE = 0.40F;
     private static final Vec3 FORWARD = new Vec3(0, 0, -1);
     private final List<List<AttachmentPose>> muzzles;
     private final Matrix4f inverseMount;
@@ -21,7 +21,7 @@ public final class TurretRig {
                 ? List.of(muzzlePath(root, "left"), muzzlePath(root, "right"), muzzlePath(root, "center"))
                 : List.of(muzzlePath(root, "center"));
         inverseMount = new Matrix4f();
-        for (AttachmentPose part : AttachmentPose.path(root, "turret_anchor")) part.appendTo(inverseMount);
+        for (AttachmentPose part : AttachmentPose.path(root, "rotating_base")) part.appendTo(inverseMount);
         inverseMount.invert();
     }
 

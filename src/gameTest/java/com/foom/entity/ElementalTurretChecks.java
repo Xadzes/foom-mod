@@ -42,7 +42,7 @@ public final class ElementalTurretChecks {
     private static final String TEMPLATE = "caterpillar_check";
     private static final String RANGE_TEMPLATE = "elemental_turret_range";
     private static final String BATCH = "elemental_turrets";
-    private static final Address TOP = new Address(0, Point.TOP);
+    private static final Address PORT = new Address(0, Point.PORT);
 
     @GameTest(template = TEMPLATE, batch = BATCH)
     public static void baseTurretRequiresThreeEtherCoresAndFourIronBlocks(GameTestHelper helper) {
@@ -129,8 +129,8 @@ public final class ElementalTurretChecks {
                     && recipes.getRecipeFor(RecipeType.CRAFTING, input, level).isEmpty(), "Wrong part assembly result");
             var foom = mount(helper);
             var owner = (Player) foom.getControllingPassenger();
-            helper.assertTrue(foom.equipment().install(owner, TOP, result) && foom.equipment().hasTurret(TOP)
-                    && foom.equipment().refuelTurret(owner, TOP, new ItemStack(TurretWeapon.of(turrets.get(i)).ammo())),
+            helper.assertTrue(foom.equipment().install(owner, PORT, result) && foom.equipment().hasTurret(PORT)
+                    && foom.equipment().refuelTurret(owner, PORT, new ItemStack(TurretWeapon.of(turrets.get(i)).ammo())),
                     "Assembled turret could not be installed and fueled");
             owner.stopRiding();
             foom.discard();
@@ -147,15 +147,15 @@ public final class ElementalTurretChecks {
             var other = weapon == TurretWeapon.FIRE ? TurretWeapon.WATER : TurretWeapon.FIRE;
             var stack = new ItemStack(item);
             helper.assertTrue(!foom.equipment().canInstall(new Address(0, Point.LEFT), stack)
-                    && foom.equipment().install(owner, TOP, stack), "Wrong elemental turret mount rules");
-            var menu = new TurretMenu(1, owner.getInventory(), foom, TOP);
+                    && foom.equipment().install(owner, PORT, stack), "Wrong elemental turret mount rules");
+            var menu = new TurretMenu(1, owner.getInventory(), foom, PORT);
             var fuel = new ItemStack(weapon.ammo(), 2);
             var wrongFuel = new ItemStack(other.ammo());
             helper.assertTrue(menu.getSlot(0).mayPlace(fuel) && !menu.getSlot(0).mayPlace(wrongFuel),
                     "The fuel slot accepted the wrong element");
             menu.getSlot(0).set(wrongFuel);
             helper.assertTrue(!menu.clickMenuButton(owner, TurretMenu.REFUEL_BUTTON) && wrongFuel.getCount() == 1
-                    && !foom.equipment().refuelTurret(player(helper), TOP, fuel), "Invalid fuel or unauthorized player");
+                    && !foom.equipment().refuelTurret(player(helper), PORT, fuel), "Invalid fuel or unauthorized player");
             menu.getSlot(0).set(fuel);
             helper.assertTrue(menu.clickMenuButton(owner, TurretMenu.REFUEL_BUTTON) && fuel.getCount() == 1
                     && menu.clickMenuButton(owner, TurretMenu.TOGGLE_BUTTON), "Refueling or disabling failed");
@@ -163,15 +163,15 @@ public final class ElementalTurretChecks {
             foom.addAdditionalSaveData(saved);
             var restored = Foom.CATERPILLAR.get().create(helper.getLevel());
             restored.readAdditionalSaveData(saved);
-            helper.assertTrue(restored.equipment().display(TOP).is(item)
-                    && restored.equipment().turretEnergy(TOP) == 10 && !restored.equipment().turretEnabled(TOP),
+            helper.assertTrue(restored.equipment().display(PORT).is(item)
+                    && restored.equipment().turretEnergy(PORT) == 10 && !restored.equipment().turretEnabled(PORT),
                     "The saved turret lost its type, ammunition or status");
-            var removed = foom.equipment().remove(owner, TOP);
-            helper.assertTrue(removed.is(item) && !foom.equipment().hasTurret(TOP)
-                    && foom.equipment().install(owner, TOP, removed)
-                    && foom.equipment().turretEnergy(TOP) == 10 && !foom.equipment().turretEnabled(TOP),
+            var removed = foom.equipment().remove(owner, PORT);
+            helper.assertTrue(removed.is(item) && !foom.equipment().hasTurret(PORT)
+                    && foom.equipment().install(owner, PORT, removed)
+                    && foom.equipment().turretEnergy(PORT) == 10 && !foom.equipment().turretEnabled(PORT),
                     "Turret removal and reinstall lost equipment or state");
-            foom.equipment().remove(owner, TOP);
+            foom.equipment().remove(owner, PORT);
         }
         helper.succeed();
     }
@@ -218,20 +218,20 @@ public final class ElementalTurretChecks {
             var enemy = slime(helper, shot.center().add(shot.forward().scale(5)), 1);
             enemy.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
             helper.runAfterDelay(20, () -> {
-                helper.assertTrue(foom.equipment().turretEnergy(TOP) == 20 && enemy.getHealth() == 30,
+                helper.assertTrue(foom.equipment().turretEnergy(PORT) == 20 && enemy.getHealth() == 30,
                         "Fire turret attacked without a rider");
                 helper.assertTrue(owner.startRiding(foom), "Owner could not remount");
                 helper.startSequence().thenWaitUntil(() -> {
-                    var state = foom.equipment().turretVisual(TOP);
+                    var state = foom.equipment().turretVisual(PORT);
                     helper.assertTrue(enemy.isAlive() && state.getString("state").equals("FIRING")
-                            && Math.abs(state.getFloat("yaw")) > 10 && foom.equipment().turretEnergy(TOP) == 10,
+                            && Math.abs(state.getFloat("yaw")) > 10 && foom.equipment().turretEnergy(PORT) == 10,
                             "Fire turret did not aim and spend one crystal: " + state + ", target removal=" + enemy.getRemovalReason());
                 }).thenExecuteAfter(59, () -> {
-                    helper.assertTrue(foom.equipment().turretCooldown(TOP) == 120 && enemy.isOnFire()
+                    helper.assertTrue(foom.equipment().turretCooldown(PORT) == 120 && enemy.isOnFire()
                             && enemy.getHealth() <= 18, "The fire burst or its six-second cooldown did not complete");
                 }).thenExecuteAfter(119, () -> {
-                    helper.assertTrue(foom.equipment().turretCooldown(TOP) == 1
-                            && foom.equipment().turretEnergy(TOP) == 10, "Turret fired during cooldown");
+                    helper.assertTrue(foom.equipment().turretCooldown(PORT) == 1
+                            && foom.equipment().turretEnergy(PORT) == 10, "Turret fired during cooldown");
                 }).thenSucceed();
             });
         });
@@ -271,14 +271,14 @@ public final class ElementalTurretChecks {
                     && !ElementalTurretAttacks.canLift(boss), "Large entities and bosses must be excluded from lift");
             helper.startSequence().thenWaitUntil(() -> {
                 helper.assertTrue(small.hasEffect(Foom.BUBBLE_LIFT), "Water turret did not hit the small enemy: "
-                        + foom.equipment().turretVisual(TOP) + ", target removal=" + small.getRemovalReason());
+                        + foom.equipment().turretVisual(PORT) + ", target removal=" + small.getRemovalReason());
                 helper.assertTrue(small.isInWater() && small.getHealth() == 24 && splash.getHealth() == 24,
                         "Bubble did not apply 6 HP on contact and across the splash radius underwater");
                 helper.assertTrue(!splash.hasEffect(Foom.BUBBLE_LIFT) && ally.getHealth() == 30
                         && !ally.hasEffect(Foom.BUBBLE_LIFT) && outside.getHealth() == 30,
                         "Bubble affected an ally, lifted a splash target or exceeded its radius");
-                helper.assertTrue(foom.equipment().turretEnergy(TOP) == 10
-                        && foom.equipment().turretCooldown(TOP) > 45
+                helper.assertTrue(foom.equipment().turretEnergy(PORT) == 10
+                        && foom.equipment().turretCooldown(PORT) > 45
                         && small.getEffect(Foom.BUBBLE_LIFT).getDuration() >= 39, "Wrong water ammo, cooldown or lift duration");
             }).thenExecuteAfter(12, () -> {
                 helper.assertTrue(small.getY() > impact.y + 0.2 && splash.position().subtract(impact).dot(side) > 1.5,
@@ -318,8 +318,37 @@ public final class ElementalTurretChecks {
         helper.succeed();
     }
 
+    @GameTest(template = TEMPLATE, batch = BATCH)
+    public static void racksUseCrystalWorkbench(GameTestHelper helper) {
+        var racks = Foom.RACKS;
+        var light = racks.get(com.foom.equipment.WeaponRack.LIGHT).get();
+        var medium = racks.get(com.foom.equipment.WeaponRack.MEDIUM).get();
+        var twin = racks.get(com.foom.equipment.WeaponRack.TWIN_MEDIUM).get();
+        var strap = Foom.DIAMOND_STRAP.get();
+        var core = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                net.minecraft.resources.ResourceLocation.parse("foom:crystal_core"));
+        rackRecipe(helper, strap, 3, Items.DIAMOND, Items.DIAMOND, Items.DIAMOND, Items.LEATHER, Items.LEATHER, Items.LEATHER);
+        rackRecipe(helper, light, 1, core, Items.SADDLE);
+        rackRecipe(helper, medium, 3, Items.DIAMOND, light, Items.DIAMOND);
+        rackRecipe(helper, racks.get(com.foom.equipment.WeaponRack.TWIN_LIGHT).get(), 3, light, strap, light);
+        rackRecipe(helper, racks.get(com.foom.equipment.WeaponRack.MIXED).get(), 3, medium, strap, light);
+        rackRecipe(helper, twin, 3, medium, strap, medium);
+        rackRecipe(helper, racks.get(com.foom.equipment.WeaponRack.HEAVY).get(), 3, Items.IRON_BLOCK, twin, Items.IRON_BLOCK);
+        rackRecipe(helper, racks.get(com.foom.equipment.WeaponRack.DEFENSIVE).get(), 3, light, strap, core);
+        helper.succeed();
+    }
+
+    private static void rackRecipe(GameTestHelper helper, Item output, int width, Item... items) {
+        var level = helper.getLevel();
+        var input = CraftingInput.of(width, items.length / width, java.util.Arrays.stream(items).map(ItemStack::new).toList());
+        var result = level.getRecipeManager().getRecipeFor(FoomEconomy.CRYSTAL_CRAFTING.get(), input, level)
+                .map(recipe -> recipe.value().assemble(input, level.registryAccess())).orElse(ItemStack.EMPTY);
+        helper.assertTrue(result.is(output) && result.getCount() == 1
+                && level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level).isEmpty(), "Recipe " + output);
+    }
+
     private static Caterpillar mount(GameTestHelper helper) {
-        Caterpillar foom = helper.spawn(Foom.CATERPILLAR.get(), 4, 1, 4);
+        Caterpillar foom = helper.spawn(Foom.CATERPILLAR.get(), 7, 1, 4); // Leave the port firing lane inside the arena.
         foom.setNoAi(true);
         foom.setNoGravity(true);
         foom.setGenome(CaterpillarGenome.DEFAULT);
@@ -327,6 +356,8 @@ public final class ElementalTurretChecks {
         Player owner = player(helper);
         owner.setPos(foom.position());
         foom.tame(owner);
+        helper.assertTrue(foom.equipment().install(owner, new Address(0, Point.TOP),
+                new ItemStack(Foom.RACKS.get(com.foom.equipment.WeaponRack.MEDIUM).get())), "Missing medium rack");
         foom.setSaddle(new ItemStack(Items.SADDLE));
         helper.assertTrue(owner.startRiding(foom), "Could not ride the test foom");
         return foom;
@@ -334,15 +365,15 @@ public final class ElementalTurretChecks {
 
     private static void arm(GameTestHelper helper, Caterpillar foom, Item item, int crystals) {
         var owner = (Player) foom.getControllingPassenger();
-        helper.assertTrue(foom.equipment().install(owner, TOP, new ItemStack(item)), "Turret install failed");
+        helper.assertTrue(foom.equipment().install(owner, PORT, new ItemStack(item)), "Turret install failed");
         for (int i = 0; i < crystals; i++) {
-            helper.assertTrue(foom.equipment().refuelTurret(owner, TOP, new ItemStack(TurretWeapon.of(item).ammo())),
+            helper.assertTrue(foom.equipment().refuelTurret(owner, PORT, new ItemStack(TurretWeapon.of(item).ammo())),
                     "Turret fuel failed");
         }
     }
 
     private static ShotPose shot(Caterpillar foom, TurretWeapon weapon, float yaw) {
-        return TurretGeometryData.mounted(foom, 0, CaterpillarMotion.sample(foom, 1), weapon).shot(yaw, 0);
+        return TurretGeometryData.mounted(foom, PORT, CaterpillarMotion.sample(foom, 1), weapon).shot(yaw, 0);
     }
 
     private static Player player(GameTestHelper helper) {

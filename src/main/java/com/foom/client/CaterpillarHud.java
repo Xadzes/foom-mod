@@ -16,6 +16,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 @EventBusSubscriber(modid = Foom.MOD_ID, value = Dist.CLIENT)
 public final class CaterpillarHud {
+    static final net.minecraft.client.KeyMapping POWER = new net.minecraft.client.KeyMapping(
+            "key.foom.innate", net.neoforged.neoforge.client.settings.KeyConflictContext.IN_GAME,
+            com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM, org.lwjgl.glfw.GLFW.GLFW_KEY_V, "key.categories.foom");
     private static Caterpillar lastMount;
     private static boolean lastSprint;
 
@@ -25,6 +28,8 @@ public final class CaterpillarHud {
     public static void readSprintKey(ClientTickEvent.Pre event) {
         var minecraft = Minecraft.getInstance();
         var player = minecraft.player;
+        boolean activate = false;
+        while (POWER.consumeClick()) activate = minecraft.screen == null;
         if (player == null || !(player.getVehicle() instanceof Caterpillar mount)
                 || mount.getControllingPassenger() != player) {
             lastMount = null;
@@ -32,9 +37,9 @@ public final class CaterpillarHud {
             return;
         }
         boolean sprint = minecraft.screen == null && minecraft.options.keySprint.isDown();
-        if (lastMount != mount || lastSprint != sprint) {
+        if (activate || lastMount != mount || lastSprint != sprint) {
             mount.requestSprint(player, sprint);
-            PacketDistributor.sendToServer(new CaterpillarRidingInput(sprint));
+            PacketDistributor.sendToServer(new CaterpillarRidingInput(sprint, activate));
             lastMount = mount;
             lastSprint = sprint;
         }

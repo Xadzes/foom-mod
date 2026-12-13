@@ -1,6 +1,7 @@
 package com.foom.entity;
 
 import com.foom.Foom;
+import com.foom.equipment.WeaponRack;
 import com.foom.equipment.EquipmentLayout;
 import com.foom.equipment.EquipmentLayout.Address;
 import com.foom.equipment.EquipmentLayout.Mount;
@@ -72,12 +73,20 @@ public final class CaterpillarEquipment {
     }
 
     public boolean open(ServerPlayer player) {
+        return open(player, EquipmentLayout.HEAD);
+    }
+
+    public boolean open(ServerPlayer player, int segment) {
         if (!accessibleWhileRiding(player)) {
             return false;
         }
         EquipmentLayout snapshot = layout();
         return player.openMenu(new SimpleMenuProvider(
-                (id, inventory, viewer) -> new EquipmentMenu(id, inventory, mount, snapshot),
+                (id, inventory, viewer) -> {
+                    var menu = new EquipmentMenu(id, inventory, mount, snapshot);
+                    if (segment >= 0) menu.selectSegment(segment);
+                    return menu;
+                },
                 Component.translatable("container.foom.equipment")), buffer -> {
             buffer.writeVarInt(mount.getId());
             snapshot.write(buffer);
@@ -102,6 +111,7 @@ public final class CaterpillarEquipment {
                 Component.translatable("container.foom.turret")), buffer -> {
             buffer.writeVarInt(mount.getId());
             buffer.writeVarInt(address.segment());
+            buffer.writeEnum(address.point());
         }).isPresent();
     }
 
@@ -255,6 +265,13 @@ public final class CaterpillarEquipment {
                 || !(stack.getItem() instanceof FoomEquipmentItem item)) {
             return false;
         }
+        if (address.point().socket()) {
+            var parent = display(new Address(address.segment(), Point.TOP));
+            var rack = WeaponRack.of(parent);
+            var size = rack == null ? null : rack.socket(address.point(), WeaponRack.mirrored(parent));
+            var weapon = TurretWeapon.of(stack.getItem());
+            if (size == null || weapon == null || !size.accepts(weapon.size())) return false;
+        }
         var definition = FoomEquipmentDefinitions.forItem(stack.getItem());
         var category = definition == null ? item.equipmentCategory() : definition.category();
         if (!target.accepts().contains(category) || !item.canEquip(stack)
@@ -363,10 +380,43 @@ public final class CaterpillarEquipment {
         return true;
     }
 
+    // NPC loadouts own both items. A failed installation must leave the segment empty.
     boolean equipTurret(Address address, ItemStack stack, int energy) {
-        if (TurretWeapon.of(stack.getItem()) == null || !canInstall(address, stack)) return false;
+        if (address.point() != Point.TOP || TurretWeapon.of(stack.getItem()) == null) return false;
+        ItemStack rack = Foom.RACKS.get(WeaponRack.MEDIUM).get().getDefaultInstance();
+        if (!install(address, rack)) return false;
         CaterpillarWeaponController.setInitialEnergy(stack, energy);
-        return install(address, stack);
+        if (install(new Address(address.segment(), Point.PORT), stack)) return true;
+        extra.remove(address);
+        syncExtraVisuals();
+        return false;
+    }
+
+    public boolean mirror(Player player, int segment) {
+        if (mount.level().isClientSide() || !accessibleWhileRiding(player) || !mount.isOwner(player)
+                || segment < 0 || segment >= mount.getSegmentCount()) return false;
+        var parent = display(new Address(segment, Point.TOP));
+        var rack = WeaponRack.of(parent);
+        if (rack == null || !rack.asymmetric()) return false;
+        var left = new Address(segment, Point.PORT);
+        var right = new Address(segment, Point.STARBOARD);
+        var port = extra.remove(left);
+        var starboard = extra.remove(right);
+        if (port != null) {
+            weapons.forgetStack(left, port);
+            extra.put(right, port);
+        }
+        if (starboard != null) {
+            weapons.forgetStack(right, starboard);
+            extra.put(left, starboard);
+        }
+        WeaponRack.flip(parent);
+        syncExtraVisuals();
+        return true;
+    }
+
+    public boolean mirrored(int segment) {
+        return mount.getEquipmentVisuals().getBoolean(segment + "/mirror");
     }
 
     void banditTrophy(LivingEntity source, int chance) {
@@ -396,6 +446,10 @@ public final class CaterpillarEquipment {
             ItemStack packed = installedCargo.pack();
             setCargo(address.segment(), null);
             return packed;
+        }
+        if (address.point() == Point.TOP && segment.mounts().stream().anyMatch(child ->
+                child.point().socket() && extra.containsKey(new Address(segment.id(), child.point())))) {
+            return ItemStack.EMPTY;
         }
         ItemStack installed = extra.get(address);
         if (installed != null) {
@@ -443,25 +497,38 @@ public final class CaterpillarEquipment {
     void loadExtra(CompoundTag tag) {
         weapons.clear();
         extra.clear();
-        for (Tag value : tag.getList("MountedEquipment", Tag.TAG_COMPOUND)) {
+        var entries = tag.getList("MountedEquipment", Tag.TAG_COMPOUND);
+        // A socket is valid only after the parent rack has been restored.
+        for (boolean sockets : new boolean[]{false, true}) {
+            loadLayer(entries, sockets);
+        }
+        syncExtraVisuals();
+    }
+
+    private void loadLayer(ListTag entries, boolean sockets) {
+        for (Tag value : entries) {
             CompoundTag entry = (CompoundTag) value;
             Point point = Point.byId(entry.getString("Mount"));
-            if (point != null && point != Point.SADDLE && entry.contains("Segment", Tag.TAG_INT)
+            if (point != null && point.socket() == sockets && point != Point.SADDLE && entry.contains("Segment", Tag.TAG_INT)
                     && (entry.getInt("Segment") >= 0 || entry.getInt("Segment") == EquipmentLayout.HEAD
                             && mount instanceof BoneGuardianFoom && point == Point.LEFT)) {
                 ItemStack stack = ItemStack.parseOptional(mount.registryAccess(), entry.getCompound("Item"));
                 if (!stack.isEmpty() && !(stack.getItem() instanceof CargoModuleItem)) {
-                    extra.putIfAbsent(new Address(entry.getInt("Segment"), point), stack);
+                    var address = new Address(entry.getInt("Segment"), point);
+                    if (sockets ? canInstall(address, stack) : !(stack.getItem() instanceof CrystalTurretItem)) {
+                        extra.putIfAbsent(address, stack);
+                    }
                 }
             }
         }
-        syncExtraVisuals();
     }
 
     private void syncExtraVisuals() {
         CompoundTag visuals = new CompoundTag();
         extra.forEach((address, stack) -> {
-            // Equipment from older saves stays in the menu so the owner can recover it.
+            if (WeaponRack.of(stack) != null && WeaponRack.mirrored(stack)) {
+                visuals.putBoolean(address.segment() + "/mirror", true);
+            }
             if (stack.getItem() instanceof ElementalArmorItem) return;
             String key = visualKey(address);
             visuals.putString(key, BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());

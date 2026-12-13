@@ -1,0 +1,22 @@
+{
+  "type": "foom:crystal_shaped",
+  "category": "equipment",
+  "pattern": [
+    "LTC"
+  ],
+  "key": {
+    "L": {
+      "item": "foom:light_rack"
+    },
+    "T": {
+      "item": "foom:diamond_strap"
+    },
+    "C": {
+      "item": "foom:crystal_core"
+    }
+  },
+  "result": {
+    "id": "foom:defensive_rack",
+    "count": 1
+  }
+}

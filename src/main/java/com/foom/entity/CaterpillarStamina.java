@@ -51,6 +51,13 @@ final class CaterpillarStamina {
                 : points >= JUMP_COST * SCALE && !exhausted;
     }
 
+    boolean canSpend(int cost) { return !exhausted && points >= cost * SCALE; }
+
+    void pay(ServerLevel level, int cost) {
+        spend(level, cost * SCALE);
+        publish();
+    }
+
     void payJump(ServerLevel level) {
         spend(level, JUMP_COST * SCALE);
         sprinting = false;

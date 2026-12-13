@@ -102,7 +102,8 @@ public final class CaterpillarDanceChecks {
     public static void jukeboxRecruitsTwentyAndReleaseStopsParty(GameTestHelper helper) {
         var mobs=new ArrayList<Caterpillar>();
         for (int z=8;z<=20;z+=4) for (int x=7;x<=23;x+=4) mobs.add(spawn(helper,x,z,3));
-        var jukebox=record(helper,new BlockPos(13,2,14));
+        // Centre the source on the 5 × 4 group, leaving room for dance movement within hearing range.
+        var jukebox=record(helper,new BlockPos(15,2,14));
         helper.runAfterDelay(17,() -> {
             long dancing = mobs.stream().filter(Caterpillar::isDancing).count();
             helper.assertTrue(dancing == 20,"jukebox recruited "+dancing+" of twenty fooms");
