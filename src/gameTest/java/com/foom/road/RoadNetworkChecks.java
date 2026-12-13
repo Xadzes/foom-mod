@@ -22,6 +22,26 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class RoadNetworkChecks {
     @GameTest(template = "caterpillar_check")
+    public static void legacyPavingRequiresExplicitOptIn(GameTestHelper helper) {
+        boolean oldBuild = RoadConfig.BUILD.get();
+        boolean oldOptIn = RoadConfig.ALLOW_PAVING.get();
+        try {
+            helper.assertTrue(!RoadConfig.ALLOW_PAVING.getDefault(), "Fresh worlds must keep paving off");
+            RoadConfig.BUILD.set(true);
+            RoadConfig.ALLOW_PAVING.set(false);
+            helper.assertTrue(!RoadConfig.constructionEnabled(), "Legacy world enabled automatic construction");
+            RoadConfig.ALLOW_PAVING.set(true);
+            helper.assertTrue(RoadConfig.constructionEnabled(), "Explicit construction test mode unavailable");
+            RoadConfig.BUILD.set(false);
+            helper.assertTrue(!RoadConfig.constructionEnabled(), "Original world setting ignored");
+        } finally {
+            RoadConfig.BUILD.set(oldBuild);
+            RoadConfig.ALLOW_PAVING.set(oldOptIn);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "caterpillar_check")
     public static void linksSettlementsBeyondTheOldRange(GameTestHelper helper) {
         var network = new RoadNetwork();
         var level = helper.getLevel();

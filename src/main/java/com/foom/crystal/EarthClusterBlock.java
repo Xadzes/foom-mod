@@ -14,7 +14,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 final class EarthClusterBlock extends ElementalClusterBlock {
     private static final VoxelShape TERRACES = Shapes.or(box(0.7, 0, 0.6, 15.5, 3.2, 15.7),
             box(1.0, 3.2, 1.4, 14.5, 6.4, 12.2), box(2.2, 6.4, 1.9, 12.7, 9.5, 8.6),
-            box(4, 6.4, 7, 12, 9.5, 12));
+            box(4, 6.4, 7, 12, 10.5, 12), box(5, 9.5, 2, 12, 13.5, 8));
 
     EarthClusterBlock() {
         super(CrystalClusterEffects.EARTH);

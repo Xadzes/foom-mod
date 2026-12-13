@@ -40,7 +40,7 @@ public final class RoadDiagnostics {
                 + (roads.roads.size() - surveyed) + ", ожидают работ: " + (unfinished - roads.roads.size() + surveyed));
         line(source, "Покрытие: обработано " + finished + "/" + total + " точек, уложено в " + surfaced
                 + ". Дальность связей: " + RoadConfig.LINK_DISTANCE.get() + " блоков. Автостройка: "
-                + (RoadConfig.BUILD.get() ? "вкл." : "выкл."));
+                + (RoadConfig.constructionEnabled() ? "вкл." : "выкл."));
         line(source, CaravanTravel.diagnostics(level));
         line(source, BanditRaids.diagnostics(level));
         line(source, "Предложения: мастер " + TradeCatalog.offers(source.getServer(), TradeCatalog.Shop.MASTER).size()
@@ -59,7 +59,7 @@ public final class RoadDiagnostics {
                 state = road.finished.cardinality() + "/" + road.points().size()
                         + ", покрытие в " + road.surfaced.cardinality() + " точках";
                 if (!road.navigable()) state += ", подготовка прохода в " + road.preparation.cardinality() + " точках";
-                if (road.needsWork()) state += RoadConfig.BUILD.get()
+                if (road.needsWork()) state += RoadConfig.constructionEnabled()
                         ? " (ожидание чанков или свободного коридора)" : " (стройка отключена)";
                 else if (!road.paved) state += " (поверхность защищена или непригодна для укладки)";
             }

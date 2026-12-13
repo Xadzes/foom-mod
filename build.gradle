@@ -39,6 +39,9 @@ tasks.named('processGameTestResources', ProcessResources) {
     from('src/gameTest/resources/data/foom/structure/caterpillar_check.nbt') {
         into 'data/foom_genetics/structure'
     }
+    from('src/gameTest/resources/data/foom/structure/caterpillar_check.nbt') {
+        into 'data/foom_crystals/structure'
+    }
     from('src/gameTest/resources/data/foom/structure') {
         include 'caterpillar_check.nbt', 'elemental_turret_range.nbt', 'dance_floor.nbt'
         into 'data/foom_equipment/structure'
@@ -99,7 +102,7 @@ neoForge {
             gameDirectory = devRuns.map { it.dir(testDirectory) }
             loadedMods.set([gameTestMod])
             systemProperty 'neoforge.enabledGameTestNamespaces',
-                    providers.gradleProperty('gameTestNamespaces').getOrElse("${project.mod_id},foom_earth,foom_genetics,foom_equipment")
+                    providers.gradleProperty('gameTestNamespaces').getOrElse("${project.mod_id},foom_earth,foom_genetics,foom_equipment,foom_crystals")
         }
 
         clusterSurvey {
@@ -333,10 +336,11 @@ def modelProbeMod = container(net.neoforged.moddevgradle.dsl.ModModel).create(mo
 neoForge.runs {
     mineralClient {
         client()
-        gameDirectory = devRuns.map { it.dir("cr200-client") }
+        gameDirectory = devRuns.map { it.dir("crystals-v3-client") }
         loadedMods.set([mineralProbeMod])
         systemProperty "foom.mineralClient", "true"
-        programArguments.addAll "--width", "1600", "--height", "720"
+        systemProperty "foom.mineralSheet", project.findProperty("mineralSheet") ?: "false"
+        programArguments.addAll "--width", "1440", "--height", "900"
     }
 
     crystalEffectsClient {

@@ -68,7 +68,7 @@ public final class RoadConstruction {
             if (now < road.retryAt) continue;
             if (road.points().isEmpty()) {
                 if (!plan(level, network, road, now)) continue;
-            } else if (RoadConfig.BUILD.get()) {
+            } else if (RoadConfig.constructionEnabled()) {
                 build(level, network, road);
             } else {
                 continue;

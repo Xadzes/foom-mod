@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {atomicWrite} from './art-files.mjs';
 import {faceNormal} from './crystal-preview.mjs';
-import {pulseTexture} from './crystal-pulse.mjs';
+import {decodeMask, pulseTexture} from './crystal-pulse.mjs';
 import {readCube, readModelTextures, transformCube, visitProject} from './model-import.mjs';
 import {compose, localTransform, radians, subtract, transformPoint, zero} from './model-math.mjs';
 
@@ -61,6 +61,18 @@ visitProject(project,source,{
 if (faces.some(list => !list.length)) throw new Error('Missing crystal or rock geometry');
 
 const rounded = value => Math.round(value*1e7)/1e7;
+// V3 uses padded UV islands. Do not double the mesh for entirely unlit islands.
+const masks = project.foom_v3 && textures.slice(2).map(t => decodeMask(
+    fs.readFileSync(path.resolve(path.dirname(source),t.path)),t.width,t.height));
+function hasGlow(channel, uv) {
+    const {width,height} = textures[channel];
+    const xs=uv.map(p=>p[0]*width), ys=uv.map(p=>p[1]*height);
+    const right=Math.ceil(Math.max(...xs)), bottom=Math.ceil(Math.max(...ys));
+    for(let y=Math.floor(Math.min(...ys)); y<bottom; y++)
+        for(let x=Math.floor(Math.min(...xs)); x<right; x++)
+            if(masks[channel][4*(y*width+x)+3]) return true;
+    return false;
+}
 const mtl = [];
 for (const [i,material] of materials.entries()) {
     mtl.push('newmtl '+material,'Ka '+(i >= 2 ? '1 1 1' : '0 0 0'),'Kd 1 1 1','map_Kd #'+material,'');
@@ -73,6 +85,7 @@ function objFor(geometry) {
         if (!geometry[i%2].length) continue;
         obj.push('o '+material,'usemtl '+material);
         for (const {points,uv,normal} of geometry[i%2]) {
+            if (overlay && masks && !hasGlow(i%2,uv)) continue;
             for (let vertex = 0; vertex < points.length; vertex++) {
                 const point = points[vertex].map((value,axis) => rounded(value/16+(overlay ? normal[axis]/4096 : 0)));
                 obj.push('v '+point.join(' '),'vt '+rounded(uv[vertex][0])+' '+rounded(1-uv[vertex][1]),

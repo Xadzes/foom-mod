@@ -56,6 +56,7 @@ public final class RoadEcologyChecks {
         private final List<ChunkPos> tickets = new ArrayList<>();
         private final ModConfigSpec.IntValue chance = BanditConfig.SPEC.getValues().get("spawnChancePercent");
         private final boolean originalConstruction;
+        private final boolean originalPaving;
         private final boolean originalMobSpawning;
         private final int originalChance;
 
@@ -66,7 +67,10 @@ public final class RoadEcologyChecks {
             originalConstruction = RoadConfig.BUILD.get();
             originalMobSpawning = level.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING);
             originalChance = chance.get();
-            RoadConfig.BUILD.set(false);
+            originalPaving = RoadConfig.ALLOW_PAVING.get();
+            RoadConfig.ALLOW_PAVING.set(false);
+            RoadConfig.BUILD.set(true);
+            helper.assertTrue(!RoadConfig.constructionEnabled(), "Old config must not enable paving");
             var origin = new ChunkPos(helper.absolutePos(new BlockPos(2048, 0, 2048)));
             from = origin.getMiddleBlockPosition(64);
             to = from.east(832);
@@ -137,7 +141,8 @@ public final class RoadEcologyChecks {
         void allowPaving() {
             chance.set(originalChance);
             level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(originalMobSpawning, level.getServer());
-            RoadConfig.BUILD.set(true);
+            RoadConfig.ALLOW_PAVING.set(true);
+            helper.assertTrue(RoadConfig.constructionEnabled(), "Test opt-in failed");
         }
 
         void foundPhysicalPavement() {
@@ -158,6 +163,7 @@ public final class RoadEcologyChecks {
         }
 
         void restore() {
+            RoadConfig.ALLOW_PAVING.set(originalPaving);
             RoadConfig.BUILD.set(originalConstruction);
             level.getServer().getPlayerList().remove(player);
             for (ChunkPos pos : tickets) level.setChunkForced(pos.x, pos.z, false);
