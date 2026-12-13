@@ -26,7 +26,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-@GameTestHolder(Foom.MOD_ID)
+@GameTestHolder("foom_roads")
 @PrefixGameTestTemplate(false)
 public final class RoadEcologyChecks {
     @GameTest(template = "caterpillar_check", batch = "road_ecology", timeoutTicks = 2200)
@@ -55,8 +55,6 @@ public final class RoadEcologyChecks {
         private final BlockPos to;
         private final List<ChunkPos> tickets = new ArrayList<>();
         private final ModConfigSpec.IntValue chance = BanditConfig.SPEC.getValues().get("spawnChancePercent");
-        private final boolean originalConstruction;
-        private final boolean originalPaving;
         private final boolean originalMobSpawning;
         private final int originalChance;
 
@@ -64,14 +62,9 @@ public final class RoadEcologyChecks {
             this.helper = helper;
             level = helper.getLevel();
             network = RoadNetwork.get(level);
-            originalConstruction = RoadConfig.BUILD.get();
             originalMobSpawning = level.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING);
             originalChance = chance.get();
-            originalPaving = RoadConfig.ALLOW_PAVING.get();
-            RoadConfig.ALLOW_PAVING.set(false);
-            RoadConfig.BUILD.set(true);
-            helper.assertTrue(!RoadConfig.constructionEnabled(), "Old config must not enable paving");
-            var origin = new ChunkPos(helper.absolutePos(new BlockPos(2048, 0, 2048)));
+            var origin = new ChunkPos(helper.absolutePos(new BlockPos(4096, 0, 4096)));
             from = origin.getMiddleBlockPosition(64);
             to = from.east(832);
             var crystal = CrystalNetworkData.get(level);
@@ -132,17 +125,21 @@ public final class RoadEcologyChecks {
             var area = new AABB(trackerPoint()).inflate(115, 24, 115);
             var traders = level.getEntitiesOfClass(CaravanTrader.class, area, CaravanTravel::isCaravanMember);
             var bandits = level.getEntitiesOfClass(BanditRider.class, area, rider -> rider.getVehicle() instanceof Caterpillar);
-            helper.assertTrue(traders.size() == 1 && traders.getFirst().getVehicle() instanceof Caterpillar,
-                    "Expected one mounted trader on the unpaved road. " + CaravanTravel.diagnostics(level));
+            helper.assertTrue(traders.isEmpty(),
+                    "An unpaid route attracted a trader. " + CaravanTravel.diagnostics(level));
             helper.assertTrue(!bandits.isEmpty(), "Expected a natural mounted patrol. " + BanditRaids.diagnostics(level));
             helper.assertTrue(network.road(key).surfaced.isEmpty(), "Encounters were tested after the road was paved");
         }
 
         void allowPaving() {
             chance.set(originalChance);
+            var road = network.road(key);
+            var pos = new ChunkPos(road.points().getLast());
+            for (int x=pos.x-2;x<=pos.x+2;x++) for (int z=pos.z-1;z<=pos.z+1;z++) {
+                if (level.setChunkForced(x,z,true)) tickets.add(new ChunkPos(x,z));
+            }
+            RoadBuilderChecks.fund(helper, network, road, key.second());
             level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(originalMobSpawning, level.getServer());
-            RoadConfig.ALLOW_PAVING.set(true);
-            helper.assertTrue(RoadConfig.constructionEnabled(), "Test opt-in failed");
         }
 
         void foundPhysicalPavement() {
@@ -163,8 +160,8 @@ public final class RoadEcologyChecks {
         }
 
         void restore() {
-            RoadConfig.ALLOW_PAVING.set(originalPaving);
-            RoadConfig.BUILD.set(originalConstruction);
+            var worker = level.getEntity(network.road(key).project.worker);
+            if (worker != null) worker.discard();
             level.getServer().getPlayerList().remove(player);
             for (ChunkPos pos : tickets) level.setChunkForced(pos.x, pos.z, false);
         }

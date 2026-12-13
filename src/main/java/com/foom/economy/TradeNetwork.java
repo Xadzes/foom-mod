@@ -1,6 +1,7 @@
 package com.foom.economy;
 
 import com.foom.client.TradeClient;
+import com.foom.road.RoadProject.View;
 import com.foom.economy.TradeCatalog.Offer;
 import com.foom.economy.TradePurchase.Result;
 import com.foom.menu.TradeMenu;
@@ -30,6 +31,8 @@ public final class TradeNetwork {
                 PacketDistributor.sendToPlayer(player, new Receipt(message.session(), message.sequence(), result));
             }
         });
+        registrar.playToClient(Projects.TYPE, Projects.CODEC, (message, context) ->
+                TradeClient.projects(message.session(), message.views()));
         registrar.playToClient(Catalog.TYPE, Catalog.CODEC, (message, context) ->
                 TradeClient.catalog(message.session(), message.offers(), message.replace()));
         registrar.playToClient(Receipt.TYPE, Receipt.CODEC, (message, context) ->
@@ -47,6 +50,46 @@ public final class TradeNetwork {
 
     public static void request(UUID session, int sequence, ResourceLocation offer) {
         PacketDistributor.sendToServer(new Purchase(session, sequence, offer));
+    }
+
+    public static void projects(ServerPlayer player, UUID session, List<View> views) {
+        if (player.connection != null && player.connection.hasChannel(Projects.TYPE))
+            PacketDistributor.sendToPlayer(player, new Projects(session, views));
+    }
+
+    private record Projects(UUID session, List<View> views) implements CustomPacketPayload {
+        static final Type<Projects> TYPE = new Type<>(FoomEconomy.id("road_projects"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Projects> CODEC = StreamCodec.of(
+                (buf, message) -> {
+                    buf.writeUUID(message.session);
+                    buf.writeVarInt(message.views.size());
+                    for (var v : message.views) {
+                        buf.writeUtf(v.name());
+                        buf.writeVarInt(v.length());
+                        for (int n : v.cost()) buf.writeVarInt(n);
+                        for (int n : v.deposits()) buf.writeVarInt(n);
+                        buf.writeUtf(v.state());
+                        buf.writeVarInt(v.percent());
+                        buf.writeBoolean(v.active());
+                        buf.writeBoolean(v.ready());
+                    }
+                }, buf -> {
+                    UUID session = buf.readUUID();
+                    int count = buf.readVarInt();
+                    if (count < 0 || count > 3) throw new IllegalArgumentException("Invalid road count");
+                    var views = new ArrayList<View>();
+                    for (int i = 0; i < count; i++) {
+                        String name = buf.readUtf();
+                        int length = buf.readVarInt();
+                        int[] cost = new int[4], paid = new int[4];
+                        for (int j = 0; j < 4; j++) cost[j] = buf.readVarInt();
+                        for (int j = 0; j < 4; j++) paid[j] = buf.readVarInt();
+                        views.add(new View(name, length, cost, paid, buf.readUtf(), buf.readVarInt(),
+                                buf.readBoolean(), buf.readBoolean()));
+                    }
+                    return new Projects(session, views);
+                });
+        @Override public Type<Projects> type() { return TYPE; }
     }
 
     private record Purchase(UUID session, int sequence, ResourceLocation offer) implements CustomPacketPayload {

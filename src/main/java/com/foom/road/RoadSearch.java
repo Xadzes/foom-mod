@@ -42,9 +42,11 @@ final class RoadSearch {
     private long retryFrontier;
     private String failure;
     private final boolean reversed;
+    private int bridges;
+    int bridges() { return bridges; }
     private BitSet preparation = new BitSet();
 
-    private record Step(BlockPos pos, Step previous, int cost, int priority, boolean needsPreparation) {}
+    private record Step(BlockPos pos, Step previous, int cost, int priority, boolean needsPreparation, boolean water) {}
     private record Frontier(Step step, int missing) {}
 
     RoadSearch(ServerLevel level, BlockPos from, BlockPos to, BlockPos firstHub, BlockPos secondHub) {
@@ -170,7 +172,8 @@ final class RoadSearch {
         BlockPos goal = end == null ? to : end;
         int remaining = Math.abs(pos.getX() - goal.getX()) + Math.abs(pos.getZ() - goal.getZ());
         int preference = variant == 1 ? 16 : variant == 2 ? 24 : 20;
-        Step step = new Step(pos, previous, cost, cost + preference * remaining, RoadTerrain.needsPreparation(level, pos));
+        Step step = new Step(pos, previous, cost, cost + preference * remaining, RoadTerrain.needsPreparation(level, pos),
+                level.getBlockState(pos.below()).is(net.minecraft.world.level.block.Blocks.WATER));
         best.put(column, step);
         open.add(step);
     }
@@ -247,6 +250,7 @@ final class RoadSearch {
         List<BlockPos> points = new ArrayList<>(path.size());
         preparation = new BitSet(path.size());
         for (Step entry : path) {
+            if (entry.water()) bridges++;
             if (entry.needsPreparation()) preparation.set(points.size());
             points.add(entry.pos());
         }
@@ -278,7 +282,7 @@ final class RoadSearch {
             links[i * 4] = step.previous() == null ? -1 : ids.get(step.previous());
             links[i * 4 + 1] = step.cost();
             links[i * 4 + 2] = step.priority();
-            links[i * 4 + 3] = (best.get(column(step.pos())) == step ? 1 : 0) | (step.needsPreparation() ? 2 : 0);
+            links[i * 4 + 3] = (best.get(column(step.pos())) == step ? 1 : 0) | (step.needsPreparation() ? 2 : 0) | (step.water() ? 4 : 0);
         }
         tag.putLongArray("Positions", positions);
         tag.putIntArray("Links", links);
@@ -308,7 +312,7 @@ final class RoadSearch {
         for (int i = 0; i < positions.length; i++) {
             int parent = links[i * 4];
             Step step = new Step(BlockPos.of(positions[i]), parent == -1 ? null : nodes.get(parent),
-                    links[i * 4 + 1], links[i * 4 + 2], (links[i * 4 + 3] & 2) != 0);
+                    links[i * 4 + 1], links[i * 4 + 2], (links[i * 4 + 3] & 2) != 0, (links[i * 4 + 3] & 4) != 0);
             nodes.add(step);
             if ((links[i * 4 + 3] & 1) != 0) search.best.put(column(step.pos()), step);
         }

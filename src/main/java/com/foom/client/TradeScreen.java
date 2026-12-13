@@ -39,12 +39,19 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
     private Result receipt;
     private int receiptTicks;
     private boolean waiting;
+    private final boolean master;
+    private boolean building;
+    private int project;
+    private final ItemStack[] supplies = {new ItemStack(Items.COBBLESTONE), new ItemStack(Items.DIRT),
+            new ItemStack(Items.OAK_LOG), coin};
+    private static final String[] MATERIALS = {"Булыжник", "Земля", "Брёвна", "Оплата FM"};
 
     TradeScreen(TradeMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         imageWidth = WIDTH;
         imageHeight = HEIGHT;
         String shop = title.getContents() instanceof TranslatableContents t ? t.getKey() : "";
+        master = shop.equals("foom.trade.master");
         emblem = switch (shop) {
             case "foom.trade.master" -> new ItemStack(FoomEconomy.CRYSTAL_WORKBENCH_ITEM.get());
             case "foom.trade.market" -> new ItemStack(FoomEconomy.CRYSTAL_TRADE_TERMINAL_ITEM.get());
@@ -133,8 +140,10 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
     }
 
     @Override public void render(GuiGraphics g,int x,int y,float tick) {
-        buy.active=canBuy();
+        buy.visible=search.visible=!building;
+        buy.active=!building && canBuy();
         super.render(g,x,y,tick);
+        if (building) return;
         int row=productAt(x,y);
         if (row>=0 && hasShiftDown()) g.renderTooltip(font,goods.get(row).result(),x,y);
         else if (inside(x,y,244,6,63,22)) g.renderTooltip(font,coin,x,y);
@@ -149,6 +158,7 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
     @Override protected void renderBg(GuiGraphics g,float tick,int x,int y) {
         panel(g,leftPos,topPos,WIDTH,HEIGHT,0xff101823,0xffb3925e);
         g.renderOutline(leftPos+2,topPos+2,WIDTH-4,HEIGHT-4,0xff354657);
+        if (building) return;
         panel(g,leftPos+7,topPos+183,300,40,0xff182536,EDGE);
         panel(g,leftPos+145,topPos+8,95,18,WELL,search.isFocused()?accent:EDGE);
         panel(g,leftPos+244,topPos+8,63,18,0xff292633,0xff7a6146);
@@ -159,8 +169,18 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
     }
 
     @Override protected void renderLabels(GuiGraphics g,int mx,int my) {
-        g.renderItem(emblem,8,9);
-        label(g,title,28,13,113,GOLD);
+        if (master) {
+            for (int i=0;i<2;i++) {
+                int x = i==0 ? 7 : 64;
+                boolean selectedTab = building == (i==1);
+                panel(g,x,7,i==0?55:79,20,selectedTab?0xff34294c:WELL,selectedTab?accent:EDGE);
+                label(g,Component.literal(i==0?"Торговля":"Строительство"),x+4,13,i==0?47:71,selectedTab?GOLD:DIM);
+            }
+            if (building) { drawProjects(g,mx,my); return; }
+        } else {
+            g.renderItem(emblem,8,9);
+            label(g,title,28,13,113,GOLD);
+        }
         g.renderOutline(149,13,5,5,DIM);
         g.fill(154,18,156,20,DIM);
         g.renderItem(coin,246,9);
@@ -235,6 +255,52 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
         g.fill(x,y,x+2,y+thumb,accent);
     }
 
+    private void drawProjects(GuiGraphics g, int mx, int my) {
+        g.renderItem(new ItemStack(Items.AMETHYST_SHARD),151,9);
+        label(g,Component.literal("Артель"),171,13,67,accent);
+        g.renderItem(coin,253,9);
+        label(g,Component.literal(menu.balance()+" FM"),271,13,36,GOLD);
+        g.fill(7,31,307,32,EDGE);
+        var links = menu.projects();
+        if (links.isEmpty()) {
+            g.drawCenteredString(font,"Нет соседних поселений",157,98,GOLD);
+            g.drawCenteredString(font,"Исследуйте окрестности деревни",157,116,DIM);
+            return;
+        }
+        for (int i=0;i<links.size();i++) {
+            var link=links.get(i);
+            int y=39+i*49;
+            panel(g,8,y,98,45,i==project?0xff292843:TILE,i==project?GOLD:EDGE);
+            label(g,Component.literal(link.name()),14,y+6,86,GOLD);
+            label(g,Component.literal(link.length()==0?"Разведка":link.length()+" бл.   "+link.percent()+"%"),14,y+21,86,TEXT);
+            g.fill(14,y+35,100,y+38,WELL);
+            g.fill(14,y+35,14+86*link.percent()/100,y+38,accent);
+        }
+        var link=links.get(project);
+        panel(g,112,39,194,143,WELL,EDGE);
+        label(g,Component.literal(link.name()),119,46,124,GOLD);
+        label(g,Component.literal(link.percent()+" %"),267,46,34,accent);
+        for (int i=0;i<4;i++) {
+            int y=60+i*25;
+            boolean enabled=!link.active() && !menu.pending() && link.deposits()[i]<link.cost()[i];
+            panel(g,117,y,184,22,enabled && inside(mx,my,117,y,184,22)?0xff44355c:TILE,enabled?0xff92734b:EDGE);
+            g.renderItem(supplies[i],120,y+3);
+            label(g,Component.literal(MATERIALS[i]),140,y+7,58,TEXT);
+            label(g,Component.literal(link.deposits()[i]+" / "+link.cost()[i]),206,y+7,68,enabled?GOLD:DIM);
+            label(g,Component.literal(enabled?"+":"—"),285,y+7,10,accent);
+        }
+        label(g,Component.literal(link.state()),119,165,180,accent);
+        panel(g,8,188,298,33,TILE,EDGE);
+        if (!link.active() && link.ready()) {
+            panel(g,13,193,288,23,GOLD,0xffffedc6);
+            label(g,Component.literal("Начать строительство"),98,201,133,0xff302315);
+        } else {
+            String hint=link.active()?link.state():receiptTicks>0 && receipt==Result.UNAVAILABLE?
+                    "Нет подходящих предметов":"Нажмите на материал, чтобы внести его из рюкзака";
+            label(g,Component.literal(hint),16,201,282,TEXT);
+        }
+    }
+
     @Override public boolean keyPressed(int key,int scan,int mods) {
         if (search.isFocused() && key!=GLFW.GLFW_KEY_ESCAPE && key!=GLFW.GLFW_KEY_TAB) {
             return search.keyPressed(key,scan,mods) || minecraft.options.keyInventory.matches(key,scan);
@@ -268,6 +334,26 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (master && button==0 && inside(mouseX,mouseY,7,7,136,20)) {
+            building = inside(mouseX,mouseY,64,7,79,20);
+            search.setFocused(false);
+            receiptTicks=0;
+            return true;
+        }
+        if (building) {
+            if (button!=0 || menu.projects().isEmpty() || menu.pending()) return true;
+            for (int i=0;i<menu.projects().size();i++) {
+                if (inside(mouseX,mouseY,8,39+i*49,98,45)) { project=i; receiptTicks=0; return true; }
+            }
+            var link=menu.projects().get(project);
+            if (link.active()) return true;
+            int action=-1;
+            for (int i=0;i<4;i++) if (inside(mouseX,mouseY,117,60+i*25,184,22)
+                    && link.deposits()[i]<link.cost()[i]) action=i;
+            if (link.ready() && inside(mouseX,mouseY,13,193,288,23)) action=4;
+            if (action>=0) { waiting=true; receiptTicks=0; menu.order(project,action); }
+            return true;
+        }
         if (button == 0) {
             int product = productAt(mouseX, mouseY);
             if (product >= 0) {
@@ -289,6 +375,7 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        if (building) return true;
         int delta = (int) -Math.signum(vertical);
         if (inside(mouseX, mouseY, 8, TOP, 96, ROWS * LINE)) {
             firstCategory = Mth.clamp(firstCategory + delta, 0, Math.max(0, categories.size() - CATS));

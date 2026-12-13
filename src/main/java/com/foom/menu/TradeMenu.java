@@ -1,6 +1,9 @@
 package com.foom.menu;
 
 import com.foom.economy.FoomEconomy;
+import com.foom.crystal.CrystalNetworkData;
+import com.foom.road.RoadNetwork;
+import com.foom.road.RoadProject;
 import com.foom.economy.CaravanStock;
 import com.foom.economy.TradeCatalog;
 import com.foom.economy.TradeCatalog.Offer;
@@ -36,6 +39,11 @@ public final class TradeMenu extends AbstractContainerMenu {
     private final CaravanStock stock;
     private final DataSlot balance = DataSlot.standalone();
     private List<Offer> displayed = List.of();
+    private UUID settlement;
+    private net.minecraft.core.BlockPos workshop;
+    private List<RoadNetwork.Road> links = List.of();
+    private List<RoadProject.View> projects = List.of();
+    private long nextUpdate;
     private int sequence;
     private int pending;
     private long lastPurchaseTick = Long.MIN_VALUE;
@@ -61,15 +69,20 @@ public final class TradeMenu extends AbstractContainerMenu {
     public static boolean open(ServerPlayer player, Shop shop, Predicate<Player> access) {
         var offers = TradeCatalog.offers(player.server, shop);
         var title = Component.translatable(shop == Shop.MASTER ? "foom.trade.master" : "foom.trade.market");
-        return open(player, shop, access, offers, null, title);
+        return open(player, shop, access, offers, null, title, player.blockPosition());
     }
 
     public static boolean openCaravan(ServerPlayer player, CaravanStock stock, Predicate<Player> access) {
-        return open(player, null, access, Map.of(), stock, Component.translatable("foom.trade.caravan"));
+        return open(player, null, access, Map.of(), stock, Component.translatable("foom.trade.caravan"), null);
+    }
+
+    public static boolean openMaster(ServerPlayer player, net.minecraft.core.BlockPos workshop, Predicate<Player> access) {
+        return open(player, Shop.MASTER, access, TradeCatalog.offers(player.server, Shop.MASTER), null,
+                Component.translatable("foom.trade.master"), workshop);
     }
 
     private static boolean open(ServerPlayer player, Shop shop, Predicate<Player> access,
-                                Map<ResourceLocation, Offer> offers, CaravanStock stock, Component title) {
+                                Map<ResourceLocation, Offer> offers, CaravanStock stock, Component title, net.minecraft.core.BlockPos workshop) {
         if (!player.isAlive() || player.isSpectator() || !access.test(player)) return false;
         var goods = stock == null ? offers.values() : stock.offers();
         if (goods.isEmpty()) {
@@ -79,7 +92,12 @@ public final class TradeMenu extends AbstractContainerMenu {
         }
         UUID session = UUID.randomUUID();
         var opened = player.openMenu(new SimpleMenuProvider(
-                (id, inventory, owner) -> new TradeMenu(id, inventory, session, shop, access, offers, stock), title),
+                (id, inventory, owner) -> {
+                    var menu = new TradeMenu(id, inventory, session, shop, access, offers, stock);
+                    if (shop == Shop.MASTER && player.level().dimension().equals(net.minecraft.world.level.Level.OVERWORLD))
+                        menu.workshop = workshop;
+                    return menu;
+                }, title),
                 buffer -> buffer.writeUUID(session));
         if (opened.isEmpty()) return false;
         TradeNetwork.sendOffers(player, session, goods.stream()
@@ -104,6 +122,20 @@ public final class TradeMenu extends AbstractContainerMenu {
     public void broadcastChanges() {
         balance.set(TradePurchase.balance(inventory));
         super.broadcastChanges();
+        if (workshop != null && inventory.player instanceof ServerPlayer player
+                && player.level().getGameTime() >= nextUpdate && player.containerMenu == this) {
+            nextUpdate = player.level().getGameTime() + 10;
+            var graph = RoadNetwork.get(player.serverLevel());
+            if (settlement == null) settlement = graph.nearbySettlements(workshop, 112).stream().findFirst().orElse(null);
+            if (settlement == null) return;
+            // Connections are append-only, so existing request indices remain stable.
+            if (links.size() < 3) links = graph.connections(settlement);
+            var data = CrystalNetworkData.get(player.serverLevel());
+            TradeNetwork.projects(player, session, links.stream().map(road -> {
+                var node = data.node(road.key().other(settlement));
+                return RoadProject.view(road, node == null ? "Поселение" : node.name());
+            }).toList());
+        }
     }
 
     public Result purchase(ServerPlayer player, UUID session, int request, ResourceLocation id) {
@@ -120,7 +152,16 @@ public final class TradeMenu extends AbstractContainerMenu {
         if (tick == lastPurchaseTick) return unavailable("purchase already attempted this tick", request, id);
         lastPurchaseTick = tick;
         Result result;
-        if (stock != null) {
+        if (id.getNamespace().equals("foom_roads")) {
+            if (shop != Shop.MASTER || settlement == null || !id.getPath().matches("[0-2]/[0-4]"))
+                return Result.UNAVAILABLE;
+            int link = id.getPath().charAt(0) - '0';
+            int action = id.getPath().charAt(2) - '0';
+            if (link >= links.size() || !RoadNetwork.get(player.serverLevel())
+                    .order(settlement, links.get(link), inventory, action, workshop)) return Result.UNAVAILABLE;
+            nextUpdate = 0;
+            result = Result.SUCCESS;
+        } else if (stock != null) {
             result = stock.buy(inventory, id);
             if (result == Result.UNAVAILABLE) return unavailable("caravan offer unavailable", request, id);
         } else {
@@ -144,6 +185,16 @@ public final class TradeMenu extends AbstractContainerMenu {
         LOGGER.debug("Trade purchase unavailable: {}, menu={}, request={}, last accepted request={}, offer={}",
                 reason, containerId, request, sequence, offer);
         return Result.UNAVAILABLE;
+    }
+
+    public List<RoadProject.View> projects() { return projects; }
+
+    public void acceptProjects(UUID id, List<RoadProject.View> views) {
+        if (access == null && session.equals(id)) projects = List.copyOf(views);
+    }
+
+    public void order(int index, int action) {
+        request(ResourceLocation.fromNamespaceAndPath("foom_roads", index + "/" + action));
     }
 
     public UUID session() { return session; }

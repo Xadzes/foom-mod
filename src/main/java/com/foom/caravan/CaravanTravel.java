@@ -332,7 +332,7 @@ public final class CaravanTravel {
     }
 
     private static boolean usable(Road road) {
-        return road != null && road.navigable() && road.points().size() >= MIN_ROAD_POINTS;
+        return road != null && road.open() && road.points().size() >= MIN_ROAD_POINTS;
     }
 
     private CaravanTravel() {}

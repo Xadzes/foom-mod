@@ -18,26 +18,17 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-@GameTestHolder(Foom.MOD_ID)
+@GameTestHolder("foom_roads")
 @PrefixGameTestTemplate(false)
 public final class RoadNetworkChecks {
     @GameTest(template = "caterpillar_check")
-    public static void legacyPavingRequiresExplicitOptIn(GameTestHelper helper) {
-        boolean oldBuild = RoadConfig.BUILD.get();
-        boolean oldOptIn = RoadConfig.ALLOW_PAVING.get();
-        try {
-            helper.assertTrue(!RoadConfig.ALLOW_PAVING.getDefault(), "Fresh worlds must keep paving off");
-            RoadConfig.BUILD.set(true);
-            RoadConfig.ALLOW_PAVING.set(false);
-            helper.assertTrue(!RoadConfig.constructionEnabled(), "Legacy world enabled automatic construction");
-            RoadConfig.ALLOW_PAVING.set(true);
-            helper.assertTrue(RoadConfig.constructionEnabled(), "Explicit construction test mode unavailable");
-            RoadConfig.BUILD.set(false);
-            helper.assertTrue(!RoadConfig.constructionEnabled(), "Original world setting ignored");
-        } finally {
-            RoadConfig.BUILD.set(oldBuild);
-            RoadConfig.ALLOW_PAVING.set(oldOptIn);
-        }
+    public static void unpaidRoadCannotBuild(GameTestHelper helper) {
+        var trip = CaravanRoadFixture.runway(helper.getLevel(), helper.absolutePos(BlockPos.ZERO).atY(137), false);
+        var road = trip.road();
+        road.finished.clear();
+        road.paved = false;
+        RoadConstruction.build(helper.getLevel(), trip.roads(), road);
+        helper.assertTrue(road.finished.isEmpty() && !road.open(), "Unpaid road built");
         helper.succeed();
     }
 
@@ -150,7 +141,7 @@ public final class RoadNetworkChecks {
                         "A bridge row could not be built");
             }
             var deck = level.getBlockState(center.below());
-            helper.assertTrue(deck.is(Blocks.STONE_BRICK_SLAB) && deck.getValue(SlabBlock.TYPE) == SlabType.TOP
+            helper.assertTrue(deck.is(Blocks.OAK_SLAB) && deck.getValue(SlabBlock.TYPE) == SlabType.TOP
                             && deck.getValue(SlabBlock.WATERLOGGED) && RoadTerrain.passable(level, center),
                     "The crossing did not retain water under a passable deck");
         } finally {

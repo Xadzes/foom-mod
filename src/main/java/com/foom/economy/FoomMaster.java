@@ -54,7 +54,7 @@ public final class FoomMaster {
         if (event.getHand() == InteractionHand.MAIN_HAND && event.getEntity() instanceof ServerPlayer player
                 && canTrade(player, villager)) {
             villager.getOffers().clear();
-            TradeMenu.open(player, TradeCatalog.Shop.MASTER, buyer -> canTrade(buyer, villager));
+            TradeMenu.openMaster(player, villager.blockPosition(), buyer -> canTrade(buyer, villager));
         }
     }
 

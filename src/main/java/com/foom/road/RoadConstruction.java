@@ -1,6 +1,11 @@
 package com.foom.road;
 
 import com.foom.Foom;
+import com.foom.entity.RoadBuilder;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.phys.Vec3;
 import com.foom.crystal.CrystalNetworkData;
 import com.foom.road.RoadNetwork.Road;
 import java.util.ArrayDeque;
@@ -39,6 +44,26 @@ public final class RoadConstruction {
         if (event.getLevel() instanceof ServerLevel level) LEVELS.remove(level);
     }
 
+    @SubscribeEvent
+    public static void onLogin(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)) return;
+        var network = RoadNetwork.get(player.server.overworld());
+        for (var road : network.roads.values()) {
+            var project = road.project;
+            if (project.notifyCustomer && player.getUUID().equals(project.customer)) {
+                notifyCompletion(player, road);
+                project.notifyCustomer = false;
+                network.setDirty();
+            }
+        }
+    }
+
+    private static void notifyCompletion(net.minecraft.server.level.ServerPlayer player, Road road) {
+        var node = CrystalNetworkData.get(player.server.overworld()).node(road.key().other(road.project.origin));
+        String destination = node == null ? "" : " до поселения «" + node.name() + "»";
+        player.sendSystemMessage(Component.literal("Зодчий завершил дорогу" + destination + ". Торговый путь открыт!"));
+    }
+
     private RoadConstruction(RoadNetwork network) {
         for (Road road : network.roads.values()) if (road.needsWork()) work.add(road);
     }
@@ -68,7 +93,7 @@ public final class RoadConstruction {
             if (now < road.retryAt) continue;
             if (road.points().isEmpty()) {
                 if (!plan(level, network, road, now)) continue;
-            } else if (RoadConfig.constructionEnabled()) {
+            } else if (road.project.worker != null) {
                 build(level, network, road);
             } else {
                 continue;
@@ -98,6 +123,7 @@ public final class RoadConstruction {
                 road.retryAt = now + 40;
             } else {
                 road.preparation.or(road.search.preparation());
+                road.project.quote(road, road.search.bridges());
                 road.failedSurveys = 0;
             }
             road.search = null;
@@ -110,36 +136,121 @@ public final class RoadConstruction {
         return true;
     }
 
+    private static void waitFor(ServerLevel level, RoadNetwork network, Road road, String reason) {
+        road.retryAt = level.getGameTime() + 20;
+        if (!reason.equals(road.project.pause)) {
+            road.project.pause = reason;
+            network.setDirty();
+        }
+    }
+
     static void build(ServerLevel level, RoadNetwork network, Road road) {
+        var p = road.project;
+        if (p.worker == null || !p.ready() || road.open()) return;
+        if (!RoadConfig.PAID_CONSTRUCTION.get() || !level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+            waitFor(level, network, road, "Запрет строительства на сервере");
+            return;
+        }
         var points = road.points();
-        for (int probes = 0; probes < 16 && probes < points.size(); probes++) {
-            int index = road.buildCursor++ % points.size();
-            if (road.buildCursor == points.size()) road.buildCursor = 0;
-            BlockPos point = points.get(index);
-            if (road.preparation.get(index)
-                    && RoadTerrain.surface(level, point.getX(), point.getZ()) == point.getY()) {
-                road.preparation.clear(index);
+        int done = road.finished.cardinality();
+        int index = p.index(road, Math.min(done, points.size() - 1));
+        BlockPos target = points.get(index);
+        BlockPos current = BlockPos.containing(p.position);
+        if (!level.isPositionEntityTicking(current) || !level.isPositionEntityTicking(target)
+                || !level.hasChunksAt(target.offset(-2, 0, -2), target.offset(2, 0, 2))) {
+            waitFor(level, network, road, "Ожидание чанков " + target.toShortString());
+            return;
+        }
+        var existing = level.getEntity(p.worker);
+        RoadBuilder builder;
+        if (existing == null) {
+            builder = Foom.ROAD_BUILDER.get().create(level);
+            if (builder == null) return;
+            builder.setUUID(p.worker);
+            builder.setPos(p.position);
+            if (!level.addFreshEntity(builder)) {
+                waitFor(level, network, road, "Ожидание Зодчего");
+                return;
+            }
+        } else if (existing instanceof RoadBuilder found && found.isAlive()) builder = found;
+        else {
+            waitFor(level, network, road, "Восстановление Зодчего");
+            return;
+        }
+
+        // Check a row once its forward neighbours (including water) have been laid.
+        while (p.checked < done && (p.checked + 1 < done || done == points.size())) {
+            BlockPos row = points.get(p.index(road, p.checked));
+            if (!RoadTerrain.passable(level, row)) {
+                waitFor(level, network, road, "Нет прохода " + row.toShortString());
+                return;
+            }
+            p.checked++;
+            network.setDirty();
+        }
+        if (p.checked == points.size()) {
+            // Revisit loaded sections at arrival without forcing distant chunks back into memory.
+            // Every unloaded row has already passed the physical check alongside the worker.
+            int limit = Math.min(points.size(), p.audit + 16);
+            while (p.audit < limit) {
+                var row = points.get(p.index(road, p.audit));
+                if (level.hasChunksAt(row.offset(-1,0,-1), row.offset(1,0,1)) && !RoadTerrain.passable(level,row)) {
+                    waitFor(level, network, road, "Проверка прохода " + row.toShortString());
+                    return;
+                }
+                p.audit++;
                 network.setDirty();
             }
-            if (road.finished.get(index)) continue;
-            if (!RoadTerrain.canBuildAt(level, point)) continue;
-            BlockPos next = index + 1 < points.size() ? points.get(index + 1) : point;
-            BlockPos previous = index > 0 ? points.get(index - 1) : point;
-            Direction direction = direction(point.equals(next) ? previous : point, next);
-            boolean paved = RoadTerrain.pave(level, point, direction, next.getY() > point.getY());
-            Direction incoming = direction(previous, point);
-            if (direction != incoming && index > 0) {
-                paved |= RoadTerrain.pave(level, point, incoming, false);
+            if (p.audit < points.size()) return;
+            if (road.surfaced.isEmpty()) {
+                waitFor(level, network, road, "Нет разрешённых мест для укладки");
+                return;
             }
-            if (paved) road.surfaced.set(index);
-            road.paved |= paved;
-            if (road.preparation.get(index)
-                    && RoadTerrain.surface(level, point.getX(), point.getZ()) == point.getY()) road.preparation.clear(index);
-            RoadTerrain.roadside(level, network, point, direction.getClockWise(), index == 0 || index == points.size() - 1);
-            road.finished.set(index);
+            road.paved = true;
+            p.pause = "";
+            builder.discard();
+            var player = level.getServer().getPlayerList().getPlayer(p.customer);
+            if (player != null) notifyCompletion(player, road);
+            else p.notifyCustomer = true;
             network.setDirty();
             return;
         }
+        if (!RoadTerrain.canBuildAt(level, target)) {
+            waitFor(level, network, road, "Препятствие " + target.toShortString());
+            return;
+        }
+        p.pause = "";
+        Vec3 delta = Vec3.atBottomCenterOf(target).subtract(p.position);
+        network.setDirty();
+        if (delta.lengthSqr() > 0.0001) {
+            float yaw = (float) Math.toDegrees(Math.atan2(-delta.x, delta.z));
+            builder.setYRot(yaw);
+            builder.setYHeadRot(yaw);
+            builder.setYBodyRot(yaw);
+            p.position = p.position.add(delta.scale(Math.min(1, 0.13 / delta.length())));
+            builder.setPos(p.position);
+            return;
+        }
+
+        BlockPos next = index + 1 < points.size() ? points.get(index + 1) : target;
+        BlockPos previous = index > 0 ? points.get(index - 1) : target;
+        Direction direction = direction(target.equals(next) ? previous : target, next);
+        boolean paved = RoadTerrain.pave(level, target, direction, next.getY() > target.getY());
+        Direction incoming = direction(previous, target);
+        if (direction != incoming && index > 0) paved |= RoadTerrain.pave(level, target, incoming, false);
+        if (paved) {
+            road.surfaced.set(index);
+            level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, target.getX() + .5, target.getY() + .2,
+                    target.getZ() + .5, 5, 1.6, .1, 1.6, .015);
+            level.playSound(null, target, net.minecraft.sounds.SoundEvents.STONE_PLACE,
+                    net.minecraft.sounds.SoundSource.BLOCKS, 1.2F, .65F);
+        }
+        if (RoadTerrain.surface(level, target.getX(), target.getZ()) != target.getY()) {
+            waitFor(level, network, road, "Защищённый участок " + target.toShortString());
+            return;
+        }
+        road.preparation.clear(index);
+        road.finished.set(index);
     }
 
     private static Direction direction(BlockPos from, BlockPos to) {

@@ -47,7 +47,7 @@ public final class RoadTerrain {
             Blocks.CALCITE, Blocks.TUFF, Blocks.MOSS_BLOCK, Blocks.TERRACOTTA, Blocks.MUD,
             Blocks.MYCELIUM, Blocks.SNOW_BLOCK);
     private static final Block[] PAVEMENT = {Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.STONE_BRICKS,
-            Blocks.CRACKED_STONE_BRICKS, Blocks.GRAVEL, Blocks.DIRT_PATH};
+            Blocks.CRACKED_STONE_BRICKS, Blocks.COBBLESTONE, Blocks.DIRT_PATH};
 
     public static void register(IEventBus bus) { ATTACHMENTS.register(bus); }
 
@@ -122,7 +122,7 @@ public final class RoadTerrain {
     }
 
     private static boolean bridgeDeck(BlockState state) {
-        return state.is(Blocks.STONE_BRICK_SLAB) && state.getValue(SlabBlock.TYPE) == SlabType.TOP
+        return state.is(Blocks.OAK_SLAB) && state.getValue(SlabBlock.TYPE) == SlabType.TOP
                 && state.getValue(SlabBlock.WATERLOGGED);
     }
 
@@ -183,6 +183,24 @@ public final class RoadTerrain {
         return true;
     }
 
+    // A clear, level approach allows departure beside the workshop without cutting through village buildings.
+    // Fall back to the surveyed stop if the approach is obstructed, steep or outside loaded terrain.
+    static net.minecraft.world.phys.Vec3 departure(ServerLevel level, BlockPos workshop, BlockPos hub) {
+        var stop = net.minecraft.world.phys.Vec3.atBottomCenterOf(hub);
+        var delta = net.minecraft.world.phys.Vec3.atBottomCenterOf(workshop).subtract(stop);
+        double distance = delta.horizontalDistance();
+        if (distance <= 8 || distance > 64 || Math.abs(delta.y) > 2) return stop;
+        var step = new net.minecraft.world.phys.Vec3(delta.x, 0, delta.z).normalize();
+        var result = stop;
+        for (int i=1; i<=distance-7; i++) {
+            var pos = BlockPos.containing(stop.add(step.scale(i)));
+            if (!passable(level, pos) || !level.hasChunksAt(pos.offset(-4,0,-4), pos.offset(4,0,4))
+                    || !level.noCollision(new AABB(pos).inflate(2.5, 0, 2.5).expandTowards(0, 5, 0))) return stop;
+            result = net.minecraft.world.phys.Vec3.atBottomCenterOf(pos);
+        }
+        return result;
+    }
+
     static boolean canBuildAt(ServerLevel level, BlockPos feet) {
         if (!passable(level, feet, true)) return false;
         // Wait at chunk boundaries so the outside lanes get a construction attempt too.
@@ -236,23 +254,23 @@ public final class RoadTerrain {
             var old = chunk.getBlockState(ground);
             boolean bridge = old.is(Blocks.WATER);
             if ((!bridge && !NATURAL.contains(old.getBlock())) || old.hasBlockEntity()) continue;
-            boolean clearLeaves = false;
-            for (int dy = 1; dy <= MIN_CLEARANCE; dy++) {
-                clearLeaves |= naturalLeaves(chunk.getBlockState(ground.above(dy)));
-            }
-            if (!bridge && !clearLeaves && style < (Math.abs(across) == 2 ? 5 : 2)) continue;
+            // Raise a low verge only where the fill cannot shift the surveyed centre line.
+            boolean fill = !bridge && !RoadNetwork.get(level).onCenter(ground) && across != 0 && y == center.getY() - 1
+                    && chunk.getBlockState(ground.above()).isAir() && !needsPreparation(level, ground.above())
+                    && chunk.getBlockState(ground.above(MIN_CLEARANCE + 1)).isAir();
             var material = PAVEMENT[Math.max(0, style - 2) % PAVEMENT.length].defaultBlockState();
             if (bridge) {
-                material = Blocks.STONE_BRICK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP)
+                material = Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP)
                         .setValue(SlabBlock.WATERLOGGED, true);
             } else if (rise && style < 9) {
                 material = Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, direction);
             } else if (style == 16) {
                 material = Blocks.COBBLESTONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
-            } else if (material.is(Blocks.GRAVEL) && !chunk.getBlockState(ground.below()).isFaceSturdy(level, ground.below(), Direction.UP)) {
-                material = Blocks.COBBLESTONE.defaultBlockState();
             }
-            if (place(level, ground, material)) {
+            if (fill && place(level, ground.above(), material)) {
+                if (!old.is(Blocks.DIRT)) place(level, ground, Blocks.DIRT.defaultBlockState());
+                paved = true;
+            } else if (place(level, ground, material)) {
                 paved = true;
                 for (int dy = 1; dy <= MIN_CLEARANCE; dy++) {
                     BlockPos leaf = ground.above(dy);
@@ -292,7 +310,7 @@ public final class RoadTerrain {
                     LevelChunk seatChunk = loaded(level, seat.getX(), seat.getZ());
                     if (!network.inCorridor(seat) && mayPave(level, seatChunk, seat) && seatChunk.getBlockState(seat).isAir()
                             && NATURAL.contains(seatChunk.getBlockState(seat.below()).getBlock())) {
-                        place(level, seat, Blocks.STONE_BRICK_SLAB.defaultBlockState());
+                        place(level, seat, Blocks.OAK_SLAB.defaultBlockState());
                     }
                 }
             }

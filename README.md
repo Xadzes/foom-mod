@@ -10,9 +10,17 @@
 
 | Minecraft Java | NeoForge | Java | Development version |
 | --- | --- | --- | --- |
-| 1.21.1 | 21.1.266 | 21 | 0.9.301-MUTATIONS-V5 |
+| 1.21.1 | 21.1.266 | 21 | 0.9.475-ROADBUILDERS |
 
 > Work in progress / Активная разработка. The current version is a pre-1.0 development build, not a finished release.
+
+## 0.9.475-ROADBUILDERS · Зодчий
+
+Откройте **Строительство** у мастера фуумов рядом с поселением. Для обследования пути исследуйте территорию до соседнего поселения. Выберите проект и нажимайте строки материалов. Каждый взнос забирает из основного инвентаря не больше остатка по смете. Подходят булыжник, земля, брёвна и FM. Смета общая для обеих деревень.
+
+Когда заказ оплачен, нажмите **Начать строительство**. Зодчий выходит рядом с мастерской. Если свободного ровного подхода нет, он начинает со стоянки на окраине. Координаты появятся в чате. Сопровождайте его, чтобы чанки оставались активными. Если работа остановилась, причина и координаты видны в меню и через `/foom status`. После устранения препятствия работа продолжится автоматически. Укладка требует `paidConstruction=true` и `mobGriefing=true`. Регулярные караваны доступны после проверки пути. Обычные контракты можно выполнять и до открытия дороги.
+
+**Roadbuilders.** At a settlement's Foom Master, choose Construction, select a surveyed neighbour and contribute cobblestone, dirt, logs and FM in batches. Start the funded project and accompany the giant earth foom from the local road stop. Work pauses outside ticking chunks or at unsafe terrain. Only finished, checked routes admit regular caravans.
 
 ## О проекте
 
@@ -82,7 +90,7 @@ The current registered natural cluster families include Ether, Fire, Water, Eart
 
 ## Roadmap
 
-Historical milestones and development plans. The current build is 0.9.301-MUTATIONS-V5.
+Historical milestones and development plans. The current build is 0.9.475-ROADBUILDERS.
 
 | Milestone | Scope |
 | --- | --- |

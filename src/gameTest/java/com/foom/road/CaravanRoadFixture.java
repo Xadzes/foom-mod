@@ -15,14 +15,14 @@ public final class CaravanRoadFixture {
     public static Trip runway(ServerLevel level, BlockPos start, boolean onward) {
         RoadNetwork roads = onward ? RoadNetwork.get(level) : new RoadNetwork();
         BlockPos hub = start.east(19).above(onward ? 1 : 0);
-        var first = node(level, start, 1);
-        var second = node(level, hub, 2);
+        var first = node(level, start);
+        var second = node(level, hub);
         roads.discover(first);
         roads.discover(second);
         var outbound = link(roads, first.id(), second.id(), line(level, start, 20, true, onward));
         UUID onwardId = null;
         if (onward) {
-            var third = node(level, hub.south(19), 3);
+            var third = node(level, hub.south(19));
             roads.discover(third);
             link(roads, second.id(), third.id(), line(level, hub, 20, false, false));
             onwardId = third.id();
@@ -40,8 +40,9 @@ public final class CaravanRoadFixture {
         return roads;
     }
 
-    private static CrystalNetworkData.Node node(ServerLevel level, BlockPos position, int number) {
-        return new CrystalNetworkData.Node(UUID.randomUUID(), number, level.dimension(), position, null, "", 0);
+    // Synthetic nodes must not advance the global crystal discovery cursor.
+    private static CrystalNetworkData.Node node(ServerLevel level, BlockPos position) {
+        return new CrystalNetworkData.Node(UUID.randomUUID(), 0, level.dimension(), position, null, "", 0);
     }
 
     private static RoadNetwork.Road link(RoadNetwork roads, UUID from, UUID to, List<BlockPos> points) {

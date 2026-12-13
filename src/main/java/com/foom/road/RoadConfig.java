@@ -4,12 +4,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 
 public final class RoadConfig {
     public static final ModConfigSpec SPEC;
-    static final ModConfigSpec.BooleanValue BUILD;
-    static final ModConfigSpec.BooleanValue ALLOW_PAVING;
-
-    static boolean constructionEnabled() {
-        return ALLOW_PAVING.get() && BUILD.get();
-    }
+    static final ModConfigSpec.BooleanValue PAID_CONSTRUCTION;
     static final ModConfigSpec.IntValue LINK_DISTANCE;
     public static final ModConfigSpec.IntValue MAX_CARAVANS;
     public static final ModConfigSpec.IntValue SMALL_WEIGHT;
@@ -18,11 +13,8 @@ public final class RoadConfig {
 
     static {
         var builder = new ModConfigSpec.Builder();
-        // Existing worlds may already have automaticConstruction=true.
-        ALLOW_PAVING = builder.comment("Opt in to legacy physical road placement. Route planning stays active.")
-                .define("allowLegacyPaving", false);
-        BUILD = builder.comment("Lay physical road surfaces on verified natural terrain.")
-                .define("automaticConstruction", true);
+        PAID_CONSTRUCTION = builder.comment("Allow funded road projects to modify verified natural ground.")
+                .define("paidConstruction", true);
         LINK_DISTANCE = builder.comment("Maximum horizontal distance between linked settlements.")
                 .defineInRange("maximumLinkDistance", 3000, 128, 3000);
         builder.push("caravans");

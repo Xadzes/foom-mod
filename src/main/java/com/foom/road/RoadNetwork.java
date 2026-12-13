@@ -61,7 +61,7 @@ public final class RoadNetwork extends SavedData {
         final BitSet improved = new BitSet();
         boolean paved;
         transient long retryAt;
-        transient int buildCursor;
+        final RoadProject project = new RoadProject();
         int failedSurveys;
         RoadSearch search;
         CompoundTag savedSearch;
@@ -71,10 +71,10 @@ public final class RoadNetwork extends SavedData {
 
         public Key key() { return key; }
         public List<BlockPos> points() { return points; }
-        public boolean open() { return paved && !points.isEmpty() && finished.cardinality() == points.size(); }
+        public boolean open() { return paved && navigable() && finished.cardinality() == points.size(); }
         public boolean surveyed() { return !points.isEmpty(); }
         public boolean navigable() { return surveyed() && preparation.isEmpty(); }
-        boolean needsWork() { return !navigable() || finished.cardinality() < points.size(); }
+        boolean needsWork() { return !open(); }
         public Condition condition(int point) {
             if (improved.get(point)) return Condition.IMPROVED;
             return restored.get(point) ? Condition.RESTORED : Condition.RUINED;
@@ -92,6 +92,24 @@ public final class RoadNetwork extends SavedData {
 
     public static RoadNetwork get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(FACTORY, "foom_roads");
+    }
+
+    boolean order(UUID from, Road road, net.minecraft.world.entity.player.Inventory inventory, int action) {
+        return order(from, road, inventory, action, null);
+    }
+
+    public boolean order(UUID from, Road road, net.minecraft.world.entity.player.Inventory inventory, int action,
+                         BlockPos workshop) {
+        if (roads.get(road.key) != road || !road.project.apply(road, from, inventory, action)) return false;
+        if (action == 4 && workshop != null && inventory.player.level() instanceof ServerLevel level) {
+            var project = road.project;
+            var hub = road.points().get(project.index(road, 0));
+            project.position = RoadTerrain.departure(level, workshop, hub);
+            inventory.player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                    "Зодчий выходит от " + BlockPos.containing(project.position).toShortString()));
+        }
+        setDirty();
+        return true;
     }
 
     public Road road(Key key) { return roads.get(key); }
@@ -137,6 +155,7 @@ public final class RoadNetwork extends SavedData {
         hubs.put(road.key.first(), first);
         hubs.put(road.key.second(), second);
         road.points = List.copyOf(points);
+        road.project.quote(road, 0);
         indexRoute(road);
         setDirty();
         return true;
@@ -165,6 +184,11 @@ public final class RoadNetwork extends SavedData {
             }
         }
         return samples;
+    }
+
+    boolean onCenter(BlockPos pos) {
+        var bits = centerLines.get(ChunkPos.asLong(pos));
+        return bits != null && bits.get((pos.getX() & 15) | (pos.getZ() & 15) << 4);
     }
 
     public boolean inCorridor(BlockPos pos) {
@@ -224,6 +248,7 @@ public final class RoadNetwork extends SavedData {
             entry.putLongArray("Restored", road.restored.toLongArray());
             entry.putLongArray("Improved", road.improved.toLongArray());
             entry.putBoolean("Paved", road.paved);
+            entry.put("Project", road.project.save());
             if (road.search != null) entry.put("Survey", road.search.save());
             else if (road.savedSearch != null) entry.put("Survey", road.savedSearch);
             entry.putString("PlanningStatus", road.planningStatus);
@@ -265,6 +290,7 @@ public final class RoadNetwork extends SavedData {
             road.restored.or(BitSet.valueOf(entry.getLongArray("Restored")).get(0, points.length));
             road.improved.or(BitSet.valueOf(entry.getLongArray("Improved")).get(0, points.length));
             road.paved = entry.getBoolean("Paved");
+            road.project.load(entry.getCompound("Project"));
             if (points.length == 0 && entry.contains("Survey", Tag.TAG_COMPOUND)) {
                 road.savedSearch = entry.getCompound("Survey");
             }

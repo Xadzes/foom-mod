@@ -31,7 +31,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-@GameTestHolder(Foom.MOD_ID)
+@GameTestHolder("foom_roads")
 @PrefixGameTestTemplate(false)
 public final class CaravanChecks {
     @GameTest(template = "caterpillar_check", timeoutTicks = 300)

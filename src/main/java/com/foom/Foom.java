@@ -80,6 +80,11 @@ public final class Foom {
                     })
                     .build());
 
+    public static final DeferredHolder<EntityType<?>, EntityType<com.foom.entity.RoadBuilder>> ROAD_BUILDER =
+            ENTITY_TYPES.register("road_builder", id -> EntityType.Builder
+                    .of(com.foom.entity.RoadBuilder::new, MobCategory.CREATURE)
+                    .sized(Caterpillar.HEAD_WIDTH, Caterpillar.HEAD_HEIGHT)
+                    .noSave().noSummon().clientTrackingRange(12).updateInterval(2).build(id.toString()));
     public static final DeferredHolder<EntityType<?>, EntityType<Caterpillar>> CATERPILLAR =
             ENTITY_TYPES.register("caterpillar", id -> EntityType.Builder
                     .of(Caterpillar::new, MobCategory.CREATURE)
@@ -208,6 +213,7 @@ public final class Foom {
     }
 
     private static void registerAttributes(EntityAttributeCreationEvent event) {
+        event.put(ROAD_BUILDER.get(), Caterpillar.createAttributes().build());
         event.put(CATERPILLAR.get(), Caterpillar.createAttributes().build());
         event.put(BONE_GUARDIAN_FOOM.get(), Caterpillar.guardianAttributes().build());
         event.put(CARAVAN_TRADER.get(), CaravanTrader.createAttributes().build());

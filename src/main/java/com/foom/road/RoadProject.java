@@ -1,0 +1,128 @@
+package com.foom.road;
+
+import com.foom.economy.FoomEconomy;
+import com.foom.road.RoadNetwork.Road;
+import java.util.Arrays;
+import java.util.UUID;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
+
+/** One shared ledger per undirected edge. A survey fixes the quote before any deposits. */
+public final class RoadProject {
+    private final int[] required = new int[4];
+    private final int[] paid = new int[4];
+    UUID worker, customer, origin;
+    Vec3 position;
+    String pause = "";
+    int checked, audit;
+    boolean notifyCustomer;
+
+    void quote(Road road, int bridges) {
+        int length = road.points().size();
+        int grades = 0;
+        for (int i = 1; i < length; i++)
+            grades += Math.abs(road.points().get(i).getY() - road.points().get(i - 1).getY());
+        required[0] = (length - bridges + 1) / 2;
+        required[1] = (length + 7) / 8 + grades;
+        required[2] = (length + 31) / 32 + bridges;
+        required[3] = 5 + (length + 9) / 10 + grades + 2 * bridges + road.preparation.cardinality();
+    }
+
+    private static boolean accepts(int slot, ItemStack stack) {
+        return switch (slot) {
+            case 0 -> stack.is(Items.COBBLESTONE);
+            case 1 -> stack.is(Items.DIRT);
+            case 2 -> stack.is(ItemTags.LOGS);
+            case 3 -> stack.is(FoomEconomy.FOOM_COIN.get());
+            default -> false;
+        };
+    }
+
+    boolean ready() { return required[3] > 0 && Arrays.equals(paid, required); }
+    int index(Road road, int step) {
+        return road.key().first().equals(origin) ? step : road.points().size() - 1 - step;
+    }
+
+    boolean apply(Road road, UUID from, Inventory inventory, int action) {
+        if (!road.surveyed() || road.open() || worker != null || !RoadConfig.PAID_CONSTRUCTION.get()
+                || !road.key().first().equals(from) && !road.key().second().equals(from)) return false;
+        if (action == 4 && ready()) {
+            customer = inventory.player.getUUID();
+            origin = from;
+            worker = UUID.randomUUID();
+            position = Vec3.atBottomCenterOf(road.points().get(index(road, 0)));
+            return true;
+        }
+        if (action < 0 || action >= paid.length) return false;
+        int before = paid[action];
+        for (var stack : inventory.items) {
+            if (paid[action] >= required[action]) break;
+            if (stack.isEmpty() || !accepts(action, stack)) continue;
+            int amount = Math.min(stack.getCount(), required[action] - paid[action]);
+            stack.shrink(amount);
+            paid[action] += amount;
+        }
+        if (paid[action] == before) return false;
+        inventory.setChanged();
+        return true;
+    }
+
+    String status(Road road) {
+        if (road.open()) return "Дорога открыта";
+        if (!road.surveyed()) return road.planningStatus;
+        if (!RoadConfig.PAID_CONSTRUCTION.get()) return "Стройка отключена сервером";
+        if (!pause.isEmpty()) return pause;
+        if (worker != null) return "Зодчий работает";
+        return ready() ? "Всё готово" : "Сбор материалов и FM";
+    }
+
+    public record View(String name, int length, int[] cost, int[] deposits, String state, int percent,
+                       boolean active, boolean ready) {}
+
+    public static View view(Road road, String name) {
+        var p = road.project;
+        int n = road.points().size();
+        return new View(name, Math.max(0, n - 1), p.required.clone(), p.paid.clone(), p.status(road),
+                road.open() ? 100 : Math.min(99, 100 * road.finished.cardinality() / Math.max(1, n)),
+                road.open() || p.worker != null || !road.surveyed() || !RoadConfig.PAID_CONSTRUCTION.get(), p.ready());
+    }
+
+    CompoundTag save() {
+        var tag = new CompoundTag();
+        tag.putIntArray("Cost", required);
+        tag.putIntArray("Paid", paid);
+        if (worker != null) {
+            tag.putUUID("Worker", worker);
+            tag.putUUID("Customer", customer);
+            tag.putUUID("Origin", origin);
+            tag.putDouble("X", position.x);
+            tag.putDouble("Y", position.y);
+            tag.putDouble("Z", position.z);
+            tag.putString("Pause", pause);
+            tag.putInt("Checked", checked);
+            tag.putInt("Audit", audit);
+            tag.putBoolean("Notify", notifyCustomer);
+        }
+        return tag;
+    }
+
+    void load(CompoundTag tag) {
+        if (tag.getIntArray("Cost").length != 4 || tag.getIntArray("Paid").length != 4) return;
+        System.arraycopy(tag.getIntArray("Cost"), 0, required, 0, 4);
+        System.arraycopy(tag.getIntArray("Paid"), 0, paid, 0, 4);
+        if (tag.hasUUID("Worker")) {
+            worker = tag.getUUID("Worker");
+            customer = tag.getUUID("Customer");
+            origin = tag.getUUID("Origin");
+            position = new Vec3(tag.getDouble("X"), tag.getDouble("Y"), tag.getDouble("Z"));
+            pause = tag.getString("Pause");
+            checked = tag.getInt("Checked");
+            audit = tag.getInt("Audit");
+            notifyCustomer = tag.getBoolean("Notify");
+        }
+    }
+}
