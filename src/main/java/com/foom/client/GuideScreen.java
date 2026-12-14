@@ -2,10 +2,7 @@ package com.foom.client;
 
 import static com.foom.client.CrystalPalette.GOLD;
 import static com.foom.client.CrystalPalette.INK;
-import static com.foom.client.CrystalPalette.PANEL;
 import static com.foom.client.CrystalPalette.PURPLE;
-import static com.foom.client.CrystalPalette.RED;
-import static com.foom.client.CrystalPalette.SIDEBAR;
 import static com.foom.client.CrystalPalette.TEXT;
 import static com.foom.client.CrystalPalette.TURQUOISE;
 
@@ -26,7 +23,9 @@ import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.FittingMultiLineTextWidget;
+import static com.foom.client.CrystalPalette.panel;
+import net.minecraft.world.item.Items;
+import org.lwjgl.glfw.GLFW;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -40,9 +39,33 @@ public final class GuideScreen extends Screen {
     private enum Page {
         HOME, FOOMS, DELIVERY, WORLD, HELP, UPGRADES, UPGRADES_2, MATERIALS, MINE, ANATOMY,
         ASCENDED_ETHER, TURRETS, TURRET_COMPONENTS, RACKS, RACKS_2, RACKS_3, TRADING, CARAVANS, CRYSTAL_BUILDING, MINERALS,
-        BREEDING, BREEDING_PAIR, BREEDING_INHERITANCE, BREEDING_GROWTH
+        BREEDING, BREEDING_PAIR, BREEDING_INHERITANCE, BREEDING_GROWTH,
+        ELEMENTS, CORES, CARGO, ARMAMENT, NETWORK, ROADS, BUILDER, BESTIARY
     }
 
+    // Each row is a chapter. Append pages here in reading order.
+    private static final Page[][] CHAPTERS = {
+        {Page.HOME, Page.HELP, Page.MINE}, {Page.FOOMS, Page.ELEMENTS},
+        {Page.ANATOMY, Page.BREEDING, Page.BREEDING_PAIR, Page.BREEDING_INHERITANCE, Page.BREEDING_GROWTH},
+        {Page.MINERALS, Page.MATERIALS, Page.CORES, Page.CRYSTAL_BUILDING, Page.ASCENDED_ETHER},
+        {Page.CARGO, Page.UPGRADES, Page.UPGRADES_2},
+        {Page.ARMAMENT, Page.RACKS, Page.RACKS_2, Page.RACKS_3, Page.TURRETS, Page.TURRET_COMPONENTS},
+        {Page.TRADING, Page.DELIVERY}, {Page.NETWORK}, {Page.ROADS, Page.BUILDER},
+        {Page.CARAVANS, Page.BESTIARY}, {Page.WORLD}
+    };
+    private static final List<Page> ORDER = java.util.Arrays.stream(CHAPTERS)
+            .flatMap(java.util.Arrays::stream).toList();
+    private int scroll, maxScroll, bodyTop, bodyEnd, chapter;
+
+    private List<ItemStack> icons() {
+        return List.of(new ItemStack(Foom.FOOM_GUIDE.get()), new ItemStack(Items.SADDLE),
+                new ItemStack(Items.FLOWERING_AZALEA), new ItemStack(Items.AMETHYST_CLUSTER),
+                new ItemStack(Foom.CARGO_MODULE.get()), new ItemStack(Items.CROSSBOW),
+                new ItemStack(com.foom.economy.FoomEconomy.FOOM_COIN.get()), new ItemStack(Items.BEACON),
+                new ItemStack(Items.COBBLESTONE), new ItemStack(Items.LEAD), new ItemStack(Items.WRITABLE_BOOK));
+    }
+
+    private boolean recipePage;
     private final Deque<Page> previous = new ArrayDeque<>();
     private Page page = Page.HOME;
     private View state;
@@ -75,14 +98,16 @@ public final class GuideScreen extends Screen {
 
     @Override
     protected void init() {
-        panelWidth = Math.min(424, width - 16);
-        panelHeight = Math.min(232, height - 12);
+        panelWidth = Math.min(458, width - 16);
+        panelHeight = Math.min(282, height - 12);
         left = (width - panelWidth) / 2;
         top = (height - panelHeight) / 2;
-        int sidebar = Math.max(92, panelWidth / 4);
+        int sidebar = Math.min(126, panelWidth / 3);
         contentX = left + sidebar + 17;
-        innerWidth = panelWidth - sidebar - 30;
+        innerWidth = panelWidth - sidebar - 32;
         displayedRecipes = switch (page) {
+            case CARGO -> recipes("cargo", "cargo_module", "iron_cargo_module", "diamond_cargo_module");
+            case CORES -> recipes("cores", "earth_core", "ether_core", "fire_core", "water_core", "ice_core", "lightning_core", "darkness_core");
             case UPGRADES -> recipes("upgrades", "tree_eater", "water_walkers", "feather_glider");
             case UPGRADES_2 -> recipes("upgrades_2", "lava_walkers", "icarus_wings", "crystal_core");
             case MATERIALS -> recipes("materials", "small_magic_crystal", "saturated_magic_crystal", "concentrated_magic_crystal");
@@ -90,92 +115,49 @@ public final class GuideScreen extends Screen {
             case RACKS -> recipes("racks", "diamond_strap", "light_rack", "medium_rack");
             case RACKS_2 -> recipes("racks_2", "twin_light_rack", "mixed_rack", "twin_medium_rack");
             case RACKS_3 -> recipes("racks_3", "heavy_rack", "defensive_rack");
-            case TURRETS -> recipes("turrets", "crystal_turret", "fire_turret", "water_turret", "earth_cannon", "earth_core");
+            case TURRETS -> recipes("turrets", "crystal_turret", "fire_turret", "water_turret", "earth_cannon");
             case TURRET_COMPONENTS -> recipes("turret_components", "crystal_turret_from_components",
                     "fire_turret_from_components", "water_turret_from_components");
             case TRADING -> recipes("trading", "crystal_trade_terminal");
             case BREEDING -> recipes("breeding", "life_bud");
-            default -> List.of();
-        };
-        starterItems = page == Page.HOME ? GuideGear.starterItems() : List.of();
-        Page[] tabs = {Page.HOME, Page.FOOMS, Page.DELIVERY, Page.WORLD, Page.HELP,
-                Page.UPGRADES, Page.UPGRADES_2, Page.MATERIALS};
-        for (int index = 0; index < tabs.length; index++) {
-            Page tab = tabs[index];
-            button(label(pageKey(tab)), left + 9, top + 41 + index * 20, sidebar - 7, () -> go(tab)).active = page != tab;
-        }
-        int footer = top + panelHeight - 25;
-        button(label("back"), left + 9, footer, sidebar - 7, () -> {
-            page = previous.pop();
-            rebuildWidgets();
-        }).active = !previous.isEmpty();
-        button(label("home"), left + panelWidth - 77, footer, 66, () -> {
-            previous.clear();
-            page = Page.HOME;
-            rebuildWidgets();
-        }).active = page != Page.HOME;
-        if (page == Page.HOME) homeButtons();
-        if (page == Page.MINE) deliveryButtons();
-        if (page == Page.FOOMS) {
-            int linkWidth = (innerWidth - 82) / 2;
-            button(label("anatomy"), contentX, footer, linkWidth, () -> go(Page.ANATOMY));
-            button(label("breeding_link"), contentX + linkWidth + 4, footer, linkWidth, () -> go(Page.BREEDING));
-        }
-        Page breedingNext = switch (page) {
-            case ANATOMY -> Page.BREEDING;
-            case BREEDING -> Page.BREEDING_PAIR;
-            case BREEDING_PAIR -> Page.BREEDING_INHERITANCE;
-            case BREEDING_INHERITANCE -> Page.BREEDING_GROWTH;
             default -> null;
         };
-        if (breedingNext != null) {
-            button(label(page == Page.ANATOMY ? "breeding_link" : pageKey(breedingNext)), contentX, footer,
-                    Math.min(innerWidth - 78, 160), () -> go(breedingNext));
+        recipePage = displayedRecipes != null;
+        starterItems = page == Page.HOME ? GuideGear.starterItems() : List.of();
+        var icons = icons();
+        int pitch = (panelHeight - 38) / CHAPTERS.length;
+        for (int i = 0; i < CHAPTERS.length; i++) {
+            Page first = CHAPTERS[i][0];
+            boolean current = List.of(CHAPTERS[i]).contains(page);
+            if (current) chapter = i;
+            control(label("chapter." + i), left + 7, top + 32 + i * pitch, sidebar, pitch - 1,
+                    icons.get(i), current, () -> go(first));
         }
-        if (hasBreedingText()) {
-            String key = pageKey(page);
-            Component text = label(key + ".1").copy().append("\n\n")
-                    .append(label(key + ".2")).append("\n\n").append(label(key + ".3"));
-            addTextPanel(text, top + 55, footer);
+        int footer = top + panelHeight - 27;
+        int index = ORDER.indexOf(page);
+        int half = (innerWidth - 56) / 2;
+        button(label("back"), contentX, footer, half, () -> {
+            page = previous.pop();
+            scroll = 0;
+            rebuildWidgets();
+        }).active = !previous.isEmpty();
+        button(label("home"), contentX + half + 4, footer, half, () -> {
+            previous.clear();
+            page = Page.HOME;
+            scroll = 0;
+            rebuildWidgets();
+        }).active = page != Page.HOME;
+        button(Component.literal("<"), contentX + innerWidth - 47, footer, 22, () -> step(-1)).active = index > 0;
+        button(Component.literal(">"), contentX + innerWidth - 22, footer, 22, () -> step(1)).active = index + 1 < ORDER.size();
+        bodyTop = top + 57;
+        bodyEnd = footer - 6;
+        if (page == Page.HOME) {
+            homeButtons();
+            bodyEnd = top + panelHeight - (extraStop() ? 128 : 105);
         }
-        if (page == Page.TRADING) {
-            Component text = label("trading.coins").copy().append("\n\n").append(label("trading.master"));
-            addTextPanel(text, top + 117, footer);
-        }
-        if (page == Page.MATERIALS) {
-            button(label("crystal_building"), contentX, footer, Math.min(innerWidth - 78, 160),
-                    () -> go(Page.CRYSTAL_BUILDING));
-        }
-        if (page == Page.CRYSTAL_BUILDING) {
-            button(label("minerals"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.MINERALS));
-            addTextPanel(label("crystal_building.crafting").copy().append("\n\n")
-                    .append(label("crystal_building.cutting")), top + 55, footer);
-        }
-        if (page == Page.MINERALS) addTextPanel(label("minerals.body"), top + 55, footer);
-        if (page == Page.WORLD || page == Page.UPGRADES_2) {
-            button(label("ascended_ether"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.ASCENDED_ETHER));
-        }
-        if (page == Page.WORLD) {
-            button(label("caravans"), contentX, footer - 22, Math.min(innerWidth - 78, 160), () -> go(Page.CARAVANS));
-        }
-        if (page == Page.UPGRADES) {
-            button(label("turrets"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.TURRETS));
-        }
-        if (page == Page.TURRETS) {
-            button(label("turret_components"), contentX, footer, Math.min(innerWidth - 78, 160),
-                    () -> go(Page.TURRET_COMPONENTS));
-        }
-        if (page == Page.TURRET_COMPONENTS) {
-            button(label("racks"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.RACKS));
-        }
-        if (page == Page.RACKS_2) {
-            button(label("racks_3"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.RACKS_3));
-        }
-        if (page == Page.RACKS) {
-            button(label("racks_2"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.RACKS_2));
-        }
-        if (page == Page.DELIVERY) {
-            button(label("trading"), contentX, footer, Math.min(innerWidth - 78, 160), () -> go(Page.TRADING));
+        if (page == Page.MINE) {
+            deliveryButtons();
+            bodyEnd -= 24;
         }
         var contract = active();
         displayedContract = contract == null ? null : contract.contract();
@@ -195,7 +177,7 @@ public final class GuideScreen extends Screen {
                 () -> send(tracked ? Action.STOP_VILLAGE : Action.TRACK_VILLAGE, null))
                 .active = tracked || state.found() != null;
         if (state.tracked() != null && !tracked) {
-            button(label("stop"), contentX, top + panelHeight - 25, 94, () -> send(Action.STOP_VILLAGE, null));
+            button(label("stop"), contentX, rowsY - 23, innerWidth, () -> send(Action.STOP_VILLAGE, null));
         }
     }
 
@@ -218,6 +200,7 @@ public final class GuideScreen extends Screen {
     private void go(Page next) {
         if (page == next) return;
         previous.push(page);
+        scroll = 0;
         page = next;
         rebuildWidgets();
     }
@@ -235,50 +218,84 @@ public final class GuideScreen extends Screen {
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderTransparentBackground(graphics);
         hoveredRecipeItem = ItemStack.EMPTY;
-        graphics.fill(left - 2, top - 2, left + panelWidth + 2, top + panelHeight + 2, INK);
-        graphics.fill(left, top, left + panelWidth, top + panelHeight, PANEL);
-        graphics.renderOutline(left, top, panelWidth, panelHeight, PURPLE);
-        graphics.fill(left + 1, top + 31, contentX - 12, top + panelHeight - 29, SIDEBAR);
-        graphics.hLine(left + 10, left + panelWidth - 10, top + 30, PURPLE);
-        graphics.fill(left + 10, top + 30, left + 26, top + 31, RED);
-        graphics.renderItem(new ItemStack(Foom.FOOM_GUIDE.get()), left + 10, top + 7);
-        graphics.drawString(font, title, left + 32, top + 12, GOLD, false);
-        graphics.drawString(font, label(pageKey(page)), contentX, top + 41, TURQUOISE, false);
-        int y = top + 57;
+        int right = left + panelWidth;
+        int bottom = top + panelHeight;
+        panel(graphics, left, top, panelWidth, panelHeight, 0xff101b2c, 0xffbf9457);
+        graphics.renderOutline(left + 2, top + 2, panelWidth - 4, panelHeight - 4, 0xff394861);
+        graphics.hLine(left + 7, right - 8, top + 27, 0xff8c704a);
+        graphics.vLine(contentX - 6, top + 29, bottom - 6, 0xff425271);
+        graphics.renderItem(new ItemStack(Items.AMETHYST_SHARD), left + 9, top + 6);
+        graphics.drawString(font, title, left + 30, top + 10, GOLD, false);
         if (page == Page.HOME) {
-            Component text = state.notice() == GuideNetwork.Notice.NONE ? label("intro")
-                    : label("notice." + state.notice().name().toLowerCase(Locale.ROOT));
-            y = paragraph(graphics, text, y);
+            for (int i = 0; i < starterItems.size(); i++)
+                renderRecipeSlot(graphics, starterItems.get(i), right - 71 + i * 21, top + 5, 19, mouseX, mouseY);
+        } else {
+            var count = (ORDER.indexOf(page) + 1) + " / " + ORDER.size();
+            graphics.drawString(font, count, right - 12 - font.width(count), top + 10, TURQUOISE, false);
+        }
+        String heading = (chapter < 9 ? "0" : "") + (chapter + 1) + "  " + label(pageKey(page)).getString();
+        graphics.drawString(font, font.plainSubstrByWidth(heading, innerWidth), contentX, top + 37, TURQUOISE, false);
+        graphics.hLine(contentX, contentX + innerWidth - 1, top + 50, 0xff3d5267);
+        graphics.enableScissor(contentX - 2, bodyTop, contentX + innerWidth, bodyEnd);
+        int y = bodyTop - scroll;
+        if (page == Page.HOME) {
+            y = paragraph(graphics, state.notice() == GuideNetwork.Notice.NONE ? label("intro")
+                    : label("notice." + state.notice().name().toLowerCase(Locale.ROOT)), y);
             if (state.found() != null && minecraft.player != null) {
                 Vec3 target = Vec3.atCenterOf(state.found());
                 var pos = minecraft.player.position();
-                var heading = Component.translatable("foom.crystal_network.direction." + ContractClient.heading(pos, target));
-                paragraph(graphics, label("found", heading, ContractClient.distanceTo(pos, target)), y + 2);
-            }
-            int kitX = left + panelWidth - 72;
-            for (int slot = 0; slot < starterItems.size(); slot++) {
-                renderRecipeSlot(graphics, starterItems.get(slot), kitX + slot * 21, top + 6, 19, mouseX, mouseY);
+                var headingKey = Component.translatable("foom.crystal_network.direction." + ContractClient.heading(pos, target));
+                y = paragraph(graphics, label("found", headingKey, ContractClient.distanceTo(pos, target)), y + 3);
             }
         } else if (page == Page.MINE) {
-            renderDelivery(graphics, y);
-        } else if (page == Page.ASCENDED_ETHER) {
-            renderUpgradeRecipes(graphics, mouseX, mouseY);
-            y = paragraph(graphics, label("ascended_ether.cluster"), top + 117);
-            paragraph(graphics, label("ascended_ether.crystal"), y + 6);
-        } else if (page == Page.TRADING) {
-            renderUpgradeRecipes(graphics, mouseX, mouseY);
-        } else if (page == Page.BREEDING) {
-            renderUpgradeRecipes(graphics, mouseX, mouseY);
-            paragraph(graphics, label("breeding.foliage"), top + 117);
-        } else if (page == Page.UPGRADES || page == Page.UPGRADES_2 || page == Page.MATERIALS
-                || page == Page.TURRETS || page == Page.TURRET_COMPONENTS || page == Page.RACKS
-                || page == Page.RACKS_2 || page == Page.RACKS_3) {
-            renderUpgradeRecipes(graphics, mouseX, mouseY);
-        } else if (!hasBreedingText() && page != Page.CRYSTAL_BUILDING && page != Page.MINERALS) {
-            for (int section = 1; section <= 3; section++) {
-                y = paragraph(graphics, label(pageKey(page) + "." + section), y) + 6;
-            }
+            y = renderDelivery(graphics, y);
+        } else {
+            String key = pageKey(page);
+            String[] sections = switch (page) {
+                case MINERALS -> new String[]{"minerals.body"};
+                case CRYSTAL_BUILDING -> new String[]{"crystal_building.crafting", "crystal_building.cutting"};
+                case TRADING -> new String[]{"trading.coins", "trading.master"};
+                case BREEDING -> new String[]{"breeding.foliage"};
+                case ASCENDED_ETHER -> new String[]{"ascended_ether.cluster", "ascended_ether.crystal"};
+                default -> recipePage ? new String[0] : new String[]{key + ".1", key + ".2", key + ".3"};
+            };
+            for (String section : sections) y = paragraph(graphics, label(section), y) + 7;
+            if (recipePage) y = renderUpgradeRecipes(graphics, mouseX, mouseY >= bodyTop && mouseY < bodyEnd ? mouseY : -10000, y);
         }
+        graphics.disableScissor();
+        maxScroll = Math.max(0, y + scroll - bodyEnd);
+        scroll = Math.min(scroll, maxScroll);
+        if (maxScroll > 0) {
+            int height = bodyEnd - bodyTop;
+            int thumb = Math.max(12, height * height / (height + maxScroll));
+            int start = bodyTop + (height - thumb) * scroll / maxScroll;
+            graphics.fill(right - 10, bodyTop, right - 7, bodyEnd, 0xff374562);
+            graphics.fill(right - 10, start, right - 7, start + thumb, TURQUOISE);
+        }
+    }
+
+    private boolean extraStop() {
+        return state.tracked() != null && state.found() != null && !state.tracked().equals(state.found());
+    }
+
+    private void step(int direction) {
+        int next = ORDER.indexOf(page) + direction;
+        if (next >= 0 && next < ORDER.size()) go(ORDER.get(next));
+    }
+
+    @Override public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+        scroll = net.minecraft.util.Mth.clamp(scroll - (int)Math.signum(vertical) * 33, 0, maxScroll);
+        return true;
+    }
+
+    @Override public boolean keyPressed(int key, int scan, int mods) {
+        if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT) {
+            step(key == GLFW.GLFW_KEY_LEFT ? -1 : 1);
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_PAGE_UP || key == GLFW.GLFW_KEY_PAGE_DOWN)
+            return mouseScrolled(0, 0, 0, key == GLFW.GLFW_KEY_PAGE_UP ? 1 : -1);
+        return super.keyPressed(key, scan, mods);
     }
 
     @Override
@@ -289,17 +306,13 @@ public final class GuideScreen extends Screen {
         }
     }
 
-    private void renderUpgradeRecipes(GuiGraphics graphics, int mouseX, int mouseY) {
-        hoveredRecipeItem = ItemStack.EMPTY;
-        String station = page == Page.MATERIALS || page == Page.ASCENDED_ETHER || page == Page.TRADING || page == Page.BREEDING
+    private int renderUpgradeRecipes(GuiGraphics graphics, int mouseX, int mouseY, int y) {
+        String station = page == Page.CORES || page == Page.CARGO || page == Page.MATERIALS || page == Page.ASCENDED_ETHER || page == Page.TRADING || page == Page.BREEDING
                 ? "crafting_station.vanilla" : "crafting_station.crystal";
-        graphics.drawString(font, label(station), contentX, top + 52, GOLD, false);
-        int firstY = top + 62;
-        if (displayedRecipes.isEmpty()) paragraph(graphics, label("recipes_unavailable"), firstY + 5);
-        for (int index = 0; index < displayedRecipes.size(); index++) {
-            RecipeDisplay recipe = displayedRecipes.get(index);
-            int y = firstY + index * 48;
-            graphics.fill(contentX - 2, y + 47, contentX + innerWidth, y + 48, PURPLE);
+        graphics.drawString(font, label(station), contentX, y, GOLD, false);
+        y += 14;
+        if (displayedRecipes.isEmpty()) return paragraph(graphics, label("recipes_unavailable"), y);
+        for (var recipe : displayedRecipes) {
             for (int slot = 0; slot < recipe.ingredients().size(); slot++) {
                 int x = contentX + slot % 3 * 16;
                 int slotY = y + slot / 3 * 16;
@@ -321,11 +334,14 @@ public final class GuideScreen extends Screen {
             }
             sourceY += 2;
             for (var line : font.split(label(recipe.sourceKey()), textWidth)) {
-                if (sourceY + font.lineHeight > y + 47) break;
                 graphics.drawString(font, line, textX, sourceY, TEXT, false);
                 sourceY += 9;
             }
+            y = Math.max(y + 48, sourceY) + 4;
+            graphics.hLine(contentX, contentX + innerWidth - 1, y - 2, 0xff404969);
+            y += 3;
         }
+        return y;
     }
 
     private void renderRecipeSlot(GuiGraphics graphics, ItemStack stack, int x, int y, int size,
@@ -367,11 +383,6 @@ public final class GuideScreen extends Screen {
 
     private record RecipeDisplay(ItemStack output, List<ItemStack> ingredients, String sourceKey) {}
 
-    private void addTextPanel(Component text, int y, int footer) {
-        addRenderableWidget(new FittingMultiLineTextWidget(contentX, y, innerWidth - 8,
-                Math.max(1, footer - y - 5), text, font).setColor(TEXT));
-    }
-
     private int paragraph(GuiGraphics graphics, Component text, int y) {
         for (var line : font.split(text, innerWidth)) {
             graphics.drawString(font, line, contentX, y, TEXT, false);
@@ -380,11 +391,10 @@ public final class GuideScreen extends Screen {
         return y;
     }
 
-    private void renderDelivery(GuiGraphics graphics, int y) {
+    private int renderDelivery(GuiGraphics graphics, int y) {
         var contract = active();
         if (contract == null) {
-            paragraph(graphics, label(state.notice() == GuideNetwork.Notice.CANCELLED ? "notice.cancelled" : "no_delivery"), y);
-            return;
+            return paragraph(graphics, label(state.notice() == GuideNetwork.Notice.CANCELLED ? "notice.cancelled" : "no_delivery"), y);
         }
         var detail = contract.details();
         String level = detail.difficulty().toLowerCase(Locale.ROOT);
@@ -403,15 +413,30 @@ public final class GuideScreen extends Screen {
                     ContractClient.distanceTo(minecraft.player.position(), ContractClient.recipientPosition(1))), y);
         }
         y = paragraph(graphics, label("time_reward", CargoContract.formatTime(contract.remaining()), contract.reward()), y);
-        paragraph(graphics, label(contract.loaded() ? "loaded" : "waiting"), y);
+        return paragraph(graphics, label(contract.loaded() ? "loaded" : "waiting"), y);
     }
 
     private Button button(Component text, int x, int y, int width, Runnable action) {
-        Component shortText = font.width(text) <= width - 8 ? text
-                : Component.literal(font.plainSubstrByWidth(text.getString(), width - 18) + "…");
-        var builder = Button.builder(shortText, ignored -> action.run()).bounds(x, y, width, 20);
-        if (shortText != text) builder.tooltip(net.minecraft.client.gui.components.Tooltip.create(text));
-        return addRenderableWidget(builder.build());
+        return control(text, x, y, width, 20, ItemStack.EMPTY, false, action);
+    }
+
+    private Button control(Component text, int x, int y, int w, int h, ItemStack icon, boolean selected, Runnable action) {
+        int room = w - (icon.isEmpty() ? 6 : 25);
+        boolean trim = font.width(text) > room;
+        Component caption = trim ? Component.literal(font.plainSubstrByWidth(text.getString(), room - 6) + "…") : text;
+        Button button = new Button(x, y, w, h, text, b -> action.run(), message -> message.get()) {
+            @Override protected void renderWidget(GuiGraphics g, int mx, int my, float tick) {
+                boolean hover = active && isHoveredOrFocused();
+                panel(g, x, y, w, h, selected ? 0xff164346 : hover ? 0xff343253 : 0xff1a293e,
+                        selected ? TURQUOISE : hover ? 0xffcb98ff : icon.isEmpty() && active ? 0xffa58451 : 0xff354864);
+                int color = !active ? 0xff8392a4 : selected ? TURQUOISE : hover ? GOLD : TEXT;
+                if (!icon.isEmpty()) g.renderItem(icon, x + 3, y + (h - 16) / 2);
+                g.drawString(GuideScreen.this.font, caption, x + (icon.isEmpty() ?
+                        (w - GuideScreen.this.font.width(caption)) / 2 : 22), y + (h - 8) / 2, color, false);
+            }
+        };
+        if (trim) button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(text));
+        return addRenderableWidget(button);
     }
 
     private static ContractNetwork.View active() {
@@ -420,10 +445,6 @@ public final class GuideScreen extends Screen {
     }
 
     private static String pageKey(Page page) { return page.name().toLowerCase(Locale.ROOT); }
-
-    private boolean hasBreedingText() {
-        return page == Page.BREEDING_PAIR || page == Page.BREEDING_INHERITANCE || page == Page.BREEDING_GROWTH;
-    }
 
     private static void send(Action action, UUID contract) {
         PacketDistributor.sendToServer(new GuideNetwork.Request(action, contract));

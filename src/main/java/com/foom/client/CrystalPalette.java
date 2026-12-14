@@ -10,5 +10,10 @@ final class CrystalPalette {
     static final int TURQUOISE = 0xFF77E8D8;
     static final int TEXT = 0xFFF0DEF8;
 
+    static void panel(net.minecraft.client.gui.GuiGraphics g,int x,int y,int w,int h,int fill,int border) {
+        g.fill(x,y,x+w,y+h,fill);
+        g.renderOutline(x,y,w,h,border);
+    }
+
     private CrystalPalette() {}
 }

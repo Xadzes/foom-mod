@@ -1,159 +1,106 @@
 # FOOM
 
-**A living caravan in a world recovering from a magical apocalypse.**
+![Семь стихийных фуумов • Seven elemental fooms](blockbench/elemental_b21_v4/FOOM_V4.png)
 
-**Живой караван в мире, пережившем магический апокалипсис.**
+**0.9.477-CODEX** · Minecraft Java 1.21.1 · NeoForge 21.1.266 · Java 21 · Pre-1.0
 
-![FOOM B2.1 V4 — elemental creature model previews](blockbench/elemental_b21_v4/FOOM_V4.png)
+[Русский](#ru) · [English](#en) · [Галерея / Gallery](#gallery) · [Установка / Installation](#install) · [Roadmap](#roadmap)
 
-[Русский](#о-проекте) · [English](#about) · [Установка / Installation](#installation) · [Roadmap](#roadmap)
+<a id="ru"></a>
+## Живой караван
 
-| Minecraft Java | NeoForge | Java | Development version |
-| --- | --- | --- | --- |
-| 1.21.1 | 21.1.266 | 21 | 0.9.476-ROADFIX |
+Магическая катастрофа разорвала связи между деревнями. Кристальные маяки помогают найти поселения, но каждый запечатанный груз всё ещё нужно довезти. Твой первый караван состоит из тебя и одного фуума. На его спине хватит места для груза, если правильно распределить снаряжение по сегментам.
 
-> Work in progress / Активная разработка. The current version is a pre-1.0 development build, not a finished release.
+### Первая доставка
 
-## 0.9.476-ROADFIX · Разведка и строительство
+1. Открой путеводитель правой кнопкой мыши и получи стартовый комплект. В нём шесть малых магических кристаллов, седло и грузовой модуль.
+2. Приручи фуума подходящим кристаллом. Установи седло и модуль. Оставь свободным слот для контрактного груза.
+3. Найди деревню через книгу. У жителя нажми **J**, возьми контракт и загрузи груз через меню модуля. Таймер идёт с принятия заказа.
+4. Следуй указателю и сдай груз в поселении назначения. За фумары **FM** покупай снаряжение у мастера, книги и припасы в терминале или товары у караванщиков.
 
-Исправлены загрузка предложений мастера и терминала при создании мира и проверка mixin при сборке JAR. Команда `/foom status` показывает очередь разведки, состояние дорог, торговлю и последние попытки появления NPC.
+**В выпуске CODEX** путеводитель объединяет 11 глав. Стрелки переключают страницы, колесо мыши прокручивает текст и рецепты. Наведи курсор на ингредиент, чтобы увидеть его название. **H** открывает список фуумов, **F8** переключает интерфейс доставки. Клавиши можно переназначить.
 
-**Ограничение длинных маршрутов.** Радиус выбора 3000 блоков не гарантирует проходимый путь. В холмистой саванне для связей 584, 1084 и 2084 блока расчёт не завершился за 90 секунд на каждую. Разведка бесплатна, смета появляется только после найденного пути. [Замеры и условия проверки](docs/ROADFIX.md).
+### Выбери спутника
 
-Откройте **Строительство** у мастера фуумов рядом с поселением. В списке доступны все зарегистрированные соседи в радиусе `maximumLinkDistance` (по умолчанию 3000 блоков). Ближайшие идут первыми. Прокручивайте список колесом, ищите по имени или координатам X Z. Выберите деревню и нажмите **Начать разведку**. Она бесплатна. Новый заказ ставит вашу предыдущую разведку на паузу. Её можно продолжить или отменить до получения сметы. Если безопасного пути нет, мастер покажет причину.
+Эфир, Огонь, Вода, Земля, Лёд, Молния и Тьма различаются строением тела и врождёнными способностями. Фенотип определяет пропорции и встроенные органы. У фуума есть два слота дополнительных мутаций, стихийный и функциональный. Окрас, рисунок, форма глаз и характер наследуются отдельно. Для разведения двух приручённых взрослых фуумов понадобятся жизненные бутоны.
 
-После разведки откроется смета. Выберите проект и нажимайте строки материалов. Каждый взнос забирает из основного инвентаря не больше остатка по смете. Подходят булыжник, земля, брёвна и FM. Смета общая для обеих деревень.
+![Строение головы и шеи • Head and throat anatomy](blockbench/elemental_b21_v4/Throats.png)
 
-Когда заказ оплачен, нажмите **Начать строительство**. Зодчий выходит рядом с мастерской. Если свободного ровного подхода нет, он начинает со стоянки на окраине. Координаты появятся в чате. Пока в Верхнем мире есть игрок, разведчик и Зодчий временно загружают только участки рядом с работами. Сопровождение не требуется. Если работа остановилась, причина и координаты видны в меню и через `/foom status`. После устранения препятствия работа продолжится автоматически. Укладка требует `paidConstruction=true` и `mobGriefing=true`. Регулярные караваны доступны после проверки пути. Обычные контракты можно выполнять и до открытия дороги.
+Друзы встречаются в разных условиях, от затопленных пещер до открытых высот. Кристаллы нужны для изготовления ядер и питания турелей. Грузовые модули вмещают 10, 16 или 32 ячейки. Распредели по сегментам груз, улучшения и стойки с подходящими гнёздами. В игре есть кристальная, огненная и водяная турели и каменная пушка.
 
-**Roadbuilders.** At a settlement's Foom Master, choose Construction, scroll or search for a registered neighbour, request a free survey and contribute cobblestone, dirt, logs and FM in batches. Start the funded project to dispatch the giant earth foom. Survey and construction use temporary chunk tickets and pause when the Overworld is empty. Unsafe terrain stops work. Only finished, checked routes admit regular caravans.
+### От тропы к торговой дороге
 
-## О проекте
+У мастера открой **Строительство**. Найди зарегистрированного соседа по имени или координатам и начни бесплатную разведку. Другой заказ приостановит предыдущий поиск. После расчёта вноси булыжник, землю, брёвна и FM частями. Взносы общие для обоих концов маршрута.
 
-**FOOM** — приключенческий техномагический мод о путешествиях, живом транспорте, торговле, генетике и выживании.
+После оплаты нажми **Начать строительство**. Зодчий выходит от мастерской или с ближайшей подходящей стоянки. Он физически укладывает дорогу и деревянные переходы. Для работ нужны `paidConstruction=true` и `mobGriefing=true`. Если стройка остановилась, проверь причину у мастера или через `/foom status`. Регулярные караваны появляются на завершённых дорогах. Разбойники могут нападать на путешественников и торговцев. Личные контракты доступны до открытия дороги.
 
-Когда маги нарушили целостность мира, магия вырвалась наружу. Катастрофу удалось остановить ценой огромных жертв, а магическая энергия оказалась заключена в кристаллах. Теперь поселения выживают среди опасной природы, а их связывают курьеры и караваны верхом на огромных существах — фуумах.
+> **Ограничение разведки.** Радиус выбора по умолчанию составляет 3000 блоков. В холмистой саванне поиск для расстояний 584, 1084 и 2084 блока не завершился за 90 секунд на направление. Это длительность замера. Получение сметы на сложном рельефе не гарантировано. [Результаты ROADFIX](docs/ROADFIX.md)
 
-Фуум — не машина. Это живой спутник со своим внешним видом, характером, наследственными признаками, возможностями и ограничениями. Его можно приручить, оснастить грузовыми модулями и вооружением, выращивать потомство и подбирать под собственный стиль путешествий.
+<a id="en"></a>
+## A living caravan
 
-Главная идея проекта — свобода, любопытство, привязанность к своему спутнику и удовольствие от постепенного развития. Доставки дают повод отправиться в путь, но путешествие само по себе должно быть увлекательным.
+A magical catastrophe severed the links between settlements. Crystal beacons help you find villages, but someone still has to carry every sealed shipment. Your first caravan is just you and one foom. How much you can carry depends on how you equip its segments.
 
-### Что уже есть в игре
+### Your first delivery
 
-- **Живой транспорт:** сегментированные фуумы, приручение, верховая езда, выносливость и специализированные формы передвижения.
-- **Генетика и индивидуальность:** наследование признаков, разведение, мутации, окрасы, темперамент и различия в анатомии.
-- **Модульное оборудование:** грузовые отсеки, оружие и улучшения передвижения.
-- **Контракты и торговля:** доставки между деревнями, навигация, награды в фумарах, Мастер фуумов и торговые терминалы.
-- **Кристальная сеть:** станции поселений, маяки и перемещение между подходящими активными станциями.
-- **Живой мир:** NPC-караваны, дороги, бандиты, костяные стражи, наземные и летающие кристалликсы.
-- **Техномагия:** природные кристаллические друзы, ядра, кристальный верстак, строительные материалы и стихийное вооружение.
+1. Right-click the field guide to claim six small magic crystals, a saddle and a cargo module.
+2. Tame a foom with a suitable crystal. Equip the saddle and cargo module, keeping the contract slot free.
+3. Find a village through the guide. Press **J** at a villager to accept a contract, then load the shipment through the module menu. The timer starts on acceptance.
+4. Follow the marker and deliver the cargo. Spend **FM** on gear at the Foom Master, supplies and books at the terminal, or goods from travelling merchants.
 
-### Семь стихий
+**CODEX** brings 11 chapters to the guide. Turn pages with the arrow keys, scroll text and recipes with the wheel and hover over ingredients for tooltips. **H** lists your fooms. **F8** toggles the delivery display. Controls can be rebound.
 
-| Стихия | Художественная идентичность |
+### Choose a companion
+
+Ether, Fire, Water, Earth, Ice, Lightning and Darkness have distinct anatomy and innate powers. Phenotype shapes body proportions and built-in organs. The two extra slots hold elemental and functional mutations. Colour, markings, eye shape and temperament are inherited separately. Use life buds to breed two adult fooms you own.
+
+Look for crystal clusters from flooded caves to exposed peaks. Craft cores and power turrets with crystals. Cargo modules provide 10, 16 or 32 storage slots. Balance freight, upgrades and weapon racks across body segments. Match sockets to crystal, fire and water turrets or the earth cannon.
+
+### Build a trade route
+
+Open **Construction** at the master. Find a registered neighbour by name or coordinates and start a free survey. Starting a new survey pauses your previous search. Once a quote is ready, contribute cobblestone, dirt, logs and FM in batches. Both settlements share the project.
+
+Start construction to dispatch the giant earth foom. The Builder sets out from the workshop or a suitable stop, laying pavement and wooden crossings as it travels. Work requires `paidConstruction=true` and `mobGriefing=true`. Check the master or `/foom status` for stoppages. Regular caravans use completed roads. Mounted bandits can attack traders and travellers. Personal contracts are available before a road opens.
+
+> **Survey limitation.** The default selection radius is 3,000 blocks. In a hilly savanna, surveys spanning 584, 1,084 and 2,084 blocks were still running after 90 seconds each. This was the observation window. A viable route is not guaranteed. [ROADFIX test notes in Russian](docs/ROADFIX.md)
+
+<a id="gallery"></a>
+## Галерея / Gallery
+
+Игровые кадры из ROADFIX · In-game captures from ROADFIX
+
+| Торговля / Trading | Зодчий / Builder |
 | --- | --- |
-| 🔮 Эфир | Пространство, парящие кристаллы и невесомость |
-| 🔥 Огонь | Вулканический панцирь и магматические органы |
-| 💧 Вода | Жабры, плавные формы и водная адаптация |
-| 🪨 Земля | Слоистая порода и каменные мандибулы |
-| ❄️ Лёд | Ледяные пластины и широкие ласты |
-| ⚡ Молния | Биоэлектрические органы и ломаные энергетические линии |
-| 🌑 Тьма | Маскировочные ткани и теневые структуры |
+| ![Master](docs/gallery/roadfix-master.png) | ![Builder](docs/gallery/roadfix-builder.png) |
+| **Дорога / Road** | **Караван / Caravan** |
+| ![Road](docs/gallery/roadfix-road.png) | ![Caravan](docs/gallery/roadfix-caravan.png) |
 
-Семь стихийных моделей B2.1 V4 работают в клиенте. В [каталоге V5](docs/MUTATIONS_V5_CATALOG_RU.md) 61 позиция, включая художественные проекты. Клиент загружает 15 модулей, в том числе врождённые дуги Молнии и бомбардира. [Галерея](blockbench/mutations_v5/index.html) · [Проверки и ограничения](docs/MUTATIONS_V5_RU.md).
+<a id="install"></a>
+## Установка и сборка / Installation and build
 
-![Throat anatomy of elemental fooms](blockbench/elemental_b21_v4/Throats.png)
+Установи Java 21 и NeoForge 21.1.266 для Minecraft 1.21.1. Помести `foom-0.9.477-CODEX.jar` в папку `mods`, убрав предыдущую версию FOOM. Для сетевой игры используй одинаковую сборку на сервере и клиенте. До версии 1.0 совместимость сохранений не гарантируется. Сделай резервную копию мира.
 
-[Галерея моделей и техническое описание V4](blockbench/elemental_b21_v4/README_RU.md) · [Сравнение итераций](blockbench/elemental_b21_v4/Comparison.png) · [Дополнительные ракурсы](blockbench/elemental_b21_v4/Views.png)
+Install Java 21 and NeoForge 21.1.266 for Minecraft 1.21.1. Replace the previous FOOM JAR in `mods` with `foom-0.9.477-CODEX.jar`. Use matching builds on client and server. Back up worlds before upgrading. Pre-1.0 saves may be incompatible.
 
-### Как начать
+[Релизы / Releases](https://github.com/Xadzes/foom-mod/releases) · [Исходники / Source](https://github.com/Xadzes/foom-mod)
 
-Откройте внутриигровой путеводитель FOOM, получите стартовый комплект, найдите дикого фуума и приручите его подходящим магическим кристаллом. Установите седло и грузовой модуль, найдите деревню и возьмите первый контракт. Добывайте ресурсы, улучшайте своего спутника и отправляйтесь дальше.
+Из корня проекта / From the repository root
 
----
-
-## About
-
-**FOOM** is a technomagical adventure mod about exploration, companionship, logistics, breeding and combat in a world recovering from a magical catastrophe.
-
-Magic has crystallized into the matter of the world. Settlements rely on couriers and caravans riding giant caterpillar-like creatures called **fooms**. Every foom is a living companion as well as a modular vehicle, with inherited traits, individual appearance and specialized capabilities.
-
-The central loop is simple: prepare a foom, explore, deliver cargo, trade, discover resources and improve your equipment. Contracts are a reason to travel, not the only reason to play.
-
-### Current gameplay
-
-- Taming, riding, stamina, specialized movement, breeding and inherited traits.
-- Segment-mounted cargo, weapons and traversal upgrades.
-- Village contracts, delivery navigation, fumars, trade and the Crystal Network.
-- NPC caravans, physical roads, mounted bandits, Bone Guardians and Crystallixes.
-- Crystal deposits, crafting, elemental cores, decorative blocks and mounted weapons.
-
-### Elemental art direction
-
-All seven elemental B2.1 V4 bodies render in the client. The V5 catalogue includes 61 entries at different stages of development. The client loads 15 modules including the innate lightning arcs and the bombardier.
-
-The current registered natural cluster families include Ether, Fire, Water, Earth, Ice, Lightning, Darkness and the special Ascended Ether. The mounted weapon system includes the Crystal Turret, fire, water and earth weapons.
+| Платформа / Platform | Сборка / Build | Результат / Output |
+| --- | --- | --- |
+| Windows PowerShell | `.\gradlew.bat build` | `build/libs/` |
+| Linux / macOS | `./gradlew build` | `build/libs/` |
 
 ## Roadmap
 
-Historical milestones and development plans. The current build is 0.9.476-ROADFIX.
+**Реализовано / Playable** — описанные выше системы, включая платное строительство и книгу CODEX. / The systems above, including funded roads and the CODEX guide.
 
-| Milestone | Scope |
-| --- | --- |
-| 0.9.100-REMODEL | Seven elemental creature model packages and visual redesign work |
-| 0.9.200-CRYSTALS | Redesign existing crystal deposits; complete the seven elemental crystal families |
-| 0.9.300-ARMAMENT | Redesign existing turrets, expand elemental weapons and improve their interfaces |
-| 0.9.400-CIVILIZATION | Resource delivery contracts, player-driven road construction and giant builder fooms |
-| Beyond | Caravan development, laboratories, deeper settlement systems, major encounters and balancing |
+**Открытая задача / Known issue** — надёжность разведки на длинных маршрутах. / Long-distance survey reliability.
 
-The long-term vision is a world that visibly recovers through the player's journeys and contributions. The project is inspired by the freedom of road adventures and the pleasure of discovering a world at your own pace.
+**Идеи без даты / Undated concepts** — найм караванщиков, походы с несколькими фуумами и передвижная база. Эти идеи пока не входят в игру. / Recruiting caravan crew, travelling with several fooms and a moving base are concepts outside the current build.
 
-## Installation
+[План проекта / Roadmap](docs/ROADMAP.md) · [Архитектура / Architecture](docs/ARCHITECTURE_MAP.md) · [Генетика / Genetics](docs/GENETICS_INTERFACE_455_RU.md) · [Мутации и статус реализации / Mutation status](docs/MUTATIONS_V5_RU.md) · [Модели / Models](blockbench/elemental_b21_v4/README_RU.md)
 
-**Requirements:** Minecraft Java Edition 1.21.1, NeoForge 21.1.266 and Java 21.
+## Лицензия / License
 
-If a compatible JAR is available, place it in the Minecraft instance's `mods` directory. For multiplayer, use the same compatible mod build on the client and server.
-
-[GitHub releases](https://github.com/Xadzes/foom-mod/releases) · [Latest source](https://github.com/Xadzes/foom-mod/tree/main)
-
-If no downloadable JAR is published, build from source:
-
-```bash
-git clone https://github.com/Xadzes/foom-mod.git
-cd foom-mod
-./gradlew build
-```
-
-On Windows use `gradlew.bat build`. The built mod is in `build/libs/`.
-
-Back up existing worlds before updating. Pre-1.0 builds may introduce incompatible changes.
-
-## Development
-
-Java 21 · NeoForge ModDevGradle · Blockbench · custom geometry and asset tools.
-
-| Command (Windows) | Purpose |
-| --- | --- |
-| `gradlew.bat build` | Compile and package |
-| `gradlew.bat runClient` | Launch a development client |
-| `gradlew.bat runServer` | Launch a development server |
-| `gradlew.bat runGameTestServer` | Run automated Minecraft GameTests |
-
-On Linux/macOS, replace `gradlew.bat` with `./gradlew`.
-
-| Directory | Contents |
-| --- | --- |
-| [src/main](src/main) | Gameplay code and runtime resources |
-| [src/gameTest](src/gameTest) | Automated gameplay tests |
-| [blockbench](blockbench) | Editable models, textures and asset tooling |
-| [docs](docs) | Design and technical documentation |
-
-See [Architecture map](docs/ARCHITECTURE_MAP.md), [Blockbench guide](docs/BLOCKBENCH_GUIDE_RU.md), [Crystal effects](docs/ELEMENTAL_CRYSTAL_EFFECTS.md) and [Project vision](docs/ROADMAP.md). Some design documents describe historical versions; use the current source for implementation status.
-
-## Feedback & license
-
-FOOM is developed by [Xadzes](https://github.com/Xadzes). Bug reports and feedback are welcome in [Issues](https://github.com/Xadzes/foom-mod/issues). Include the mod version, Minecraft/NeoForge version, reproduction steps and relevant logs when reporting a bug.
-
-The mod declares **All Rights Reserved** in its metadata. Public source visibility does not grant permission to redistribute the mod or its assets. The template's own license is preserved in [TEMPLATE_LICENSE.txt](TEMPLATE_LICENSE.txt).
-
-*It's a dream.*
+**All Rights Reserved.** Открытый доступ к исходникам не даёт разрешения на распространение мода или его ресурсов. Public source access does not grant redistribution rights for the mod or its assets. [Лицензия шаблона / Template license](TEMPLATE_LICENSE.txt)

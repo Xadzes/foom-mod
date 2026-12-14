@@ -1,5 +1,7 @@
 package com.foom.client;
 
+import static com.foom.client.CrystalPalette.panel;
+
 import com.foom.economy.FoomEconomy;
 import com.foom.economy.TradeCatalog.Offer;
 import com.foom.economy.TradePurchase.Result;
@@ -147,10 +149,7 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
         firstProduct=0;
     }
 
-    private static void panel(GuiGraphics g,int x,int y,int w,int h,int fill,int border) {
-        g.fill(x,y,x+w,y+h,fill);
-        g.renderOutline(x,y,w,h,border);
-    }
+
 
     private void label(GuiGraphics g,Component c,int x,int y,int w,int color) {
         String s=c.getString();
