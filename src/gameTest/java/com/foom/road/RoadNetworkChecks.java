@@ -22,6 +22,30 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class RoadNetworkChecks {
     @GameTest(template = "caterpillar_check")
+    public static void playerSelectsBeyondAutomaticLinks(GameTestHelper helper) {
+        var graph = new RoadNetwork();
+        var level = helper.getLevel();
+        var ids = new ArrayList<java.util.UUID>();
+        for (int i = 0; i < 7; i++) {
+            var pos = new BlockPos(i * 300, 70, 0);
+            var id = CrystalNetworkData.nodeId(level.dimension(), pos);
+            ids.add(id);
+            graph.discover(new CrystalNetworkData.Node(id, i + 1, level.dimension(), pos, null, "plains", "Берег", 0));
+        }
+        var a = ids.getFirst();
+        var player = java.util.UUID.randomUUID();
+        helper.assertTrue(graph.destinations(a).equals(ids.subList(1,7)), "Directions missing or unsorted");
+        var key = new RoadNetwork.Key(a, ids.get(6));
+        helper.assertTrue(graph.road(key) == null && graph.survey(a, ids.get(6), player, 5), "Manual link refused");
+        helper.assertTrue(!graph.survey(a, ids.get(6), java.util.UUID.randomUUID(), 7), "Foreign cancellation");
+        helper.assertTrue(graph.survey(a, ids.get(5), player, 5) && graph.road(key).paused, "Priority not switched");
+        var copy = RoadNetwork.load(graph.save(new CompoundTag(), level.registryAccess()), level.registryAccess());
+        helper.assertTrue(copy.road(key).paused && copy.survey(a, ids.get(6), player, 5)
+                && copy.survey(a, ids.get(6), player, 7) && !copy.road(key).exploring(), "Resume/cancel failed");
+        helper.succeed();
+    }
+
+    @GameTest(template = "caterpillar_check")
     public static void unpaidRoadCannotBuild(GameTestHelper helper) {
         var trip = CaravanRoadFixture.runway(helper.getLevel(), helper.absolutePos(BlockPos.ZERO).atY(137), false);
         var road = trip.road();

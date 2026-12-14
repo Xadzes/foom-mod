@@ -95,7 +95,7 @@ public final class CaravanTravel {
             var site = sites.get((first + i) % sites.size());
             Road road = site.road();
             if (!usable(road)) {
-                status = "маршрут ждёт расчистки или безопасного перехода";
+                status = road.open() ? "слишком короткий маршрут" : "дорога ещё не завершена";
                 continue;
             }
             if (data.caravans.values().stream().anyMatch(caravan -> caravan.road(roads) == road)) continue;

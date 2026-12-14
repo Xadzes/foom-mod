@@ -4,6 +4,7 @@ import com.foom.economy.FoomEconomy;
 import com.foom.road.RoadNetwork.Road;
 import java.util.Arrays;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.player.Inventory;
@@ -42,6 +43,7 @@ public final class RoadProject {
         };
     }
 
+    boolean committed() { return worker!=null || Arrays.stream(paid).anyMatch(n -> n>0); }
     boolean ready() { return required[3] > 0 && Arrays.equals(paid, required); }
     int index(Road road, int step) {
         return road.key().first().equals(origin) ? step : road.points().size() - 1 - step;
@@ -73,20 +75,31 @@ public final class RoadProject {
 
     String status(Road road) {
         if (road.open()) return "Дорога открыта";
-        if (!road.surveyed()) return road.planningStatus;
+        if (road.unavailable()) return "Маршрут недоступен";
+        if (road.paused) return "Разведка приостановлена";
+        if (!road.surveyed()) return road.exploring() ? road.running ? "Разведка" : "В очереди" : "Не обследован";
         if (!RoadConfig.PAID_CONSTRUCTION.get()) return "Стройка отключена сервером";
-        if (!pause.isEmpty()) return pause;
+        if (!pause.isEmpty()) return "Стройка приостановлена";
         if (worker != null) return "Зодчий работает";
-        return ready() ? "Всё готово" : "Сбор материалов и FM";
+        return ready() ? "Готов к строительству" : committed() ? "Ожидает материалов" : "Маршрут рассчитан";
     }
 
-    public record View(String name, int length, int[] cost, int[] deposits, String state, int percent,
+    public record View(UUID id, int x, int z, int distance, int control, String detail, String name, int length, int[] cost, int[] deposits, String state, int percent,
                        boolean active, boolean ready) {}
 
     public static View view(Road road, String name) {
+        return view(road, name, road.key().second(), BlockPos.ZERO,0,null);
+    }
+
+    public static View view(Road road,String name,UUID id,BlockPos pos,int distance,UUID viewer) {
+        if (road==null) return new View(id,pos.getX(),pos.getZ(),distance,5,"",name,0,new int[4],new int[4],"Не обследован",0,true,false);
         var p = road.project;
         int n = road.points().size();
-        return new View(name, Math.max(0, n - 1), p.required.clone(), p.paid.clone(), p.status(road),
+        boolean mine = road.surveyor==null || road.surveyor.equals(viewer);
+        int control = road.surveyed() || !mine ? 0 : road.exploring() ? 6 : road.paused ? 8 : road.unavailable() ? 9 : 5;
+        String detail = road.surveyed() ? p.pause : road.unavailable() ? road.planningStatus :
+                road.explored()>0 ? "Изучено позиций " + road.explored() : road.exploring() ? "Выбор стоянок" : "";
+        return new View(id,pos.getX(),pos.getZ(),distance,control,detail,name, Math.max(0, n - 1), p.required.clone(), p.paid.clone(), p.status(road),
                 road.open() ? 100 : Math.min(99, 100 * road.finished.cardinality() / Math.max(1, n)),
                 road.open() || p.worker != null || !road.surveyed() || !RoadConfig.PAID_CONSTRUCTION.get(), p.ready());
     }

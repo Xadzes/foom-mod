@@ -41,7 +41,25 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
     private boolean waiting;
     private final boolean master;
     private boolean building;
-    private int project;
+    private java.util.UUID project;
+    private int firstRoad;
+    private String roadQuery="";
+    private List<com.foom.road.RoadProject.View> roads=List.of(), sourceRoads=List.of();
+
+    private void updateRoads() {
+        if (sourceRoads==menu.projects()) return;
+        sourceRoads=menu.projects();
+        String needle=roadQuery.strip().toLowerCase(Locale.ROOT).replace(","," ").replaceAll(" +"," ");
+        roads=sourceRoads.stream().filter(r -> (r.name()+" "+r.x()+" "+r.z()).toLowerCase(Locale.ROOT)
+                .contains(needle)).toList();
+        if (!roads.isEmpty() && roads.stream().noneMatch(r->r.id().equals(project))) project=roads.getFirst().id();
+        firstRoad=Mth.clamp(firstRoad,0,Math.max(0,roads.size()-3));
+    }
+
+    private com.foom.road.RoadProject.View current() {
+        for (var road:roads) if (road.id().equals(project)) return road;
+        return null;
+    }
     private final ItemStack[] supplies = {new ItemStack(Items.COBBLESTONE), new ItemStack(Items.DIRT),
             new ItemStack(Items.OAK_LOG), coin};
     private static final String[] MATERIALS = {"Булыжник", "Земля", "Брёвна", "Оплата FM"};
@@ -66,8 +84,15 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
         search.setBordered(false);
         search.setHint(text("search").copy().withColor(DIM));
         search.setTextColor(TEXT);
-        search.setValue(query);
+        search.setValue(building?roadQuery:query);
         search.setResponder(value -> {
+            if (building) {
+                roadQuery=value;
+                sourceRoads=null;
+                firstRoad=0;
+                updateRoads();
+                return;
+            }
             query = value;
             receiptTicks=0;
             filter(category);
@@ -140,7 +165,8 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
     }
 
     @Override public void render(GuiGraphics g,int x,int y,float tick) {
-        buy.visible=search.visible=!building;
+        buy.visible=!building;
+        if (building) updateRoads();
         buy.active=!building && canBuy();
         super.render(g,x,y,tick);
         if (building) return;
@@ -158,7 +184,10 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
     @Override protected void renderBg(GuiGraphics g,float tick,int x,int y) {
         panel(g,leftPos,topPos,WIDTH,HEIGHT,0xff101823,0xffb3925e);
         g.renderOutline(leftPos+2,topPos+2,WIDTH-4,HEIGHT-4,0xff354657);
-        if (building) return;
+        if (building) {
+            panel(g,leftPos+145,topPos+8,95,18,WELL,search.isFocused()?accent:EDGE);
+            return;
+        }
         panel(g,leftPos+7,topPos+183,300,40,0xff182536,EDGE);
         panel(g,leftPos+145,topPos+8,95,18,WELL,search.isFocused()?accent:EDGE);
         panel(g,leftPos+244,topPos+8,63,18,0xff292633,0xff7a6146);
@@ -256,30 +285,60 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
     }
 
     private void drawProjects(GuiGraphics g, int mx, int my) {
-        g.renderItem(new ItemStack(Items.AMETHYST_SHARD),151,9);
-        label(g,Component.literal("Артель"),171,13,67,accent);
-        g.renderItem(coin,253,9);
-        label(g,Component.literal(menu.balance()+" FM"),271,13,36,GOLD);
+        g.renderItem(new ItemStack(Items.AMETHYST_SHARD),143,9);
+        g.renderItem(coin,246,9);
+        label(g,Component.literal(menu.balance()+" FM"),264,13,41,GOLD);
         g.fill(7,31,307,32,EDGE);
-        var links = menu.projects();
-        if (links.isEmpty()) {
-            g.drawCenteredString(font,"Нет соседних поселений",157,98,GOLD);
-            g.drawCenteredString(font,"Исследуйте окрестности деревни",157,116,DIM);
+        if (roads.isEmpty()) {
+            g.drawCenteredString(font,menu.projects().isEmpty()?"Нет соседних поселений":"Ничего не найдено",157,104,GOLD);
             return;
         }
-        for (int i=0;i<links.size();i++) {
-            var link=links.get(i);
-            int y=39+i*49;
-            panel(g,8,y,98,45,i==project?0xff292843:TILE,i==project?GOLD:EDGE);
-            label(g,Component.literal(link.name()),14,y+6,86,GOLD);
-            label(g,Component.literal(link.length()==0?"Разведка":link.length()+" бл.   "+link.percent()+"%"),14,y+21,86,TEXT);
-            g.fill(14,y+35,100,y+38,WELL);
-            g.fill(14,y+35,14+86*link.percent()/100,y+38,accent);
+        for (int i=0;i<3 && firstRoad+i<roads.size();i++) {
+            var r=roads.get(firstRoad+i);
+            int y=37+i*49;
+            boolean selectedRoad=r.id().equals(project);
+            panel(g,7,y,98,46,selectedRoad?0xff292843:TILE,selectedRoad?GOLD:EDGE);
+            label(g,Component.literal(r.name()),11,y+4,89,GOLD);
+            label(g,Component.literal(r.x()+"  "+r.z()),11,y+14,89,DIM);
+            label(g,Component.literal(r.distance()+" бл."+ (r.length()>0?"  "+r.percent()+"%":"")),11,y+24,89,TEXT);
+            label(g,Component.literal(r.state()),11,y+34,89,accent);
         }
-        var link=links.get(project);
-        panel(g,112,39,194,143,WELL,EDGE);
-        label(g,Component.literal(link.name()),119,46,124,GOLD);
-        label(g,Component.literal(link.percent()+" %"),267,46,34,accent);
+        if (roads.size()>3) {
+            g.fill(107,37,110,181,WELL);
+            int h=Math.max(9,432/roads.size()),top=37+(144-h)*firstRoad/(roads.size()-3);
+            g.fill(107,top,110,top+h,accent);
+        }
+        var link=current();
+        if (link==null) return;
+        panel(g,112,37,194,145,WELL,EDGE);
+        label(g,Component.literal(link.name()),119,45,116,GOLD);
+        label(g,Component.literal((link.length()>0?link.length():link.distance())+" бл."),249,45,51,TEXT);
+        panel(g,8,188,298,33,TILE,EDGE);
+        if (link.length()==0) {
+            label(g,Component.literal("X "+link.x()+"   Z "+link.z()),119,65,177,TEXT);
+            label(g,Component.literal(link.detail()),119,85,180,accent);
+            if (link.control()==6) {
+                int pulse=(int)(net.minecraft.Util.getMillis()/18%150);
+                g.fill(119,103,299,106,TILE);
+                g.fill(119+pulse,103,149+pulse,106,accent);
+            }
+            label(g,Component.literal("Стоимость будет рассчитана"),119,126,180,DIM);
+            label(g,Component.literal("после разведки"),119,139,180,DIM);
+            if (link.control()==0) {
+                label(g,Component.literal("Разведкой управляет другой игрок"),18,201,275,TEXT);
+                return;
+            }
+            boolean cancel=link.control()!=5;
+            panel(g,13,193,cancel?184:288,23,GOLD,0xffffedc6);
+            String action=link.control()==6?"Приостановить":link.control()==8?
+                    "Возобновить":"Начать разведку";
+            g.drawCenteredString(font,action,cancel?105:157,200,0xff302315);
+            if (cancel) {
+                panel(g,201,193,100,23,WELL,EDGE);
+                g.drawCenteredString(font,"Отменить",251,200,RED);
+            }
+            return;
+        }
         for (int i=0;i<4;i++) {
             int y=60+i*25;
             boolean enabled=!link.active() && !menu.pending() && link.deposits()[i]<link.cost()[i];
@@ -289,13 +348,14 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
             label(g,Component.literal(link.deposits()[i]+" / "+link.cost()[i]),206,y+7,68,enabled?GOLD:DIM);
             label(g,Component.literal(enabled?"+":"—"),285,y+7,10,accent);
         }
-        label(g,Component.literal(link.state()),119,165,180,accent);
-        panel(g,8,188,298,33,TILE,EDGE);
+        g.fill(119,167,299,171,TILE);
+        g.fill(119,167,119+180*link.percent()/100,171,accent);
         if (!link.active() && link.ready()) {
             panel(g,13,193,288,23,GOLD,0xffffedc6);
             label(g,Component.literal("Начать строительство"),98,201,133,0xff302315);
         } else {
-            String hint=link.active()?link.state():receiptTicks>0 && receipt==Result.UNAVAILABLE?
+            String hint=link.active()?(!link.detail().isEmpty()?link.detail():link.percent()==100?
+                    "Путь открыт для караванов":"Зодчий прокладывает дорогу"):receiptTicks>0 && receipt==Result.UNAVAILABLE?
                     "Нет подходящих предметов":"Нажмите на материал, чтобы внести его из рюкзака";
             label(g,Component.literal(hint),16,201,282,TEXT);
         }
@@ -336,16 +396,30 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (master && button==0 && inside(mouseX,mouseY,7,7,136,20)) {
             building = inside(mouseX,mouseY,64,7,79,20);
+            search.setValue(building?roadQuery:query);
+            search.setHint(building?Component.literal("Имя или X Z").withColor(DIM):text("search").copy().withColor(DIM));
             search.setFocused(false);
+            setFocused(null);
             receiptTicks=0;
             return true;
         }
         if (building) {
-            if (button!=0 || menu.projects().isEmpty() || menu.pending()) return true;
-            for (int i=0;i<menu.projects().size();i++) {
-                if (inside(mouseX,mouseY,8,39+i*49,98,45)) { project=i; receiptTicks=0; return true; }
+            if (inside(mouseX,mouseY,145,8,95,18)) return super.mouseClicked(mouseX,mouseY,button);
+            search.setFocused(false);
+            setFocused(null);
+            updateRoads();
+            if (button!=0 || roads.isEmpty() || menu.pending()) return true;
+            for (int i=0;i<3 && firstRoad+i<roads.size();i++) {
+                if (inside(mouseX,mouseY,7,37+i*49,98,46)) { project=roads.get(firstRoad+i).id(); receiptTicks=0; return true; }
             }
-            var link=menu.projects().get(project);
+            var link=current();
+            if (link==null) return true;
+            if (link.control()>0) {
+                boolean cancel=link.control()!=5;
+                if (inside(mouseX,mouseY,13,193,cancel?184:288,23)) menu.order(project,link.control()==6 ? 6 : 5);
+                if (cancel && inside(mouseX,mouseY,201,193,100,23)) menu.order(project,7);
+                return true;
+            }
             if (link.active()) return true;
             int action=-1;
             for (int i=0;i<4;i++) if (inside(mouseX,mouseY,117,60+i*25,184,22)
@@ -375,7 +449,10 @@ final class TradeScreen extends AbstractContainerScreen<TradeMenu> {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
-        if (building) return true;
+        if (building) {
+            firstRoad=Mth.clamp(firstRoad-(int)Math.signum(vertical),0,Math.max(0,roads.size()-3));
+            return true;
+        }
         int delta = (int) -Math.signum(vertical);
         if (inside(mouseX, mouseY, 8, TOP, 96, ROWS * LINE)) {
             firstCategory = Mth.clamp(firstCategory + delta, 0, Math.max(0, categories.size() - CATS));

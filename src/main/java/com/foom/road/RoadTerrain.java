@@ -34,7 +34,6 @@ public final class RoadTerrain {
     static final int BLOCKED = Integer.MIN_VALUE + 1;
     private static final int WIDTH_RADIUS = 2;
     private static final int MIN_CLEARANCE = 4;
-    private static final int MAX_BRIDGE_SPAN = 6;
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
             DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Foom.MOD_ID);
     static final java.util.function.Supplier<AttachmentType<BitSet>> FRESH =
@@ -92,10 +91,19 @@ public final class RoadTerrain {
         if (!level.getWorldBorder().isWithinBounds(ground) || y <= level.getMinBuildHeight()
                 || y + MIN_CLEARANCE >= level.getMaxBuildHeight()) return BLOCKED;
         BlockState floor = chunk.getBlockState(ground);
+        // Only a continuous, naturally crowned trunk in a verified untouched column.
+        if (survey && floor.is(BlockTags.LOGS) && naturalLeaves(chunk.getBlockState(ground.above()))
+                && mayPave(level, chunk, ground)) {
+            int cut = 0;
+            while (floor.is(BlockTags.LOGS) && !floor.hasBlockEntity() && cut++ < 12) {
+                ground = ground.below();
+                floor = chunk.getBlockState(ground);
+            }
+            if (!NATURAL.contains(floor.getBlock())) return BLOCKED;
+            y = ground.getY();
+        }
         if (survey && floor.is(Blocks.WATER)) {
-            if (!shallowWater(chunk, ground) || !mayPave(level, chunk, ground)) return BLOCKED;
-            int bridge = bridgeSpan(level, ground);
-            if (bridge <= BLOCKED) return bridge;
+            if (!riverColumn(chunk, ground) || !mayPave(level, chunk, ground)) return BLOCKED;
         } else if ((!floor.getFluidState().isEmpty() && !bridgeDeck(floor))
                 || floor.is(Blocks.POWDER_SNOW) || floor.is(Blocks.MAGMA_BLOCK)
                 || floor.is(Blocks.CAMPFIRE) || floor.is(Blocks.SOUL_CAMPFIRE)
@@ -106,7 +114,7 @@ public final class RoadTerrain {
         for (int dy = 1; dy <= MIN_CLEARANCE; dy++) {
             BlockPos pos = ground.above(dy);
             BlockState state = chunk.getBlockState(pos);
-            if (survey && naturalLeaves(state) && (NATURAL.contains(floor.getBlock()) || floor.is(Blocks.WATER))
+            if (survey && (naturalLeaves(state) || state.is(BlockTags.LOGS) && !state.hasBlockEntity()) && (NATURAL.contains(floor.getBlock()) || floor.is(Blocks.WATER))
                     && mayPave(level, chunk, ground)) continue;
             if (!state.getFluidState().isEmpty() || state.is(Blocks.POWDER_SNOW) || state.is(Blocks.WITHER_ROSE)
                     || state.is(Blocks.SWEET_BERRY_BUSH) || !state.getCollisionShape(chunk, pos).isEmpty()) return BLOCKED;
@@ -114,43 +122,23 @@ public final class RoadTerrain {
         return y + 1;
     }
 
-    private static boolean shallowWater(LevelChunk chunk, BlockPos pos) {
-        BlockState water = chunk.getBlockState(pos);
-        BlockState bed = chunk.getBlockState(pos.below());
-        return water.is(Blocks.WATER) && water.getFluidState().isSource() && NATURAL.contains(bed.getBlock())
-                && bed.isFaceSturdy(chunk, pos.below(), Direction.UP);
+    // Only the top source is replaced with a waterlogged deck. RoadSearch caps the continuous span.
+    private static boolean riverColumn(LevelChunk chunk, BlockPos pos) {
+        for (int depth = 0; depth <= 12; depth++) {
+            var bed = pos.below(depth);
+            var state = chunk.getBlockState(bed);
+            // Submerged plants below the deck are left untouched.
+            if (depth > 0 && (state.is(Blocks.SEAGRASS) || state.is(Blocks.TALL_SEAGRASS))) continue;
+            if (!state.is(Blocks.WATER)) return depth > 0 && (NATURAL.contains(state.getBlock()) || state.is(Blocks.CLAY))
+                    && state.isFaceSturdy(chunk, bed, Direction.UP);
+            if (!state.getFluidState().isSource()) return false;
+        }
+        return false;
     }
 
     private static boolean bridgeDeck(BlockState state) {
         return state.is(Blocks.OAK_SLAB) && state.getValue(SlabBlock.TYPE) == SlabType.TOP
                 && state.getValue(SlabBlock.WATERLOGGED);
-    }
-
-    private static int bridgeSpan(ServerLevel level, BlockPos water) {
-        boolean unknown = false;
-        for (Direction direction : new Direction[]{Direction.EAST, Direction.SOUTH}) {
-            int a = distanceToBank(level, water, direction);
-            int b = distanceToBank(level, water, direction.getOpposite());
-            if (a == BLOCKED || b == BLOCKED) continue;
-            if (a == UNKNOWN || b == UNKNOWN) unknown = true;
-            else if (a + b - 1 <= MAX_BRIDGE_SPAN) return a + b - 1;
-        }
-        return unknown ? UNKNOWN : BLOCKED;
-    }
-
-    private static int distanceToBank(ServerLevel level, BlockPos water, Direction direction) {
-        for (int step = 1; step <= MAX_BRIDGE_SPAN; step++) {
-            BlockPos pos = water.relative(direction, step);
-            LevelChunk chunk = loaded(level, pos.getX(), pos.getZ());
-            if (chunk == null) return UNKNOWN;
-            BlockState state = chunk.getBlockState(pos);
-            if (bridgeDeck(state)) continue;
-            if (shallowWater(chunk, pos) && mayPave(level, chunk, pos)) continue;
-            if (state.is(Blocks.WATER)) return BLOCKED;
-            int y = surface(level, pos.getX(), pos.getZ());
-            return y > BLOCKED && Math.abs(y - water.getY() - 1) <= 1 ? step : BLOCKED;
-        }
-        return BLOCKED;
     }
 
     private static boolean naturalLeaves(BlockState state) {
@@ -163,7 +151,7 @@ public final class RoadTerrain {
         if (chunk == null) return false;
         if (chunk.getBlockState(feet.below()).is(Blocks.WATER)) return true;
         for (int dy = 0; dy < MIN_CLEARANCE; dy++) {
-            if (naturalLeaves(chunk.getBlockState(feet.above(dy)))) return true;
+            if (naturalLeaves(chunk.getBlockState(feet.above(dy))) || chunk.getBlockState(feet.above(dy)).is(BlockTags.LOGS)) return true;
         }
         return false;
     }
@@ -272,6 +260,12 @@ public final class RoadTerrain {
                 paved = true;
             } else if (place(level, ground, material)) {
                 paved = true;
+                for (int dy = 1; dy <= 12; dy++) {
+                    var log = ground.above(dy);
+                    var state = chunk.getBlockState(log);
+                    if (!state.is(BlockTags.LOGS) || state.hasBlockEntity()) break;
+                    place(level, log, Blocks.AIR.defaultBlockState());
+                }
                 for (int dy = 1; dy <= MIN_CLEARANCE; dy++) {
                     BlockPos leaf = ground.above(dy);
                     if (naturalLeaves(chunk.getBlockState(leaf))) place(level, leaf, Blocks.AIR.defaultBlockState());

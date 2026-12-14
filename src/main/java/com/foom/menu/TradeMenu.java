@@ -41,7 +41,7 @@ public final class TradeMenu extends AbstractContainerMenu {
     private List<Offer> displayed = List.of();
     private UUID settlement;
     private net.minecraft.core.BlockPos workshop;
-    private List<RoadNetwork.Road> links = List.of();
+    private List<UUID> links = List.of();
     private List<RoadProject.View> projects = List.of();
     private long nextUpdate;
     private int sequence;
@@ -128,12 +128,13 @@ public final class TradeMenu extends AbstractContainerMenu {
             var graph = RoadNetwork.get(player.serverLevel());
             if (settlement == null) settlement = graph.nearbySettlements(workshop, 112).stream().findFirst().orElse(null);
             if (settlement == null) return;
-            // Connections are append-only, so existing request indices remain stable.
-            if (links.size() < 3) links = graph.connections(settlement);
-            var data = CrystalNetworkData.get(player.serverLevel());
-            TradeNetwork.projects(player, session, links.stream().map(road -> {
-                var node = data.node(road.key().other(settlement));
-                return RoadProject.view(road, node == null ? "Поселение" : node.name());
+            links=graph.destinations(settlement);
+            var data=CrystalNetworkData.get(player.serverLevel());
+            TradeNetwork.projects(player, session, links.stream().map(id -> {
+                var node=data.node(id);
+                var road=graph.road(new RoadNetwork.Key(settlement,id));
+                return RoadProject.view(road,node==null?"Поселение":node.name(),id,graph.position(id),
+                        graph.distance(settlement,id),player.getUUID());
             }).toList());
         }
     }
@@ -153,12 +154,20 @@ public final class TradeMenu extends AbstractContainerMenu {
         lastPurchaseTick = tick;
         Result result;
         if (id.getNamespace().equals("foom_roads")) {
-            if (shop != Shop.MASTER || settlement == null || !id.getPath().matches("[0-2]/[0-4]"))
+            if (shop!=Shop.MASTER || settlement==null || !id.getPath().matches("[0-9a-f-]{36}/[0-7]"))
                 return Result.UNAVAILABLE;
-            int link = id.getPath().charAt(0) - '0';
-            int action = id.getPath().charAt(2) - '0';
-            if (link >= links.size() || !RoadNetwork.get(player.serverLevel())
-                    .order(settlement, links.get(link), inventory, action, workshop)) return Result.UNAVAILABLE;
+            UUID dest;
+            try { dest=UUID.fromString(id.getPath().substring(0,36)); }
+            catch (IllegalArgumentException ex) { return Result.UNAVAILABLE; }
+            int action=id.getPath().charAt(37)-'0';
+            var graph=RoadNetwork.get(player.serverLevel());
+            if (!links.contains(dest) || !graph.destinations(settlement).contains(dest)) return Result.UNAVAILABLE;
+            var key=new RoadNetwork.Key(settlement,dest);
+            if (action>=5) {
+                if (!graph.survey(settlement,dest,player.getUUID(),action)) return Result.UNAVAILABLE;
+                com.foom.road.RoadConstruction.schedule(player.serverLevel(),graph.road(key));
+            } else if (graph.road(key)==null || !graph.order(settlement,graph.road(key),inventory,action,workshop))
+                return Result.UNAVAILABLE;
             nextUpdate = 0;
             result = Result.SUCCESS;
         } else if (stock != null) {
@@ -193,7 +202,7 @@ public final class TradeMenu extends AbstractContainerMenu {
         if (access == null && session.equals(id)) projects = List.copyOf(views);
     }
 
-    public void order(int index, int action) {
+    public void order(UUID index, int action) {
         request(ResourceLocation.fromNamespaceAndPath("foom_roads", index + "/" + action));
     }
 

@@ -10,17 +10,23 @@
 
 | Minecraft Java | NeoForge | Java | Development version |
 | --- | --- | --- | --- |
-| 1.21.1 | 21.1.266 | 21 | 0.9.475-ROADBUILDERS |
+| 1.21.1 | 21.1.266 | 21 | 0.9.476-ROADFIX |
 
 > Work in progress / Активная разработка. The current version is a pre-1.0 development build, not a finished release.
 
-## 0.9.475-ROADBUILDERS · Зодчий
+## 0.9.476-ROADFIX · Разведка и строительство
 
-Откройте **Строительство** у мастера фуумов рядом с поселением. Для обследования пути исследуйте территорию до соседнего поселения. Выберите проект и нажимайте строки материалов. Каждый взнос забирает из основного инвентаря не больше остатка по смете. Подходят булыжник, земля, брёвна и FM. Смета общая для обеих деревень.
+Исправлены загрузка предложений мастера и терминала при создании мира и проверка mixin при сборке JAR. Команда `/foom status` показывает очередь разведки, состояние дорог, торговлю и последние попытки появления NPC.
 
-Когда заказ оплачен, нажмите **Начать строительство**. Зодчий выходит рядом с мастерской. Если свободного ровного подхода нет, он начинает со стоянки на окраине. Координаты появятся в чате. Сопровождайте его, чтобы чанки оставались активными. Если работа остановилась, причина и координаты видны в меню и через `/foom status`. После устранения препятствия работа продолжится автоматически. Укладка требует `paidConstruction=true` и `mobGriefing=true`. Регулярные караваны доступны после проверки пути. Обычные контракты можно выполнять и до открытия дороги.
+**Ограничение длинных маршрутов.** Радиус выбора 3000 блоков не гарантирует проходимый путь. В холмистой саванне для связей 584, 1084 и 2084 блока расчёт не завершился за 90 секунд на каждую. Разведка бесплатна, смета появляется только после найденного пути. [Замеры и условия проверки](docs/ROADFIX.md).
 
-**Roadbuilders.** At a settlement's Foom Master, choose Construction, select a surveyed neighbour and contribute cobblestone, dirt, logs and FM in batches. Start the funded project and accompany the giant earth foom from the local road stop. Work pauses outside ticking chunks or at unsafe terrain. Only finished, checked routes admit regular caravans.
+Откройте **Строительство** у мастера фуумов рядом с поселением. В списке доступны все зарегистрированные соседи в радиусе `maximumLinkDistance` (по умолчанию 3000 блоков). Ближайшие идут первыми. Прокручивайте список колесом, ищите по имени или координатам X Z. Выберите деревню и нажмите **Начать разведку**. Она бесплатна. Новый заказ ставит вашу предыдущую разведку на паузу. Её можно продолжить или отменить до получения сметы. Если безопасного пути нет, мастер покажет причину.
+
+После разведки откроется смета. Выберите проект и нажимайте строки материалов. Каждый взнос забирает из основного инвентаря не больше остатка по смете. Подходят булыжник, земля, брёвна и FM. Смета общая для обеих деревень.
+
+Когда заказ оплачен, нажмите **Начать строительство**. Зодчий выходит рядом с мастерской. Если свободного ровного подхода нет, он начинает со стоянки на окраине. Координаты появятся в чате. Пока в Верхнем мире есть игрок, разведчик и Зодчий временно загружают только участки рядом с работами. Сопровождение не требуется. Если работа остановилась, причина и координаты видны в меню и через `/foom status`. После устранения препятствия работа продолжится автоматически. Укладка требует `paidConstruction=true` и `mobGriefing=true`. Регулярные караваны доступны после проверки пути. Обычные контракты можно выполнять и до открытия дороги.
+
+**Roadbuilders.** At a settlement's Foom Master, choose Construction, scroll or search for a registered neighbour, request a free survey and contribute cobblestone, dirt, logs and FM in batches. Start the funded project to dispatch the giant earth foom. Survey and construction use temporary chunk tickets and pause when the Overworld is empty. Unsafe terrain stops work. Only finished, checked routes admit regular caravans.
 
 ## О проекте
 
@@ -90,7 +96,7 @@ The current registered natural cluster families include Ether, Fire, Water, Eart
 
 ## Roadmap
 
-Historical milestones and development plans. The current build is 0.9.475-ROADBUILDERS.
+Historical milestones and development plans. The current build is 0.9.476-ROADFIX.
 
 | Milestone | Scope |
 | --- | --- |

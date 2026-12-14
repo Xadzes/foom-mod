@@ -23,7 +23,26 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 @EventBusSubscriber(modid = Foom.MOD_ID)
 public final class RoadConstruction {
-    private static final int RETRY_DELAY = 1200;
+    private final RoadTickets surveyTickets=new RoadTickets(1,4);
+    private final RoadTickets buildTickets=new RoadTickets(2,2);
+    private final ArrayDeque<Road> surveys=new ArrayDeque<>();
+    private int quantum;
+    private int builderTicks;
+
+    public static int loadedChunks(ServerLevel level) {
+        var scheduler=LEVELS.get(level);
+        if (scheduler == null) return 0;
+        var chunks = new java.util.HashSet<Long>();
+        scheduler.surveyTickets.collect(level, chunks);
+        scheduler.buildTickets.collect(level, chunks);
+        return chunks.size();
+    }
+
+    public static void schedule(ServerLevel level, Road road) {
+        var scheduler=LEVELS.computeIfAbsent(level,key->new RoadConstruction(RoadNetwork.get(level)));
+        if (road.exploring() && !scheduler.surveys.contains(road)) scheduler.surveys.add(road);
+        if (road.project.worker!=null && !road.open() && !scheduler.work.contains(road)) scheduler.work.add(road);
+    }
     private static final Map<ServerLevel, RoadConstruction> LEVELS = new WeakHashMap<>();
 
     private final ArrayDeque<Road> work = new ArrayDeque<>();
@@ -33,15 +52,22 @@ public final class RoadConstruction {
 
     @SubscribeEvent
     public static void onLevelTick(LevelTickEvent.Post event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || !level.dimension().equals(Level.OVERWORLD)
-                || level.players().isEmpty()) return;
+        if (!(event.getLevel() instanceof ServerLevel level) || !level.dimension().equals(Level.OVERWORLD)) return;
+        if (level.players().isEmpty()) {
+            var scheduler=LEVELS.get(level);
+            if (scheduler!=null) scheduler.release(level);
+            return;
+        }
         RoadNetwork network = RoadNetwork.get(level);
         LEVELS.computeIfAbsent(level, key -> new RoadConstruction(network)).tick(level, network);
     }
 
     @SubscribeEvent
     public static void onUnload(LevelEvent.Unload event) {
-        if (event.getLevel() instanceof ServerLevel level) LEVELS.remove(level);
+        if (event.getLevel() instanceof ServerLevel level) {
+            var scheduler=LEVELS.remove(level);
+            if (scheduler!=null) scheduler.release(level);
+        }
     }
 
     @SubscribeEvent
@@ -64,8 +90,16 @@ public final class RoadConstruction {
         player.sendSystemMessage(Component.literal("Зодчий завершил дорогу" + destination + ". Торговый путь открыт!"));
     }
 
+    private void release(ServerLevel level) {
+        surveyTickets.clear(level);
+        buildTickets.clear(level);
+    }
+
     private RoadConstruction(RoadNetwork network) {
-        for (Road road : network.roads.values()) if (road.needsWork()) work.add(road);
+        for (Road road : network.roads.values()) {
+            if (road.exploring()) surveys.add(road);
+            if (road.project.worker!=null && !road.open()) work.add(road);
+        }
     }
 
     private void tick(ServerLevel level, RoadNetwork network) {
@@ -83,57 +117,79 @@ public final class RoadConstruction {
         if (!discovered.isEmpty()) {
             var node = discovered.remove();
             network.discover(node);
-            work.addAll(network.connections(node.id()));
         }
-        // Choose at most one expensive work item and skip a bounded number of deferred ones.
-        for (int probes = Math.min(work.size(), 8); probes > 0; probes--) {
-            Road road = work.remove();
-            if (!road.needsWork()) continue;
-            work.add(road);
-            if (now < road.retryAt) continue;
-            if (road.points().isEmpty()) {
-                if (!plan(level, network, road, now)) continue;
-            } else if (road.project.worker != null) {
-                build(level, network, road);
-            } else {
-                continue;
+        // One survey and one worker per tick. Time slices let a player retain a warm window.
+        if (!surveys.isEmpty()) {
+            Road road=surveys.peek();
+            surveyTickets.select(level,road);
+            if (road.exploring()) {
+                road.running=true;
+                plan(level,network,road);
             }
-            break;
+            if (!road.exploring() || ++quantum>=200 && surveys.size()>1) {
+                surveys.remove();
+                if (road.exploring()) surveys.addLast(road);
+                surveyTickets.clear(level);
+                quantum=0;
+            }
+        }
+        if (!work.isEmpty()) {
+            Road road=work.peek();
+            buildTickets.select(level,road);
+            if (!road.open() && now>=road.retryAt) {
+                road.waitingForChunks = false;
+                var p=road.project;
+                var target=road.points().get(p.index(road,Math.min(road.finished.cardinality(),road.points().size()-1)));
+                buildTickets.request(level,BlockPos.containing(p.position));
+                buildTickets.request(level,target);
+                build(level,network,road);
+            }
+            if (road.open() || ++builderTicks>=200 && work.size()>1 || !road.project.pause.isEmpty()
+                    && !road.waitingForChunks) {
+                work.remove();
+                if (!road.open()) work.addLast(road);
+                buildTickets.clear(level);
+                builderTicks=0;
+            }
         }
     }
 
-    private boolean plan(ServerLevel level, RoadNetwork network, Road road, long now) {
-        if (road.search == null) {
-            BlockPos a = network.position(road.key().first());
-            BlockPos b = network.position(road.key().second());
-            if (road.savedSearch == null && RoadTerrain.loaded(level, a.getX(), a.getZ()) == null
-                    && RoadTerrain.loaded(level, b.getX(), b.getZ()) == null) return false;
-            road.search = road.savedSearch == null
-                    ? new RoadSearch(level, a, b, network.hub(road.key().first()), network.hub(road.key().second()),
-                            road.failedSurveys % 3)
-                    : RoadSearch.load(level, a, b, road.savedSearch);
-            road.savedSearch = null;
-        }
-        var points = road.search.advance();
-        road.planningStatus = road.search.status();
-        network.setDirty();
-        if (!points.isEmpty()) {
-            if (!network.setRoute(road, points)) {
-                road.planningStatus = "изменилась общая стоянка";
-                road.retryAt = now + 40;
-            } else {
-                road.preparation.or(road.search.preparation());
-                road.project.quote(road, road.search.bridges());
-                road.failedSurveys = 0;
+    private void plan(ServerLevel level, RoadNetwork network, Road road) {
+        var a=network.position(road.key().first());
+        var b=network.position(road.key().second());
+        try {
+            if (road.search==null) {
+                road.search=road.savedSearch==null
+                        ? new RoadSearch(level,a,b,network.hub(road.key().first()),network.hub(road.key().second()))
+                        : RoadSearch.load(level,a,b,road.savedSearch);
+                road.savedSearch=null;
             }
-            road.search = null;
-        } else if (road.search.failed()) {
-            road.search = null;
-            road.retryAt = now + RETRY_DELAY * (1L << Math.min(4, road.failedSurveys++));
-        } else if (road.search.waiting()) {
-            road.retryAt = now + 20;
+            var points=road.search.advance(surveyTickets);
+            road.planningStatus=road.search.status();
+            if (road.search.expanded()!=road.lastExpanded) road.idleTicks=0;
+            else road.idleTicks++;
+            road.lastExpanded=road.search.expanded();
+            if (!points.isEmpty()) {
+                if (network.setRoute(road,points)) {
+                    road.preparation.or(road.search.preparation());
+                    road.project.quote(road,road.search.bridges());
+                } else {
+                    road.planningStatus="Стоянка изменилась, повторите разведку";
+                    road.failedSurveys=1;
+                }
+                road.search=null;
+            } else if (road.search.failed() || road.idleTicks>1200) {
+                if (!road.search.failed()) road.planningStatus="Превышено время загрузки участка";
+                road.failedSurveys=1;
+                road.search=null;
+            }
+        } catch (RuntimeException failure) {
+            com.mojang.logging.LogUtils.getLogger().error("Road survey failed {}",road.key(),failure);
+            road.failedSurveys=1;
+            road.planningStatus="Ошибка разведки";
+            road.search=null;
         }
-        return true;
+        network.setDirty();
     }
 
     private static void waitFor(ServerLevel level, RoadNetwork network, Road road, String reason) {
@@ -158,6 +214,7 @@ public final class RoadConstruction {
         BlockPos current = BlockPos.containing(p.position);
         if (!level.isPositionEntityTicking(current) || !level.isPositionEntityTicking(target)
                 || !level.hasChunksAt(target.offset(-2, 0, -2), target.offset(2, 0, 2))) {
+            road.waitingForChunks = true;
             waitFor(level, network, road, "Ожидание чанков " + target.toShortString());
             return;
         }

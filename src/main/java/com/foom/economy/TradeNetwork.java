@@ -23,7 +23,7 @@ public final class TradeNetwork {
     private TradeNetwork() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("0.8.8");
+        var registrar = event.registrar("0.9.476");
         registrar.playToServer(Purchase.TYPE, Purchase.CODEC, (message, context) -> {
             if (context.player() instanceof ServerPlayer player && player.containerMenu instanceof TradeMenu menu
                     && menu.session().equals(message.session())) {
@@ -53,7 +53,8 @@ public final class TradeNetwork {
     }
 
     public static void projects(ServerPlayer player, UUID session, List<View> views) {
-        if (player.connection != null && player.connection.hasChannel(Projects.TYPE))
+        if (player.connection != null && player.connection.isAcceptingMessages()
+                && player.connection.hasChannel(Projects.TYPE))
             PacketDistributor.sendToPlayer(player, new Projects(session, views));
     }
 
@@ -64,6 +65,12 @@ public final class TradeNetwork {
                     buf.writeUUID(message.session);
                     buf.writeVarInt(message.views.size());
                     for (var v : message.views) {
+                        buf.writeUUID(v.id());
+                        buf.writeInt(v.x());
+                        buf.writeInt(v.z());
+                        buf.writeVarInt(v.distance());
+                        buf.writeVarInt(v.control());
+                        buf.writeUtf(v.detail());
                         buf.writeUtf(v.name());
                         buf.writeVarInt(v.length());
                         for (int n : v.cost()) buf.writeVarInt(n);
@@ -76,15 +83,18 @@ public final class TradeNetwork {
                 }, buf -> {
                     UUID session = buf.readUUID();
                     int count = buf.readVarInt();
-                    if (count < 0 || count > 3) throw new IllegalArgumentException("Invalid road count");
+                    if (count < 0 || count > 8192) throw new IllegalArgumentException("Invalid road count");
                     var views = new ArrayList<View>();
                     for (int i = 0; i < count; i++) {
+                        var id=buf.readUUID();
+                        int x=buf.readInt(),z=buf.readInt(),distance=buf.readVarInt(),control=buf.readVarInt();
+                        String detail=buf.readUtf();
                         String name = buf.readUtf();
                         int length = buf.readVarInt();
                         int[] cost = new int[4], paid = new int[4];
                         for (int j = 0; j < 4; j++) cost[j] = buf.readVarInt();
                         for (int j = 0; j < 4; j++) paid[j] = buf.readVarInt();
-                        views.add(new View(name, length, cost, paid, buf.readUtf(), buf.readVarInt(),
+                        views.add(new View(id,x,z,distance,control,detail,name, length, cost, paid, buf.readUtf(), buf.readVarInt(),
                                 buf.readBoolean(), buf.readBoolean()));
                     }
                     return new Projects(session, views);

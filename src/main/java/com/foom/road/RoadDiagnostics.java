@@ -31,20 +31,25 @@ public final class RoadDiagnostics {
         var crystal = CrystalNetworkData.get(level);
         long registered = crystal.nodes().stream().filter(node -> node.dimension().equals(level.dimension())).count();
         long surveyed = roads.roads.values().stream().filter(RoadNetwork.Road::surveyed).count();
-        long unfinished = roads.roads.values().stream().filter(RoadNetwork.Road::needsWork).count();
-        long finished = roads.roads.values().stream().mapToLong(road -> road.finished.cardinality()).sum();
-        long surfaced = roads.roads.values().stream().mapToLong(road -> road.surfaced.cardinality()).sum();
-        long total = roads.roads.values().stream().mapToLong(road -> road.points().size()).sum();
-        line(source, "Поселения: " + registered + " (в дорожной сети " + roads.settlementCount()
-                + "), связи: " + roads.roads.size() + ", рассчитано: " + surveyed + ", ожидают расчёта: "
-                + (roads.roads.size() - surveyed) + ", ожидают работ: " + (unfinished - roads.roads.size() + surveyed));
+        var links = roads.roads.values();
+        long active = links.stream().filter(r -> r.exploring() && r.running).count();
+        long queued = links.stream().filter(r -> r.exploring() && !r.running).count();
+        long paid = links.stream().filter(r -> r.project.ready()).count();
+        long completed = links.stream().filter(RoadNetwork.Road::open).count();
+        long finished = links.stream().mapToLong(r -> r.finished.cardinality()).sum();
+        long surfaced = links.stream().mapToLong(r -> r.surfaced.cardinality()).sum();
+        long total = links.stream().mapToLong(r -> r.points().size()).sum();
+        line(source, "Поселения " + registered + ", связей " + links.size() + ", разведка " + active
+                + ", в очереди " + queued + ", рассчитано " + surveyed);
+        line(source, "Оплачено " + paid + ", завершено " + completed
+                + ", чанков в окнах работ " + RoadConstruction.loadedChunks(level));
         line(source, "Покрытие: обработано " + finished + "/" + total + " точек, уложено в " + surfaced
                 + ". Дальность связей: " + RoadConfig.LINK_DISTANCE.get() + " блоков. Заказы: "
                 + (RoadConfig.PAID_CONSTRUCTION.get() ? "вкл." : "выкл."));
         line(source, CaravanTravel.diagnostics(level));
         line(source, BanditRaids.diagnostics(level));
-        line(source, "Предложения: мастер " + TradeCatalog.offers(source.getServer(), TradeCatalog.Shop.MASTER).size()
-                + ", терминал " + TradeCatalog.offers(source.getServer(), TradeCatalog.Shop.MARKET).size());
+        line(source, "Мастер — " + TradeCatalog.diagnostics(source.getServer(), TradeCatalog.Shop.MASTER));
+        line(source, "Терминал — " + TradeCatalog.diagnostics(source.getServer(), TradeCatalog.Shop.MARKET));
 
         if (roads.roads.isEmpty()) return 1;
         int pages = (roads.roads.size() - 1) / PAGE_SIZE + 1;
@@ -54,15 +59,13 @@ public final class RoadDiagnostics {
             var start = roads.position(road.key().first());
             var end = roads.position(road.key().second());
             long distance = Math.round(Math.sqrt(RoadNetwork.horizontalDistance(start, end)));
-            String state = road.planningStatus;
-            if (road.surveyed()) {
-                state = road.finished.cardinality() + "/" + road.points().size()
-                        + ", покрытие в " + road.surfaced.cardinality() + " точках";
-                if (!road.navigable()) state += ", подготовка прохода в " + road.preparation.cardinality() + " точках";
-                state += " • " + road.project.status(road);
-            }
-            line(source, "[" + start.getX() + ", " + start.getZ() + "] → [" + end.getX() + ", " + end.getZ()
-                    + "]  " + distance + " бл. — " + state);
+            var a = crystal.node(road.key().first());
+            var b = crystal.node(road.key().second());
+            var view = RoadProject.view(road, "");
+            line(source, (a == null ? "?" : a.name()) + " [" + start.getX() + ", " + start.getZ() + "] → "
+                    + (b == null ? "?" : b.name()) + " [" + end.getX() + ", " + end.getZ() + "] "
+                    + distance + " бл. — " + view.state() + " " + view.detail()
+                    + (road.surveyed() ? " " + view.percent() + "%" : ""));
         });
         return 1;
     }

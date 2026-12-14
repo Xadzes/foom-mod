@@ -38,9 +38,20 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.common.util.FakePlayer;
 
-@GameTestHolder(Foom.MOD_ID)
+@GameTestHolder("foom_roads")
 @PrefixGameTestTemplate(false)
 public final class TradeChecks {
+    @GameTest(template = "caterpillar_check")
+    public static void bothCatalogsArePresentWithoutManualReload(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        for (var shop : TradeCatalog.Shop.values()) {
+            var offers = TradeCatalog.offers(server, shop);
+            helper.assertTrue(!offers.isEmpty() && offers.values().stream().allMatch(o -> o.price() > 0
+                    && !o.result().isEmpty()), shop + " " + TradeCatalog.diagnostics(server, shop));
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = "caterpillar_check")
     public static void oldMasterOpensCoinShopAndRejectsDuplicateOrClosedRequests(GameTestHelper helper) {
         var level = helper.getLevel();

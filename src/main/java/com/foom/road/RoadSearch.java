@@ -16,7 +16,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 
-/** Bounded A* over terrain already visible to the server. Missing chunks are revisited without tickets. */
+/** Bounded A* over resident terrain. Ordered surveys move a ticket window with the frontier. */
 final class RoadSearch {
     private static final int MAX_EXPANDED = 65_536;
     private static final int EXPANSIONS_PER_STEP = 16;
@@ -31,6 +31,38 @@ final class RoadSearch {
     private final BlockPos to;
     private final int variant;
     private final Map<Long, Integer> surface = new HashMap<>();
+    // Each tile includes the two-block halo needed by a step and the 3x3 clearance tests.
+    // The cache is disposable. Only the search graph and frontier need persistence.
+    private final java.util.Set<Long> prepared = new java.util.HashSet<>();
+    private final java.util.Set<Long> wet = new java.util.HashSet<>();
+    private final Map<Long, Integer> tiles = new HashMap<>();
+
+    void dropSamples() {
+        tiles.clear();
+        surface.clear();
+        wet.clear();
+        prepared.clear();
+    }
+
+    private boolean sampled(BlockPos pos) {
+        return tiles.getOrDefault(ChunkPos.asLong(pos), 0) == 400;
+    }
+
+    private boolean sampleTile(BlockPos pos, RoadTickets tickets) {
+        if (sampled(pos)) return true;
+        var chunk = new ChunkPos(pos);
+        if (!tickets.request(level, chunk.getMiddleBlockPosition(0))) return false;
+        int offset = tiles.getOrDefault(chunk.toLong(), 0);
+        int limit = Math.min(400, offset + 100);
+        for (; offset < limit; offset++) {
+            int x = chunk.getMinBlockX() - 2 + offset % 20;
+            int z = chunk.getMinBlockZ() - 2 + offset / 20;
+            if (height(x, z) == RoadTerrain.UNKNOWN) break;
+        }
+        tiles.put(chunk.toLong(), offset);
+        return offset == 400;
+    }
+
     private final Map<Long, Step> best = new HashMap<>();
     private final PriorityQueue<Step> open = new PriorityQueue<>(Comparator.comparingInt(Step::priority)
             .thenComparingInt(step -> -step.cost()).thenComparingLong(step -> column(step.pos())));
@@ -42,7 +74,65 @@ final class RoadSearch {
     private long retryFrontier;
     private String failure;
     private final boolean reversed;
+    private boolean managed;
+    private final java.util.Set<Long> closed = new java.util.HashSet<>();
+    private int startProbe, endProbe;
     private int bridges;
+
+    // A flat 3x3 patch can be an isolated ledge. Reject small pockets at either end
+    // before committing thousands of steps to an unreachable goal. The probe stays
+    // within the loaded 17x17 window, including clearance around its perimeter.
+    private boolean hasApproach(int x, int y, int z) {
+        var seen = new BitSet(225);
+        var queue = new ArrayDeque<BlockPos>();
+        queue.add(new BlockPos(x,y,z));
+        seen.set(112);
+        while (!queue.isEmpty() && seen.cardinality() < 80) {
+            var point = queue.removeFirst();
+            for (var dir : Direction.Plane.HORIZONTAL) {
+                var next = point.relative(dir);
+                int dx = next.getX() - x, dz = next.getZ() - z;
+                if (Math.abs(dx) > 7 || Math.abs(dz) > 7) continue;
+                int index = (dz+7)*15+dx+7;
+                if (seen.get(index)) continue;
+                int h = corridor(next.getX(),next.getZ());
+                if (h <= RoadTerrain.BLOCKED || Math.abs(h - point.getY()) > 1) continue;
+                seen.set(index);
+                queue.add(next.atY(h));
+            }
+        }
+        return seen.cardinality() >= 80;
+    }
+
+    // Resolve each outskirts candidate with its own local window, then follow the cheapest open step.
+    List<BlockPos> advance(RoadTickets tickets) {
+        managed=true;
+        if (start==null || end==null) {
+            boolean first=start==null;
+            int probe=first ? startProbe : endProbe;
+            if (probe>=OUTSKIRTS.length*SIDE_STEPS.length) {
+                failure="Нет безопасной стоянки";
+                return List.of();
+            }
+            var a=first?from:to;
+            var b=first?to:from;
+            double length=Math.max(1,Math.sqrt(RoadNetwork.horizontalDistance(a,b)));
+            int forward=Math.min(OUTSKIRTS[probe/SIDE_STEPS.length],(int)length/3);
+            int side=SIDE_STEPS[probe%SIDE_STEPS.length];
+            int x=a.getX()+(int)Math.round((forward*(b.getX()-a.getX())-side*(b.getZ()-a.getZ()))/length);
+            int z=a.getZ()+(int)Math.round((forward*(b.getZ()-a.getZ())+side*(b.getX()-a.getX()))/length);
+            if (!tickets.request(level,new BlockPos(x,0,z))) return List.of();
+            int y=corridor(x,z);
+            if (first) startProbe++; else endProbe++;
+            if (y>RoadTerrain.BLOCKED && hasApproach(x,y,z) && !level.getBlockState(new BlockPos(x,y-1,z)).is(net.minecraft.world.level.block.Blocks.WATER)) {
+                if (first) start=new BlockPos(x,y,z); else end=new BlockPos(x,y,z);
+            }
+            return List.of();
+        }
+        BlockPos focus=open.isEmpty()?start:open.peek().pos();
+        if (!sampleTile(focus, tickets)) return List.of();
+        return advance();
+    }
     int bridges() { return bridges; }
     private BitSet preparation = new BitSet();
 
@@ -105,6 +195,7 @@ final class RoadSearch {
         int limit = waitingForBetterFrontier() ? 1 : EXPANSIONS_PER_STEP;
         for (int budget = 0; budget < limit && !open.isEmpty(); budget++) {
             if (budget > 0 && waitingForBetterFrontier()) break;
+            if (managed && !sampled(open.peek().pos())) break;
             Step step = open.remove();
             if (best.get(column(step.pos())) != step) continue;
             if (step.pos().equals(end)) return unwind(step);
@@ -127,6 +218,10 @@ final class RoadSearch {
                 add(next.atY(height), step, step.cost() + 10 + 7 * climb + turn);
             }
             if (missing != 0) defer(new Frontier(step, missing));
+            else if (managed) closed.add(column(step.pos()));
+        }
+        if (managed && open.isEmpty() && !frontier.isEmpty()) {
+            failure="Недоступная граница участка";
         }
         if (open.isEmpty() && frontier.isEmpty()) {
             if (end != null) failure = "нет проходимого коридора";
@@ -167,13 +262,20 @@ final class RoadSearch {
 
     private void add(BlockPos pos, Step previous, int cost) {
         long column = column(pos);
+        if (closed.contains(column)) return;
         Step previousBest = best.get(column);
         if (previousBest != null && cost >= previousBest.cost()) return;
         BlockPos goal = end == null ? to : end;
         int remaining = Math.abs(pos.getX() - goal.getX()) + Math.abs(pos.getZ() - goal.getZ());
         int preference = variant == 1 ? 16 : variant == 2 ? 24 : 20;
-        Step step = new Step(pos, previous, cost, cost + preference * remaining, RoadTerrain.needsPreparation(level, pos),
-                level.getBlockState(pos.below()).is(net.minecraft.world.level.block.Blocks.WATER));
+        boolean water = wet.contains(column);
+        if (water) {
+            int span = 1;
+            for (Step back = previous; back != null && back.water(); back = back.previous()) {
+                if (++span > 48) return;
+            }
+        }
+        Step step = new Step(pos, previous, cost, cost + preference * remaining, prepared.contains(column), water);
         best.put(column, step);
         open.add(step);
     }
@@ -205,7 +307,7 @@ final class RoadSearch {
     }
 
     private int corridor(int x, int z) {
-        if (!loadedCorridor(x, z)) return RoadTerrain.UNKNOWN;
+        if (!managed && !loadedCorridor(x, z)) return RoadTerrain.UNKNOWN;
         int center = height(x, z);
         if (center <= RoadTerrain.BLOCKED) return center;
         for (int dx = -1; dx <= 1; dx++) {
@@ -231,6 +333,11 @@ final class RoadSearch {
         if (cached != null) return cached;
         int height = RoadTerrain.surveySurface(level, x, z);
         if (height != RoadTerrain.UNKNOWN) surface.put(key, height);
+        if (height > RoadTerrain.BLOCKED) {
+            var pos = new BlockPos(x, height, z);
+            if (RoadTerrain.needsPreparation(level, pos)) prepared.add(key);
+            if (level.getBlockState(pos.below()).is(net.minecraft.world.level.block.Blocks.WATER)) wet.add(key);
+        }
         return height;
     }
 
@@ -264,6 +371,8 @@ final class RoadSearch {
         if (start != null) tag.putLong("Start", start.asLong());
         if (end != null) tag.putLong("End", end.asLong());
         tag.putInt("Expanded", expanded);
+        tag.putInt("StartProbe",startProbe);
+        tag.putInt("EndProbe",endProbe);
         var ids = new IdentityHashMap<Step, Integer>();
         var nodes = new ArrayList<Step>();
         for (Step root : best.values()) {
@@ -282,7 +391,7 @@ final class RoadSearch {
             links[i * 4] = step.previous() == null ? -1 : ids.get(step.previous());
             links[i * 4 + 1] = step.cost();
             links[i * 4 + 2] = step.priority();
-            links[i * 4 + 3] = (best.get(column(step.pos())) == step ? 1 : 0) | (step.needsPreparation() ? 2 : 0) | (step.water() ? 4 : 0);
+            links[i * 4 + 3] = (best.get(column(step.pos())) == step ? 1 : 0) | (step.needsPreparation() ? 2 : 0) | (step.water() ? 4 : 0) | (closed.contains(column(step.pos())) ? 8 : 0);
         }
         tag.putLongArray("Positions", positions);
         tag.putIntArray("Links", links);
@@ -306,6 +415,8 @@ final class RoadSearch {
         var search = new RoadSearch(level, from, to, reversed ? end : start, reversed ? start : end,
                 tag.getInt("Variant"), reversed);
         search.expanded = tag.getInt("Expanded");
+        search.startProbe=tag.getInt("StartProbe");
+        search.endProbe=tag.getInt("EndProbe");
         long[] positions = tag.getLongArray("Positions");
         int[] links = tag.getIntArray("Links");
         var nodes = new ArrayList<Step>(positions.length);
@@ -314,6 +425,7 @@ final class RoadSearch {
             Step step = new Step(BlockPos.of(positions[i]), parent == -1 ? null : nodes.get(parent),
                     links[i * 4 + 1], links[i * 4 + 2], (links[i * 4 + 3] & 2) != 0, (links[i * 4 + 3] & 4) != 0);
             nodes.add(step);
+            if ((links[i * 4 + 3] & 8) != 0) search.closed.add(column(step.pos()));
             if ((links[i * 4 + 3] & 1) != 0) search.best.put(column(step.pos()), step);
         }
         for (int id : tag.getIntArray("Open")) search.open.add(nodes.get(id));

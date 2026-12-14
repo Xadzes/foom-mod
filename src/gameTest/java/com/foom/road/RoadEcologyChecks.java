@@ -85,9 +85,15 @@ public final class RoadEcologyChecks {
         void pauseAtUnloadedFrontier() {
             var road = network.road(key);
             helper.assertTrue(road != null, "Road construction did not register the discovered settlements");
-            helper.assertTrue(road.search != null && road.search.expanded() > 25 && road.search.waiting()
-                            && !road.surveyed() && RoadTerrain.loaded(level, to.getX(), to.getZ()) == null,
-                    "Survey did not pause at unseen terrain: " + road.planningStatus);
+            if (road.surveyor == null) {
+                helper.assertTrue(road.search == null, "Discovery started automatic survey");
+                network.survey(key.first(), key.second(), player.getUUID(), 5);
+                RoadConstruction.schedule(level, road);
+            }
+            helper.assertTrue(road.search != null && road.search.expanded() > 25 && !road.surveyed(),
+                    "Order never reached the frontier " + road.planningStatus);
+            helper.assertTrue(network.survey(key.first(), key.second(), player.getUUID(), 6), "Cannot pause");
+
         }
 
         void resumeFromDisk() {
@@ -102,7 +108,9 @@ public final class RoadEcologyChecks {
                 level.setChunkForced(pos.x, pos.z, false);
                 tickets.remove(pos);
             }
-            reveal(6, new ChunkPos(to).x - new ChunkPos(from).x);
+            helper.assertTrue(copy.road(key).paused, "Lost pause on reload");
+            helper.assertTrue(network.survey(key.first(), key.second(), player.getUUID(), 5), "Cannot resume");
+            RoadConstruction.schedule(level, road);
         }
 
         void finishedSurvey() {
@@ -113,6 +121,8 @@ public final class RoadEcologyChecks {
 
         void startEncounters() {
             BlockPos point = trackerPoint();
+            int middle = new ChunkPos(point).x - new ChunkPos(from).x;
+            reveal(middle-7, middle+7);
             player.setPos(point.getX() + 0.5, point.getY(), point.getZ() + 0.5);
             player.setGameMode(GameType.SURVIVAL);
             player.setInvulnerable(true);

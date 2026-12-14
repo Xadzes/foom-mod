@@ -76,12 +76,14 @@ public final class RoadClientCheck {
             mc.gameMode.interact(mc.player,mc.level.getEntity(trader),InteractionHand.MAIN_HAND);
             stage++;
         } else if (stage==3 && mc.player.containerMenu instanceof TradeMenu menu && !menu.projects().isEmpty()
-                && menu.projects().getFirst().length()>0 && mc.screen!=null) {
+                && mc.screen!=null) {
             click(mc,95,16);
+            click(mc,105,203);
             stage++;
             delay=5;
         } else if (stage==4 && mc.player.containerMenu instanceof TradeMenu menu && !menu.pending()) {
             var v=menu.projects().getFirst();
+            if (v.length()==0) return;
             if (action<4) {
                 System.out.println("Road deposit " + action + " " + java.util.Arrays.toString(v.deposits()));
                 if (action==0 && v.deposits()[0]==4 && !replenished) {

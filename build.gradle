@@ -295,6 +295,12 @@ tasks.register('checkFoomPolygonBake', Exec) {
 
 // Package full elemental exports alongside the existing modular anatomy.
 tasks.named('processResources', ProcessResources) {
+    // A previous diagnostic run may have filtered this file outside Gradle's input tracking.
+    def original = layout.projectDirectory.file('src/main/resources/foom.mixins.json')
+    def processed = layout.buildDirectory.file('resources/main/foom.mixins.json')
+    outputs.upToDateWhen {
+        processed.get().asFile.exists() && original.asFile.bytes == processed.get().asFile.bytes
+    }
     from('blockbench/roadbuilder') {
         include '*.bbmodel'
         rename { it.replace('.bbmodel', '.json') }
@@ -530,3 +536,48 @@ tasks.register('importFoomArtDefinitions', Exec) {
     commandLine 'node', 'blockbench/tools/art.mjs', 'additional'
 }
 tasks.named('runArtClient') { dependsOn 'importFoomArt' }
+
+def verifyFoomJar = tasks.register('verifyFoomJar') {
+    dependsOn tasks.named('jar')
+    def archive = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    def resources = layout.projectDirectory.dir('src/main/resources')
+    def art = layout.projectDirectory.dir('blockbench/roadbuilder')
+    inputs.file(archive)
+    doLast {
+        new java.util.zip.ZipFile(archive.get().asFile).withCloseable { zip ->
+            def requireEntry = { String path ->
+                def entry = zip.getEntry(path)
+                if (entry == null || entry.size <= 0) throw new GradleException("Missing FOOM resource: " + path)
+                entry
+            }
+            def names = zip.entries().collect { it.name }
+            if (names.any { it.contains('LocalGallery') || it.contains('RoadClientCheck') || it.startsWith('probe/') })
+                throw new GradleException("Diagnostic classes in release")
+            def config = requireEntry('foom.mixins.json')
+            if (zip.getInputStream(config).bytes != resources.file(config.name).asFile.bytes)
+                throw new GradleException("Unexpected modified production mixin list")
+            names.findAll { it.endsWith('.mixins.json') }.each { name ->
+                def json = new groovy.json.JsonSlurper().parse(zip.getInputStream(requireEntry(name)))
+                ['mixins','client','server'].each { side ->
+                    (json[side] ?: []).each { cls -> requireEntry((json.package+'.'+cls).replace('.','/')+'.class') }
+                }
+            }
+            for (def dir in ['data/foom/trade/master','data/foom/trade/market','data/foom/trade/caravan',
+                             'assets/foom/models','assets/foom/textures','assets/foom/anatomy/polygon']) {
+                def files = resources.dir(dir).asFileTree.matching { include '**/*.json','**/*.png' }.files
+                if (files.empty) throw new GradleException("Empty source directory: "+dir)
+                files.each { file ->
+                    def path = resources.asFile.toPath().relativize(file.toPath()).toString().replace(File.separator,'/')
+                    requireEntry(path)
+                }
+                logger.lifecycle("FOOM verified "+dir+" "+files.size())
+            }
+            ['boots','mandibles','rig','shell'].each { part ->
+                def entry = requireEntry('assets/foom/roadbuilder/'+part+'.json')
+                if (zip.getInputStream(entry).bytes != art.file(part+'.bbmodel').asFile.bytes)
+                    throw new GradleException("Stale builder model: "+part)
+            }
+        }
+    }
+}
+tasks.named('check') { dependsOn verifyFoomJar }

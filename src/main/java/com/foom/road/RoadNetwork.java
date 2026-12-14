@@ -63,6 +63,16 @@ public final class RoadNetwork extends SavedData {
         transient long retryAt;
         final RoadProject project = new RoadProject();
         int failedSurveys;
+        UUID surveyor;
+        boolean paused;
+        transient boolean running;
+        transient boolean waitingForChunks;
+        int idleTicks;
+        int lastExpanded;
+        public boolean exploring() { return surveyor != null && !paused && !surveyed() && failedSurveys==0; }
+        public boolean unavailable() { return !surveyed() && failedSurveys>0; }
+        public int explored() { return search!=null ? search.expanded() : savedSearch!=null ?
+                savedSearch.getInt("Expanded") : lastExpanded; }
         RoadSearch search;
         CompoundTag savedSearch;
         String planningStatus = "ожидание исследованных окраин";
@@ -101,6 +111,8 @@ public final class RoadNetwork extends SavedData {
     public boolean order(UUID from, Road road, net.minecraft.world.entity.player.Inventory inventory, int action,
                          BlockPos workshop) {
         if (roads.get(road.key) != road || !road.project.apply(road, from, inventory, action)) return false;
+        if (action==4 && inventory.player.level() instanceof ServerLevel serverLevel && this==get(serverLevel))
+            RoadConstruction.schedule(serverLevel,road);
         if (action == 4 && workshop != null && inventory.player.level() instanceof ServerLevel level) {
             var project = road.project;
             var hub = road.points().get(project.index(road, 0));
@@ -112,12 +124,73 @@ public final class RoadNetwork extends SavedData {
         return true;
     }
 
+    public List<UUID> destinations(UUID from) {
+        if (!settlements.containsKey(from)) return List.of();
+        var ids = new ArrayList<>(nearbySettlements(position(from), RoadConfig.LINK_DISTANCE.get()));
+        ids.remove(from);
+        return ids;
+    }
+
+    public int distance(UUID a, UUID b) {
+        return (int)Math.round(Math.sqrt(horizontalDistance(position(a), position(b))));
+    }
+
+    // 5 start/resume, 6 pause, 7 cancel. Material deposits lock the surveyed path.
+    public boolean survey(UUID from, UUID to, UUID player, int action) {
+        if (from.equals(to) || !settlements.containsKey(from) || !settlements.containsKey(to)
+                || horizontalDistance(position(from),position(to)) > (long)RoadConfig.LINK_DISTANCE.get()*RoadConfig.LINK_DISTANCE.get())
+            return false;
+        Key key = new Key(from,to);
+        Road road = roads.get(key);
+        if (road != null && (road.open() || road.project.committed()
+                || road.surveyor!=null && !player.equals(road.surveyor))) return false;
+        if (action == 5) {
+            if (road!=null && (road.surveyed() || road.exploring())) return false;
+            // One runnable job per player. Bound the total even when players disconnect.
+            if (roads.values().stream().filter(r -> r.exploring() && !player.equals(r.surveyor))
+                    .limit(16).count() >= 16) return false;
+            if (road==null) { connect(key); road=roads.get(key); }
+            for (Road other:roads.values()) {
+                if (other.exploring() && player.equals(other.surveyor)) {
+                    other.paused=true;
+                    other.running=false;
+                    if (other.search != null) other.search.dropSamples();
+                }
+            }
+            if (road.unavailable()) {
+                road.search=null;
+                road.savedSearch=null;
+                road.failedSurveys=0;
+                road.lastExpanded=0;
+            }
+            road.surveyor=player;
+            road.paused=false;
+            road.idleTicks=0;
+            road.retryAt=0;
+        } else if (road!=null && player.equals(road.surveyor) && !road.surveyed()) {
+            if (action==6 && road.exploring()) {
+                road.paused=true;
+                if (road.search != null) road.search.dropSamples();
+            }
+            else if (action==7) {
+                road.surveyor=null;
+                road.paused=false;
+                road.failedSurveys=road.lastExpanded=0;
+                road.search=null;
+                road.savedSearch=null;
+            } else return false;
+            road.running=false;
+        } else return false;
+        setDirty();
+        return true;
+    }
+
     public Road road(Key key) { return roads.get(key); }
     int settlementCount() { return settlements.size(); }
     public List<Road> connections(UUID settlement) {
         return List.copyOf(connections.getOrDefault(settlement, List.of()));
     }
-    BlockPos position(UUID settlement) { return settlements.get(settlement); }
+    public BlockPos position(UUID settlement) { return settlements.get(settlement); }
     BlockPos hub(UUID settlement) { return hubs.get(settlement); }
     int lastSettlement() { return lastSettlement; }
 
@@ -129,7 +202,7 @@ public final class RoadNetwork extends SavedData {
         var nearby = nearbySettlements(position, RoadConfig.LINK_DISTANCE.get());
         for (UUID id : nearby) {
             if (degree(node.id()) == MAX_CONNECTIONS) break;
-            if (!id.equals(node.id())) connect(new Key(node.id(), id));
+            if (!id.equals(node.id()) && degree(id)<MAX_CONNECTIONS) connect(new Key(node.id(), id));
         }
         setDirty();
     }
@@ -202,7 +275,7 @@ public final class RoadNetwork extends SavedData {
     }
 
     private void connect(Key key) {
-        if (roads.containsKey(key) || degree(key.first()) >= MAX_CONNECTIONS || degree(key.second()) >= MAX_CONNECTIONS) return;
+        if (roads.containsKey(key)) return;
         Road road = new Road(key);
         roads.put(key, road);
         connections.computeIfAbsent(key.first(), ignored -> new ArrayList<>()).add(road);
@@ -253,6 +326,9 @@ public final class RoadNetwork extends SavedData {
             else if (road.savedSearch != null) entry.put("Survey", road.savedSearch);
             entry.putString("PlanningStatus", road.planningStatus);
             entry.putInt("FailedSurveys", road.failedSurveys);
+            if (road.surveyor!=null) entry.putUUID("Surveyor", road.surveyor);
+            entry.putBoolean("Paused",road.paused);
+            entry.putInt("Explored",road.explored());
             links.add(entry);
         }
         tag.put("Roads", links);
@@ -295,7 +371,12 @@ public final class RoadNetwork extends SavedData {
                 road.savedSearch = entry.getCompound("Survey");
             }
             if (entry.contains("PlanningStatus", Tag.TAG_STRING)) road.planningStatus = entry.getString("PlanningStatus");
-            road.failedSurveys = entry.getInt("FailedSurveys");
+            if (entry.hasUUID("Surveyor")) {
+                road.surveyor=entry.getUUID("Surveyor");
+                road.paused=entry.getBoolean("Paused");
+                road.failedSurveys=entry.getInt("FailedSurveys");
+                road.lastExpanded=entry.getInt("Explored");
+            }
         }
         return network;
     }
