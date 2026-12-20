@@ -101,7 +101,7 @@ final class AnimationProbe {
 
     private static void turret() {
         var resources = Minecraft.getInstance().getResourceManager();
-        var turret = TurretGeometry.load(resources);
+        var turret = TurretGeometry.load(resources, com.foom.equipment.TurretWeapon.CRYSTAL);
         var root = turret.root();
         var clips = VisualClips.load(resources, "turret", root, 1, TurretModel::visualGroup);
         if (clips == null) throw new AssertionError("Installed equipment did not load a clip");

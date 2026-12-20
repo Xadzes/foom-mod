@@ -44,7 +44,7 @@ public final class StudioPreviews {
     private static final String GUARDIAN_ATLAS = "foom:textures/entity/bone_guardian.png";
     private static final String CRYSTALLIX_ATLAS = "foom:textures/entity/crystallix.png";
     private static final CaterpillarMotion REST = new CaterpillarMotion(0, 0, 0, 0, 0, 0, 0, -0.46F,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, com.foom.entity.FoomGesture.STILL);
     private static final String[] HEAD_ANCHORS = {"head_anchor", "saddle_anchor", "rider_anchor", "antenna_pivot", "mouth_anchor"};
     private static final String[] SEGMENT_ANCHORS = {"segment_front", "segment_back", "dorsal_anchor", "cargo_anchor"};
 
@@ -120,7 +120,7 @@ public final class StudioPreviews {
         String skinAtlas = land.texture().toString();
         var profiles = new ArrayList<Profile>();
         for (Form form : Form.values()) {
-            var genome = new CaterpillarGenome(Body.STANDARD, form, null, 1, Pattern.NONE, Color.NATURAL, Color.NATURAL);
+            var genome = com.foom.entity.ProbeGenome.create(form, null);
             profiles.add(new Profile("phenotypes/" + form.name().toLowerCase(Locale.ROOT), genome, false));
         }
         TurretGeometry turret = null;
@@ -132,13 +132,13 @@ public final class StudioPreviews {
             for (var mutation : CaterpillarGenome.Organ.values()) {
                 if (mutation.spawnChance <= 0) continue;
                 for (Form form : Form.values()) {
-                    var genome = new CaterpillarGenome(Body.STANDARD, form, mutation, 1, Pattern.NONE, Color.NATURAL, Color.NATURAL);
-                    if (genome.mutation() != mutation) continue;
+                    var genome = com.foom.entity.ProbeGenome.create(form, mutation);
+                    if (!genome.mutations().containsValue(mutation)) continue;
                     profiles.add(new Profile("mutations/" + mutation.name().toLowerCase(Locale.ROOT), genome, false));
                     break;
                 }
             }
-            profiles.add(new Profile("equipment/foom_loaded", CaterpillarGenome.LEGACY, true));
+            profiles.add(new Profile("equipment/foom_loaded", CaterpillarGenome.DEFAULT, true));
         }
         for (Profile profile : profiles) {
             var genome = profile.genome();

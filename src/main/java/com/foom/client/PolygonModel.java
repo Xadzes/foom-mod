@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import net.minecraft.Util;
@@ -132,7 +131,11 @@ final class PolygonModel {
         root.visit(poses, motion, surfaces, false);
     }
 
-    void forEachAnimatedBatch(BiConsumer<String, float[][]> consumer) {
+    interface AnimatedBatch {
+        void accept(String name, String motion, float[][] vertices);
+    }
+
+    void forEachAnimatedBatch(AnimatedBatch consumer) {
         root.forEachAnimatedBatch(consumer);
     }
 
@@ -248,9 +251,9 @@ final class PolygonModel {
             poses.popPose();
         }
 
-        private void forEachAnimatedBatch(BiConsumer<String, float[][]> consumer) {
+        private void forEachAnimatedBatch(AnimatedBatch consumer) {
             if (motion != null) {
-                for (Batch batch : batches) consumer.accept(motion, batch.vertices);
+                for (Batch batch : batches) consumer.accept(name, motion, batch.vertices);
             }
             for (Part child : children) child.forEachAnimatedBatch(consumer);
         }

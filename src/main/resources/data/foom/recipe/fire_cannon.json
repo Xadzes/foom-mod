@@ -1,0 +1,29 @@
+{
+  "type": "foom:crystal_shaped",
+  "pattern": [
+    "ICI",
+    "RBR",
+    "IFI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "foom:fire_crystal"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "B": {
+      "item": "foom:fire_core"
+    },
+    "F": {
+      "item": "foom:foom_crystal"
+    }
+  },
+  "result": {
+    "id": "foom:fire_cannon",
+    "count": 1
+  }
+}

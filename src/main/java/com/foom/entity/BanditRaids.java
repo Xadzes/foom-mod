@@ -125,8 +125,9 @@ public final class BanditRaids {
         int tier = BanditConfig.chooseTier(level.random);
         if (tier < 0) return "веса уровней равны нулю";
         var roads = RoadNetwork.get(level);
-        var candidates = roads.nearbyRoutePoints(focus, 18, 88);
-        if (candidates.isEmpty()) return "рядом нет обследованных участков дороги";
+        var candidates = roads.nearbyRoutePoints(focus, 18, 88).stream()
+                .filter(point -> point.road().open()).toList();
+        if (candidates.isEmpty()) return "рядом нет завершённых проходимых дорог";
         int first = level.random.nextInt(candidates.size());
         String status = "точки заняты ближайшими патрулями";
         for (int attempt = 0; attempt < Math.min(20, candidates.size()); attempt++) {
@@ -148,7 +149,7 @@ public final class BanditRaids {
 
     private static BlockPos site(ServerLevel level, RoadNetwork roads, BlockPos probe) {
         if (!level.isPositionEntityTicking(probe)) return null;
-        int y = RoadTerrain.surface(level, probe.getX(), probe.getZ());
+        int y = RoadTerrain.roadHeight(level, probe);
         if (y < level.getMinBuildHeight()) return null;
         BlockPos site = probe.atY(y);
         if (level.isVillage(site) || !roads.nearbySettlements(site, BanditConfig.SETTLEMENT_RADIUS.get()).isEmpty()
@@ -172,10 +173,10 @@ public final class BanditRaids {
                 : CaterpillarGenome.Form.LAND;
         var mutation = tier > 0 ? CaterpillarGenome.randomMutation(form, random) : null;
         var primary = preferred == null ? BanditConfig.chooseWeapon(random) : preferred;
-        var glow = switch (primary) {
-            case CRYSTAL -> CaterpillarMarkings.Color.PURPLE;
-            case FIRE, EARTH -> CaterpillarMarkings.Color.AMBER;
-            case WATER -> CaterpillarMarkings.Color.TURQUOISE;
+        var glow = switch (primary.element) {
+            default -> CaterpillarMarkings.Color.PURPLE;
+            case "fire", "earth", "lightning" -> CaterpillarMarkings.Color.AMBER;
+            case "water", "ice" -> CaterpillarMarkings.Color.TURQUOISE;
         };
         mount.setGenome(new CaterpillarGenome(tier == 0 ? CaterpillarGenome.Body.NARROW : CaterpillarGenome.Body.LARGE,
                 form, mutation, 0.90F + tier * 0.08F + random.nextFloat() * 0.08F, CaterpillarMarkings.Pattern.RINGS,
@@ -225,6 +226,7 @@ public final class BanditRaids {
             case FIRE -> Foom.FIRE_TURRET.get().getDefaultInstance();
             case WATER -> Foom.WATER_TURRET.get().getDefaultInstance();
             case EARTH -> Foom.EARTH_TURRET.get().getDefaultInstance();
+            default -> Foom.ARMAMENT.get(weapon).get().getDefaultInstance();
         };
     }
 

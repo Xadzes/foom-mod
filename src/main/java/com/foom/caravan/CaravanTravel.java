@@ -287,7 +287,7 @@ public final class CaravanTravel {
         Vec3 target = Vec3.atBottomCenterOf(center).add(sideX * lane, 0, sideZ * lane);
         BlockPos tile = BlockPos.containing(target);
         if (!level.isPositionEntityTicking(tile)) return null;
-        int height = RoadTerrain.surface(level, tile.getX(), tile.getZ());
+        int height = RoadTerrain.roadHeight(level, tile);
         if (height < center.getY() - 1 || height > center.getY() + 1) return null;
         return new Vec3(target.x, height, target.z);
     }

@@ -1,5 +1,8 @@
 package com.foom.entity;
 
+import com.foom.FoomSounds.Voice;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.damagesource.DamageSource;
 import com.foom.Foom;
 import com.foom.economy.FoomEconomy;
 import javax.annotation.Nullable;
@@ -42,6 +45,12 @@ public final class FlyingCrystallix extends Phantom {
     private static final ResourceKey<LootTable> LOOT =
             ResourceKey.create(Registries.LOOT_TABLE, FoomEconomy.id("entities/crystallix"));
     private long nextShotTick;
+    private Voice voice() { return Voice.FLYING; }
+    @Override protected SoundEvent getAmbientSound() { return voice().ambient.get(); }
+    @Override public int getAmbientSoundInterval() { return 240; }
+    @Override protected SoundEvent getHurtSound(DamageSource source) { return voice().hurt.get(); }
+    @Override protected SoundEvent getDeathSound() { return voice().death.get(); }
+
     private int attackAnimationTicks;
     private final FlightController flightController = new FlightController(this);
 
@@ -118,6 +127,7 @@ public final class FlyingCrystallix extends Phantom {
         CrystalBeam.putPoint(beam, "origin", origin);
         CrystalBeam.putPoint(beam, "end", end);
         entityData.set(ATTACK_BEAM, beam);
+        playSound(voice().action.get(), .6F, getVoicePitch());
         return true;
     }
 

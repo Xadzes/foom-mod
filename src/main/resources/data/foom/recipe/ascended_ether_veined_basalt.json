@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "BCB",
+    " B "
+  ],
+  "key": {
+    "B": {
+      "item": "minecraft:basalt"
+    },
+    "C": {
+      "item": "foom:ascended_ether_crystal"
+    }
+  },
+  "result": {
+    "id": "foom:ascended_ether_veined_basalt",
+    "count": 4
+  }
+}

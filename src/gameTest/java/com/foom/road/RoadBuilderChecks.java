@@ -25,6 +25,10 @@ public final class RoadBuilderChecks {
             int required = RoadProject.view(road,"").cost()[i];
             int already = RoadProject.view(road,"").deposits()[i];
             inv.setItem(0, new ItemStack(materials.get(i), required+1));
+            if(required==0){
+                helper.assertTrue(!graph.order(from,road,inv,i)&&inv.getItem(0).getCount()==1,"Charged for unused material");
+                continue;
+            }
             helper.assertTrue(graph.order(from, road, inv, i) && !graph.order(road.key().other(from), road, inv, i)
                     && inv.getItem(0).getCount()==already+1, "Duplicate or missing deposit " + i);
         }
@@ -63,20 +67,21 @@ public final class RoadBuilderChecks {
         helper.onEachTick(() -> RoadConstruction.build(level, graph, paid));
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(paid.finished.cardinality()>=3, paid.project.pause))
                 .thenExecute(() -> {
-                    helper.assertTrue(!paid.open() && level.getEntity(id) instanceof RoadBuilder b && b.getScale()==3,
-                            "Missing giant or premature completion");
+                    helper.assertTrue(!paid.open() && level.getEntity(id) instanceof RoadBuilder b && b.getMaxHealth()==100 && b.isNoGravity() && b.getBbWidth()==3F,
+                            "Missing flying builder or premature completion");
                     var copy = RoadNetwork.load(graph.save(new CompoundTag(),level.registryAccess()),level.registryAccess())
                             .road(paid.key());
                     helper.assertTrue(copy.finished.equals(paid.finished) && copy.project.ready()
                             && id.equals(copy.project.worker), "Lost active road state");
                     level.getEntity(id).discard();
-                }).thenWaitUntil(() -> helper.assertTrue(!paid.project.pause.isEmpty()
+                }).thenWaitUntil(() -> helper.assertTrue((!paid.project.pause.isEmpty() || paid.project.detours>0)
                         && level.getEntity(id) instanceof RoadBuilder, "Worker failed to recover or stop"))
                 .thenExecute(() -> {
                     helper.assertTrue(level.getBlockState(obstacle).is(Blocks.BRICKS), "Player structure removed");
-                    level.removeBlock(obstacle, false);
+                    if(paid.project.detours==0)level.removeBlock(obstacle, false);
                 }).thenWaitUntil(() -> helper.assertTrue(paid.open(), "Closed road " + paid.project.pause))
                 .thenExecute(() -> helper.assertTrue(paid.surfaced.cardinality() >= 15 && level.getEntity(id)==null
+                        && (paid.project.detours==0 || level.getBlockState(obstacle).is(Blocks.BRICKS))
                         && level.getBlockState(chest).is(Blocks.CHEST) && !graph.order(trip.to(), paid, inv, 4),
                         "Invalid completed road"))
                 .thenExecute(() -> tickets.forEach(chunk -> level.setChunkForced(chunk.x,chunk.z,false)))

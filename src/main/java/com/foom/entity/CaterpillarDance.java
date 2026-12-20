@@ -31,8 +31,11 @@ final class CaterpillarDance extends Goal {
         setFlags(EnumSet.of(Flag.MOVE,Flag.LOOK,Flag.JUMP));
     }
 
-    void hear(BlockPos source) {
-        if ((music == null || music.equals(source)) && eligible()) music = source;
+    boolean hear(BlockPos source) {
+        if (ending || (music != null && !music.equals(source)) || !eligible()
+                || foom.level().getGameTime() < retryAt) return false;
+        music = source;
+        return true;
     }
 
     void silence(BlockPos source) {
@@ -47,6 +50,10 @@ final class CaterpillarDance extends Goal {
             music = null;
             finish();
         }
+    }
+
+    boolean finishingAt(BlockPos source) {
+        return ending && source.equals(music);
     }
 
     boolean attending(BlockPos source) {
@@ -140,11 +147,23 @@ final class CaterpillarDance extends Goal {
         Vec3 floor = start;
         Vec3 rearAnchor = start.add(CaterpillarTrail.behind(yaw,foom.segmentSpacing(foom.getSegmentCount()-1)));
         if (kind == DanceKind.FIGURE_EIGHT) {
-            floor = start.subtract(eight(phase,yaw));
-            for (int i = 0; i < 12; i++) {
-                Vec3 point = floor.add(eight(i*Mth.TWO_PI/12, yaw));
-                if (!safeGround(point) || !withinMusic(point)) return false;
+            // The first loop may cross the jukebox or leave hearing range. Try the
+            // other quadrants while keeping the same starting position and yaw.
+            boolean fits = false;
+            for (int quadrant = 0; quadrant < 4 && !fits; quadrant++) {
+                float candidate = phase + quadrant * Mth.HALF_PI;
+                floor = start.subtract(eight(candidate,yaw));
+                fits = true;
+                for (int i = 0; i < 12; i++) {
+                    Vec3 point = floor.add(eight(i*Mth.TWO_PI/12, yaw));
+                    if (!withinMusic(point) || !safeGround(point)) {
+                        fits = false;
+                        break;
+                    }
+                }
+                if (fits) pose = new CaterpillarDancePose(kind, now, duration, leadIn, speed, candidate, yaw);
             }
+            if (!fits) return false;
         } else if (kind == DanceKind.DISCO || kind == DanceKind.THE_WORM) {
             if (kind == DanceKind.DISCO && !safeGround(rearAnchor)) return false;
             // Sample the full rise as well as the upright peak before reserving this spot.

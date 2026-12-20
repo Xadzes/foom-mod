@@ -38,7 +38,8 @@ public final class RoadNetworkChecks {
         var key = new RoadNetwork.Key(a, ids.get(6));
         helper.assertTrue(graph.road(key) == null && graph.survey(a, ids.get(6), player, 5), "Manual link refused");
         helper.assertTrue(!graph.survey(a, ids.get(6), java.util.UUID.randomUUID(), 7), "Foreign cancellation");
-        helper.assertTrue(graph.survey(a, ids.get(5), player, 5) && graph.road(key).paused, "Priority not switched");
+        helper.assertTrue(graph.survey(a, ids.get(5), player, 5) && graph.road(key).exploring(), "Concurrent job displaced the first survey");
+        helper.assertTrue(graph.survey(a, ids.get(6), player, 6), "Explicit pause failed");
         var copy = RoadNetwork.load(graph.save(new CompoundTag(), level.registryAccess()), level.registryAccess());
         helper.assertTrue(copy.road(key).paused && copy.survey(a, ids.get(6), player, 5)
                 && copy.survey(a, ids.get(6), player, 7) && !copy.road(key).exploring(), "Resume/cancel failed");
@@ -121,14 +122,33 @@ public final class RoadNetworkChecks {
         for (int x = 0; x < 10; x++) {
             for (int z = 0; z < 10; z++) {
                 level.setBlockAndUpdate(origin.offset(x, x < 5 ? -1 : 0, z), Blocks.STONE.defaultBlockState());
+                level.setBlockAndUpdate(origin.offset(x,-2,z),Blocks.STONE.defaultBlockState());
             }
         }
         BlockPos first = origin.offset(2, 0, 5);
         BlockPos second = origin.offset(7, 1, 5);
         var search = new RoadSearch(level, first, second, first, second);
-        var points = search.advance();
+        // Engineered roads require proven natural foundations even on a short incline.
+        var columns=new HashMap<LevelChunk,BitSet>();
+        for(int x=0;x<10;x++)for(int z=0;z<10;z++){
+            var chunk=RoadTerrain.loaded(level,origin.getX()+x,origin.getZ()+z);
+            if(!columns.containsKey(chunk))columns.put(chunk,chunk.hasData(RoadTerrain.FRESH)?chunk.getData(RoadTerrain.FRESH):null);
+        }
+        List<BlockPos> points;
+        try{
+            columns.keySet().forEach(c->c.setData(RoadTerrain.FRESH,new BitSet()));
+            points=search.advance();
+            // The profile can intentionally cut a step. Validate the finished cross sections.
+            for(int i=0;i<points.size();i++)for(int code:search.plan.strips.get(i)){
+                var pos=search.plan.at(points.get(i),code);
+                helper.assertTrue(CivilWorks.allowed(level,pos,level.getBlockState(pos),true),"Unsafe grade operation");
+                RoadTerrain.place(level,pos,CivilPlan.action(code).block.defaultBlockState());
+            }
+        }finally{
+            columns.forEach((c,data)->{if(data==null)c.removeData(RoadTerrain.FRESH);else c.setData(RoadTerrain.FRESH,data);});
+        }
         helper.assertTrue(!points.isEmpty() && points.getFirst().equals(first) && points.getLast().equals(second),
-                "The road search did not cross a loaded terraced corridor");
+                "The road search did not cross a loaded terraced corridor "+search.status());
         for (int i = 1; i < points.size(); i++) {
             var before = points.get(i - 1);
             var after = points.get(i);

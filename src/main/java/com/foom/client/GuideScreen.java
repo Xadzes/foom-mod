@@ -38,7 +38,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class GuideScreen extends Screen {
     private enum Page {
         HOME, FOOMS, DELIVERY, WORLD, HELP, UPGRADES, UPGRADES_2, MATERIALS, MINE, ANATOMY,
-        ASCENDED_ETHER, TURRETS, TURRET_COMPONENTS, RACKS, RACKS_2, RACKS_3, TRADING, CARAVANS, CRYSTAL_BUILDING, MINERALS,
+        ASCENDED_ETHER, TURRETS, AMMUNITION, TURRET_COMPONENTS, RACKS, RACKS_2, RACKS_3, TRADING, CARAVANS, CRYSTAL_BUILDING, MINERALS,
         BREEDING, BREEDING_PAIR, BREEDING_INHERITANCE, BREEDING_GROWTH,
         ELEMENTS, CORES, CARGO, ARMAMENT, NETWORK, ROADS, BUILDER, BESTIARY
     }
@@ -49,7 +49,7 @@ public final class GuideScreen extends Screen {
         {Page.ANATOMY, Page.BREEDING, Page.BREEDING_PAIR, Page.BREEDING_INHERITANCE, Page.BREEDING_GROWTH},
         {Page.MINERALS, Page.MATERIALS, Page.CORES, Page.CRYSTAL_BUILDING, Page.ASCENDED_ETHER},
         {Page.CARGO, Page.UPGRADES, Page.UPGRADES_2},
-        {Page.ARMAMENT, Page.RACKS, Page.RACKS_2, Page.RACKS_3, Page.TURRETS, Page.TURRET_COMPONENTS},
+        {Page.ARMAMENT, Page.RACKS, Page.RACKS_2, Page.RACKS_3, Page.TURRETS, Page.AMMUNITION, Page.TURRET_COMPONENTS},
         {Page.TRADING, Page.DELIVERY}, {Page.NETWORK}, {Page.ROADS, Page.BUILDER},
         {Page.CARAVANS, Page.BESTIARY}, {Page.WORLD}
     };
@@ -115,10 +115,37 @@ public final class GuideScreen extends Screen {
             case RACKS -> recipes("racks", "diamond_strap", "light_rack", "medium_rack");
             case RACKS_2 -> recipes("racks_2", "twin_light_rack", "mixed_rack", "twin_medium_rack");
             case RACKS_3 -> recipes("racks_3", "heavy_rack", "defensive_rack");
-            case TURRETS -> recipes("turrets", "crystal_turret", "fire_turret", "water_turret", "earth_cannon");
+            case TURRETS -> recipes("turrets", "crystal_turret",
+                    "fire_turret",
+                    "water_turret",
+                    "earth_cannon",
+                    "sputnik",
+                    "spear",
+                    "spark",
+                    "volcano",
+                    "hammer",
+                    "cataclysm",
+                    "drop",
+                    "whirlpool",
+                    "icicle",
+                    "cryostasis",
+                    "absolute_zero",
+                    "discharge",
+                    "cascade",
+                    "thunderer",
+                    "parasite",
+                    "vampire",
+                    "devourer");
+            case AMMUNITION -> recipes("ammunition", "ether_battery",
+                    "fire_canister",
+                    "earth_magazine",
+                    "water_canister",
+                    "ice_magazine",
+                    "lightning_battery",
+                    "darkness_charge");
             case TURRET_COMPONENTS -> recipes("turret_components", "crystal_turret_from_components",
                     "fire_turret_from_components", "water_turret_from_components");
-            case TRADING -> recipes("trading", "crystal_trade_terminal");
+            case TRADING -> recipes("trading", "crystal_trade_terminal", "road_terminal");
             case BREEDING -> recipes("breeding", "life_bud");
             default -> null;
         };

@@ -25,6 +25,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid = Foom.MOD_ID)
 public final class CaterpillarDanceParties {
     static final int HEARING_RADIUS = 12;
+    static final int MAX_DANCERS = 5;
     static final int HEARING_RADIUS_SQUARED = HEARING_RADIUS * HEARING_RADIUS;
     private static final Map<ServerLevel, Map<BlockPos,Party>> ACTIVE = new WeakHashMap<>();
 
@@ -50,6 +51,7 @@ public final class CaterpillarDanceParties {
 
     @SubscribeEvent
     public static void tick(ServerTickEvent.Post event) {
+        if (ACTIVE.isEmpty()) return;
         for (ServerLevel level : event.getServer().getAllLevels()) {
             var parties = ACTIVE.get(level);
             if (parties == null) continue;
@@ -88,16 +90,26 @@ public final class CaterpillarDanceParties {
         void refresh(ServerLevel level) {
             Vec3 sound = Vec3.atCenterOf(pos);
             members.removeIf(foom -> {
-                if (foom.isRemoved() || foom.distanceToSqr(sound) > HEARING_RADIUS_SQUARED) {
+                if (foom.isRemoved() || foom.distanceToSqr(sound) > HEARING_RADIUS_SQUARED
+                        || !foom.dance().hear(pos)) {
                     foom.dance().silence(pos);
                     return true;
                 }
                 return false;
             });
-            for (var foom : level.getEntitiesOfClass(Caterpillar.class, new AABB(pos).inflate(HEARING_RADIUS),
-                    foom -> foom.distanceToSqr(sound) <= HEARING_RADIUS_SQUARED)) {
-                members.add(foom);
-                foom.dance().hear(pos);
+            if (members.size() >= MAX_DANCERS) return;
+            var nearby = level.getEntitiesOfClass(Caterpillar.class, new AABB(pos).inflate(HEARING_RADIUS),
+                    foom -> !members.contains(foom) && foom.distanceToSqr(sound) <= HEARING_RADIUS_SQUARED);
+            // A replacement disc can start while dancers are still lowering their bodies.
+            int limit = MAX_DANCERS;
+            for (var foom : nearby) {
+                if (foom.dance().finishingAt(pos)) limit--;
+            }
+            if (members.size() >= limit) return;
+            nearby.sort(Comparator.comparingDouble(foom -> foom.distanceToSqr(sound)));
+            for (var foom : nearby) {
+                if (foom.dance().hear(pos)) members.add(foom);
+                if (members.size() >= limit) break;
             }
         }
 

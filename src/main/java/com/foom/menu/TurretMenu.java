@@ -136,10 +136,10 @@ public final class TurretMenu extends AbstractContainerMenu {
         if (id == BACK_BUTTON && player instanceof net.minecraft.server.level.ServerPlayer server)
             return mount.equipment().open(server, address.segment());
         if (id == REFUEL_BUTTON) {
-            ItemStack crystal = fuel.getItem(0);
-            if (mount.equipment().refuelTurret(player, address, crystal)) {
-                crystal.shrink(1);
-                if (crystal.isEmpty()) {
+            ItemStack pack = fuel.getItem(0);
+            if (mount.equipment().refuelTurret(player, address, pack)) {
+                pack.shrink(1);
+                if (pack.isEmpty()) {
                     fuel.setItem(0, ItemStack.EMPTY);
                 }
                 fuel.setChanged();

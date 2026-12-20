@@ -51,8 +51,7 @@ public final class CaterpillarEquipment {
 
     void tick(ServerLevel level) {
         if (extra.isEmpty()) return;
-        weapons.tick(level);
-        syncExtraVisuals();
+        if (weapons.tick(level)) publishVisuals();
     }
 
     public EquipmentLayout layout() {
@@ -296,9 +295,9 @@ public final class CaterpillarEquipment {
         return cargo == null || cargo == CargoModuleItem.Type.WOOD;
     }
 
-    public boolean refuelTurret(Player player, Address address, ItemStack crystal) {
+    public boolean refuelTurret(Player player, Address address, ItemStack pack) {
         return canOperateTurret(player, address)
-                && weapons.addCrystal(address, crystal);
+                && weapons.loadPack(address, pack);
     }
 
     public boolean toggleTurret(Player player, Address address) {
@@ -524,6 +523,11 @@ public final class CaterpillarEquipment {
     }
 
     private void syncExtraVisuals() {
+        weapons.equipmentChanged(extra.keySet());
+        publishVisuals();
+    }
+
+    private void publishVisuals() {
         CompoundTag visuals = new CompoundTag();
         extra.forEach((address, stack) -> {
             if (WeaponRack.of(stack) != null && WeaponRack.mirrored(stack)) {
@@ -542,13 +546,27 @@ public final class CaterpillarEquipment {
         mount.setEquipmentVisuals(visuals);
     }
 
+    private CompoundTag cachedVisuals;
+    private Map<Address, ResourceLocation> visualIds;
+
+    public boolean hasVisualItems() {
+        return !mount.getEquipmentVisuals().isEmpty();
+    }
+
     public ResourceLocation visualItem(Address address) {
         CompoundTag visuals = mount.getEquipmentVisuals();
-        if (visuals.isEmpty()) {
-            return null;
+        if (visuals.isEmpty()) return null;
+        // The entity tracker replaces the whole tag. Cache empty sockets as well as installed items.
+        if (visuals != cachedVisuals) {
+            cachedVisuals = visuals;
+            if (visualIds == null) visualIds = new HashMap<>();
+            else visualIds.clear();
         }
+        if (visualIds.containsKey(address)) return visualIds.get(address);
         String key = visualKey(address);
-        return visuals.contains(key, Tag.TAG_STRING) ? ResourceLocation.tryParse(visuals.getString(key)) : null;
+        ResourceLocation id = visuals.contains(key, Tag.TAG_STRING) ? ResourceLocation.tryParse(visuals.getString(key)) : null;
+        visualIds.put(address, id);
+        return id;
     }
 
     public CompoundTag turretVisual(Address address) {

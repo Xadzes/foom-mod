@@ -41,6 +41,12 @@ tasks.named('processGameTestResources', ProcessResources) {
         into 'data/foom_roads/structure'
     }
     from('src/gameTest/resources/data/foom/structure/caterpillar_check.nbt') {
+        into 'data/foom_distance/structure'
+    }
+    from('src/gameTest/resources/data/foom/structure/caterpillar_check.nbt') {
+        into 'data/foom_civil/structure'
+    }
+    from('src/gameTest/resources/data/foom/structure/caterpillar_check.nbt') {
         into 'data/foom_genetics/structure'
     }
     from('src/gameTest/resources/data/foom/structure/caterpillar_check.nbt') {
@@ -106,7 +112,7 @@ neoForge {
             gameDirectory = devRuns.map { it.dir(testDirectory) }
             loadedMods.set([gameTestMod])
             systemProperty 'neoforge.enabledGameTestNamespaces',
-                    providers.gradleProperty('gameTestNamespaces').getOrElse("${project.mod_id},foom_earth,foom_genetics,foom_equipment,foom_crystals,foom_roads")
+                    providers.gradleProperty('gameTestNamespaces').getOrElse("${project.mod_id},foom_earth,foom_genetics,foom_equipment,foom_crystals,foom_civil,foom_roads")
         }
 
         clusterSurvey {
@@ -255,6 +261,11 @@ sourceSets {
         runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
     }
 }
+tasks.register('checkWeaponMotion', JavaExec) {
+    dependsOn modelToolsClasses
+    classpath = sourceSets.modelTools.runtimeClasspath
+    mainClass = 'com.foom.client.WeaponMotionCheck'
+}
 tasks.register('captureFoomGeometry', JavaExec) {
     dependsOn modelToolsClasses
     classpath = sourceSets.modelTools.runtimeClasspath
@@ -302,7 +313,7 @@ tasks.named('processResources', ProcessResources) {
         processed.get().asFile.exists() && original.asFile.bytes == processed.get().asFile.bytes
     }
     from('blockbench/roadbuilder') {
-        include '*.bbmodel'
+        include 'builderbot.bbmodel', 'builderbot.png'
         rename { it.replace('.bbmodel', '.json') }
         into 'assets/foom/roadbuilder'
     }
@@ -572,10 +583,10 @@ def verifyFoomJar = tasks.register('verifyFoomJar') {
                 }
                 logger.lifecycle("FOOM verified "+dir+" "+files.size())
             }
-            ['boots','mandibles','rig','shell'].each { part ->
-                def entry = requireEntry('assets/foom/roadbuilder/'+part+'.json')
-                if (zip.getInputStream(entry).bytes != art.file(part+'.bbmodel').asFile.bytes)
-                    throw new GradleException("Stale builder model: "+part)
+            ['builderbot.json', 'builderbot.png'].each { name ->
+                def entry = requireEntry('assets/foom/roadbuilder/'+name)
+                if (zip.getInputStream(entry).bytes != art.file(name.replace('.json','.bbmodel')).asFile.bytes)
+                    throw new GradleException("Stale builder model: "+name)
             }
         }
     }

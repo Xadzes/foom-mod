@@ -1,5 +1,8 @@
 package com.foom.caravan;
 
+import com.foom.FoomSounds.Voice;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.damagesource.DamageSource;
 import com.foom.entity.Caterpillar;
 import com.foom.entity.NpcFoomRider;
 import com.foom.economy.CaravanGoods;
@@ -43,15 +46,32 @@ public final class CaravanTrader extends Villager implements NpcFoomRider {
     @Nullable
     public Vec3 foomWaypoint(Caterpillar mount) { return waypoint; }
 
+    @Override public void rideTick() {
+        super.rideTick();
+        NpcFoomRider.faceRoute(this, customer);
+    }
+
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (!canTrade(player)) return InteractionResult.PASS;
         if (player instanceof ServerPlayer serverPlayer && !trading()
                 && TradeMenu.openCaravan(serverPlayer, stock, this::canTrade)) {
             customer = serverPlayer;
+            if (tickCount >= nextGreeting) {
+                nextGreeting = tickCount + 60;
+                playSound(voice().action.get(), .62F, getVoicePitch());
+            }
         }
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
+
+    private Voice voice() { return Voice.TRADER; }
+    @Override protected SoundEvent getAmbientSound() { return voice().ambient.get(); }
+    @Override public int getAmbientSoundInterval() { return 240; }
+    @Override protected SoundEvent getHurtSound(DamageSource source) { return voice().hurt.get(); }
+    @Override protected SoundEvent getDeathSound() { return voice().death.get(); }
+
+    private int nextGreeting;
 
     private boolean canTrade(Player player) {
         return isAlive() && player.level() == level() && distanceToSqr(player) <= 36

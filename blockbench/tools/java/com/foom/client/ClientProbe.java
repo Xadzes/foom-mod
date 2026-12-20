@@ -68,10 +68,10 @@ public final class ClientProbe {
 
     private static void checkSharedModels(CaterpillarModel head, CaterpillarModel segment) {
         var motion = new CaterpillarMotion(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                0, 0, 0, 0, 0.5F, 0.5F, 0, 0.8F, 1.3F, -1, 0.4F, 0.2F, 0, 0, 0, 0);
+                0, 0, 0, 0, 0.5F, 0.5F, 0, 0.8F, 1.3F, -1, 0.4F, 0.2F, 0, 0, 0, 0, com.foom.entity.FoomGesture.STILL);
         for (Form form : Form.values()) {
             var mutation = form == Form.LAND ? Organ.DIGGING_JAWS : null;
-            var genome = new CaterpillarGenome(Body.STANDARD, form, mutation, 1, Pattern.NONE, Color.NATURAL, Color.NATURAL);
+            var genome = com.foom.entity.ProbeGenome.create(form, mutation);
             var variant = form == Form.LAND ? CaterpillarVariant.FOREST : CaterpillarVariant.AZURE;
             for (CaterpillarEyeShape eye : CaterpillarEyeShape.values()) {
                 var vertices = draw(sink -> head.renderHead(new PoseStack(), () -> sink, () -> sink, 0, 0,
@@ -140,8 +140,10 @@ public final class ClientProbe {
     }
 
     private static void checkTurretRig(ModelPart segment) {
-        checkTurretRig(segment, TurretGeometry.load(Minecraft.getInstance().getResourceManager()));
-        var root = AttachmentPose.packaged("anatomy/turret.json").getAsJsonObject("root");
+        var weapon = com.foom.equipment.TurretWeapon.CRYSTAL;
+        checkTurretRig(segment, TurretGeometry.load(Minecraft.getInstance().getResourceManager(), weapon));
+        var data = AttachmentPose.packaged("anatomy/" + weapon.geometry() + ".json");
+        var root = data.getAsJsonObject("root");
         var head = root.getAsJsonObject("children").getAsJsonObject("rotating_base")
                 .getAsJsonObject("children").getAsJsonObject("head");
         var barrel = head.getAsJsonObject("children").getAsJsonObject("barrel_left");
@@ -150,7 +152,7 @@ public final class ClientProbe {
         angles.add(-0.24F);
         angles.add(0.15F);
         barrel.add("angles", angles);
-        checkTurretRig(segment, new TurretGeometry(root));
+        checkTurretRig(segment, new TurretGeometry(data, weapon));
     }
 
     private static void checkTurretRig(ModelPart segment, TurretGeometry turret) {

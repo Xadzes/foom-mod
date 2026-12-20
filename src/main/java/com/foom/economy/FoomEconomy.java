@@ -48,6 +48,12 @@ public final class FoomEconomy {
                     .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)));
     public static final DeferredItem<BlockItem> CRYSTAL_TRADE_TERMINAL_ITEM =
             ITEMS.registerSimpleBlockItem(CRYSTAL_TRADE_TERMINAL);
+    public static final DeferredBlock<Block> ROAD_TERMINAL = BLOCKS.register("road_terminal",
+            () -> new RoadTerminalBlock(BlockBehaviour.Properties.of().strength(3F,6F).sound(SoundType.METAL)
+                    .noOcclusion().lightLevel(state -> 9).pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)));
+    public static final DeferredItem<BlockItem> ROAD_TERMINAL_ITEM = ITEMS.registerSimpleBlockItem(ROAD_TERMINAL);
+    public static final DeferredHolder<MenuType<?>, MenuType<TradeMenu>> ROAD_MENU =
+            MENUS.register("road_terminal", () -> IMenuTypeExtension.create(TradeMenu::roadClient));
     public static final DeferredHolder<MenuType<?>, MenuType<CrystalWorkbenchMenu>> CRYSTAL_MENU =
             MENUS.register("crystal_workbench", () -> new MenuType<>(CrystalWorkbenchMenu::new, FeatureFlags.DEFAULT_FLAGS));
     public static final DeferredHolder<MenuType<?>, MenuType<TradeMenu>> TRADE_MENU =

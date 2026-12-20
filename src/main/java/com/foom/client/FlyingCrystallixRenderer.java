@@ -37,8 +37,8 @@ public final class FlyingCrystallixRenderer extends EntityRenderer<FlyingCrystal
                     ? RenderType.outline(TEXTURE) : RenderType.entityCutoutNoCull(TEXTURE);
             int overlay = LivingEntityRenderer.getOverlayCoords(crystallix, 0.0F);
             float bodyYaw = Mth.rotLerp(partialTick, crystallix.yBodyRotO, crystallix.yBodyRot);
-            float stride = crystallix.tickCount * 0.25F + partialTick;
-            float bank = Mth.clamp(crystallix.getXRot(), -35.0F, 35.0F);
+            float stride = (crystallix.tickCount + partialTick) * 0.25F;
+            float bank = Mth.clamp(crystallix.getViewXRot(partialTick), -35.0F, 35.0F);
 
             poses.pushPose();
             poses.mulPose(Axis.YP.rotationDegrees(-bodyYaw));

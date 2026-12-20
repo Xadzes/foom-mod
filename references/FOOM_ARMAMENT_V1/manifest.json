@@ -1,0 +1,255 @@
+[
+  {
+    "id": "sputnik",
+    "name_ru": "Спутник",
+    "element": "ether",
+    "size_class": "M",
+    "elements": 61,
+    "bounds_px": [
+      [
+        -3.72,
+        0.0,
+        -5.37
+      ],
+      [
+        3.72,
+        13.09513,
+        4.425
+      ]
+    ],
+    "file": "ether/sputnik/sputnik.bbmodel",
+    "muzzles": [
+      [
+        0.0,
+        6.55,
+        -5.5
+      ]
+    ]
+  },
+  {
+    "id": "convergence",
+    "name_ru": "Конвергенция",
+    "element": "ether",
+    "size_class": "C",
+    "elements": 78,
+    "bounds_px": [
+      [
+        -5.1435,
+        0.0,
+        -6.02
+      ],
+      [
+        5.1435,
+        14.1954,
+        5.9
+      ]
+    ],
+    "file": "ether/convergence/convergence.bbmodel",
+    "muzzles": [
+      [
+        0.0,
+        10.0,
+        -6.15
+      ],
+      [
+        -2.8,
+        5.9,
+        -6.15
+      ],
+      [
+        2.8,
+        5.9,
+        -6.15
+      ]
+    ]
+  },
+  {
+    "id": "spear",
+    "name_ru": "Копьё",
+    "element": "ether",
+    "size_class": "B",
+    "elements": 119,
+    "bounds_px": [
+      [
+        -5.15,
+        0.0,
+        -15.2
+      ],
+      [
+        5.15,
+        14.17335,
+        7.45
+      ]
+    ],
+    "file": "ether/spear/spear.bbmodel",
+    "muzzles": [
+      [
+        0.0,
+        8.5,
+        -15.4
+      ]
+    ]
+  },
+  {
+    "id": "spark",
+    "name_ru": "Искра",
+    "element": "fire",
+    "size_class": "M",
+    "elements": 63,
+    "bounds_px": [
+      [
+        -3.645,
+        0.0,
+        -4.67
+      ],
+      [
+        3.645,
+        12.9,
+        3.8
+      ]
+    ],
+    "file": "fire/spark/spark.bbmodel",
+    "muzzles": [
+      [
+        0.0,
+        6.5,
+        -4.8
+      ]
+    ]
+  },
+  {
+    "id": "inferno",
+    "name_ru": "Инферно",
+    "element": "fire",
+    "size_class": "C",
+    "elements": 91,
+    "bounds_px": [
+      [
+        -4.145,
+        0.0,
+        -9.02
+      ],
+      [
+        4.145,
+        13.59356,
+        6.25
+      ]
+    ],
+    "file": "fire/inferno/inferno.bbmodel",
+    "muzzles": [
+      [
+        0.0,
+        7.9,
+        -9.0
+      ]
+    ]
+  },
+  {
+    "id": "volcano",
+    "name_ru": "Вулкан",
+    "element": "fire",
+    "size_class": "B",
+    "elements": 73,
+    "bounds_px": [
+      [
+        -5.245,
+        0.0,
+        -11.24641
+      ],
+      [
+        5.245,
+        15.0,
+        6.75
+      ]
+    ],
+    "file": "fire/volcano/volcano.bbmodel",
+    "muzzles": [
+      [
+        0.0,
+        11.30054,
+        -10.91155
+      ]
+    ]
+  },
+  {
+    "id": "droplet",
+    "name_ru": "Капля",
+    "element": "water",
+    "size_class": "M",
+    "elements": 60,
+    "bounds_px": [
+      [
+        -3.64,
+        0.0,
+        -6.56
+      ],
+      [
+        3.64,
+        13.525,
+        4.28
+      ]
+    ],
+    "file": "water/droplet/droplet.bbmodel",
+    "muzzles": [
+      [
+        0.0,
+        6.5,
+        -6.7
+      ]
+    ]
+  },
+  {
+    "id": "aqua",
+    "name_ru": "Аква",
+    "element": "water",
+    "size_class": "C",
+    "elements": 76,
+    "bounds_px": [
+      [
+        -4.908,
+        0.0,
+        -5.305
+      ],
+      [
+        4.908,
+        15.8,
+        5.9
+      ]
+    ],
+    "file": "water/aqua/aqua.bbmodel",
+    "muzzles": [
+      [
+        0.0,
+        7.7,
+        -5.7
+      ]
+    ]
+  },
+  {
+    "id": "whirlpool",
+    "name_ru": "Водоворот",
+    "element": "water",
+    "size_class": "B",
+    "elements": 109,
+    "bounds_px": [
+      [
+        -7.4,
+        0.0,
+        -4.346
+      ],
+      [
+        8.08518,
+        19.85,
+        6.53
+      ]
+    ],
+    "file": "water/whirlpool/whirlpool.bbmodel",
+    "muzzles": [
+      [
+        0.0,
+        11.3,
+        -3.1
+      ]
+    ]
+  }
+]

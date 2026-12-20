@@ -19,10 +19,12 @@ public final class RoadProject {
     UUID worker, customer, origin;
     Vec3 position;
     String pause = "";
-    int checked, audit;
+    int checked, audit, detours, failures;
+    boolean blocked;
     boolean notifyCustomer;
 
     void quote(Road road, int bridges) {
+        if(road.plan!=null){System.arraycopy(road.plan.estimate(),0,required,0,4);return;}
         int length = road.points().size();
         int grades = 0;
         for (int i = 1; i < length; i++)
@@ -50,13 +52,18 @@ public final class RoadProject {
     }
 
     boolean apply(Road road, UUID from, Inventory inventory, int action) {
+        if(action==4 && blocked && !road.open() && worker!=null && ready() && RoadConfig.PAID_CONSTRUCTION.get()
+                && inventory.player.getUUID().equals(customer) && (road.key().first().equals(from)||road.key().second().equals(from))){
+            blocked=false; failures=0; pause=""; audit=0; road.retryAt=0; road.stalledAttempts=0;
+            return true;
+        }
         if (!road.surveyed() || road.open() || worker != null || !RoadConfig.PAID_CONSTRUCTION.get()
                 || !road.key().first().equals(from) && !road.key().second().equals(from)) return false;
         if (action == 4 && ready()) {
             customer = inventory.player.getUUID();
             origin = from;
             worker = UUID.randomUUID();
-            position = Vec3.atBottomCenterOf(road.points().get(index(road, 0)));
+            position = Vec3.atBottomCenterOf(road.points().get(index(road, 0))).add(0, 3.5, 0);
             return true;
         }
         if (action < 0 || action >= paid.length) return false;
@@ -80,12 +87,16 @@ public final class RoadProject {
         if (!road.surveyed()) return road.exploring() ? road.running ? "Разведка" : "В очереди" : "Не обследован";
         if (!RoadConfig.PAID_CONSTRUCTION.get()) return "Стройка отключена сервером";
         if (!pause.isEmpty()) return "Стройка приостановлена";
-        if (worker != null) return "Зодчий работает";
+        if (worker != null) return checked==road.points().size()?"Проверка дороги":"Зодчий работает";
         return ready() ? "Готов к строительству" : committed() ? "Ожидает материалов" : "Маршрут рассчитан";
     }
 
     public record View(UUID id, int x, int z, int distance, int control, String detail, String name, int length, int[] cost, int[] deposits, String state, int percent,
-                       boolean active, boolean ready) {}
+                       boolean active, boolean ready) {
+        public View from(String source){
+            return new View(id,x,z,distance,control,source+"\n"+detail,name,length,cost,deposits,state,percent,active,ready);
+        }
+    }
 
     public static View view(Road road, String name) {
         return view(road, name, road.key().second(), BlockPos.ZERO,0,null);
@@ -95,13 +106,25 @@ public final class RoadProject {
         if (road==null) return new View(id,pos.getX(),pos.getZ(),distance,5,"",name,0,new int[4],new int[4],"Не обследован",0,true,false);
         var p = road.project;
         int n = road.points().size();
-        boolean mine = road.surveyor==null || road.surveyor.equals(viewer);
+        boolean mine = road.unavailable() || road.surveyor==null || road.surveyor.equals(viewer);
         int control = road.surveyed() || !mine ? 0 : road.exploring() ? 6 : road.paused ? 8 : road.unavailable() ? 9 : 5;
         String detail = road.surveyed() ? p.pause : road.unavailable() ? road.planningStatus :
                 road.explored()>0 ? "Изучено позиций " + road.explored() : road.exploring() ? "Выбор стоянок" : "";
-        return new View(id,pos.getX(),pos.getZ(),distance,control,detail,name, Math.max(0, n - 1), p.required.clone(), p.paid.clone(), p.status(road),
+        if(!road.surveyed() && (road.exploring()||road.paused) && !road.planningStatus.isEmpty())detail=road.planningStatus;
+        if(road.plan!=null && p.pause.isEmpty()){
+            detail=road.plan.summary();
+            if(p.worker!=null && !road.open()){
+                int i=p.index(road,Math.min(n-1,road.finished.cardinality()));
+                var strip=road.plan.strips.get(i);
+                int done=road.finished.cardinality();
+                int built=done==0?0:Math.abs(road.plan.cumulative[p.index(road,done-1)]-road.plan.cumulative[p.index(road,0)]);
+                detail=(p.checked==n?"Проверка "+p.audit+"/"+n:road.plan.kinds.get(i).label+" "+road.plan.number(i)+"/"+road.plan.starts.size())
+                        +"\n"+(road.plan.cursor<strip.length?CivilPlan.action(strip[road.plan.cursor]).label:"Готово")+" · "+built+" бл. · ост. "+(road.plan.meters-built);
+            }
+        }
+        return new View(id,pos.getX(),pos.getZ(),distance,control,detail,name, road.plan==null?Math.max(0,n-1):road.plan.meters, p.required.clone(), p.paid.clone(), p.status(road),
                 road.open() ? 100 : Math.min(99, 100 * road.finished.cardinality() / Math.max(1, n)),
-                road.open() || p.worker != null || !road.surveyed() || !RoadConfig.PAID_CONSTRUCTION.get(), p.ready());
+                road.open() || p.worker != null && (!p.blocked || !p.customer.equals(viewer)) || !road.surveyed() || !RoadConfig.PAID_CONSTRUCTION.get(), p.ready());
     }
 
     CompoundTag save() {
@@ -118,6 +141,9 @@ public final class RoadProject {
             tag.putString("Pause", pause);
             tag.putInt("Checked", checked);
             tag.putInt("Audit", audit);
+            tag.putInt("Failures",failures);
+            tag.putInt("Detours", detours);
+            tag.putBoolean("Blocked", blocked);
             tag.putBoolean("Notify", notifyCustomer);
         }
         return tag;
@@ -135,6 +161,9 @@ public final class RoadProject {
             pause = tag.getString("Pause");
             checked = tag.getInt("Checked");
             audit = tag.getInt("Audit");
+            failures=tag.getInt("Failures");
+            detours = tag.getInt("Detours");
+            blocked = tag.getBoolean("Blocked");
             notifyCustomer = tag.getBoolean("Notify");
         }
     }

@@ -27,16 +27,16 @@ final class TurretGeometry {
     private final ModelPart root;
     private final TurretRig rig;
 
-    private TurretGeometry(JsonObject data, TurretWeapon weapon) {
+    TurretGeometry(JsonObject data, TurretWeapon weapon) {
         JsonObject root = data.getAsJsonObject("root");
         this.texture = ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, data.get("texture").getAsString() + ".png");
         this.root = part(root);
         this.rig = new TurretRig(root);
-        this.root.getChild(weapon == TurretWeapon.EARTH ? "mount" : "base").visible = false;
+        this.root.getChild("base").visible = false;
     }
 
     static TurretGeometry load(ResourceManager resources, TurretWeapon weapon) {
-        ResourceLocation model = ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, "anatomy/" + weapon.model + ".json");
+        ResourceLocation model = ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, "anatomy/" + weapon.geometry() + ".json");
         try (Reader reader = resources.openAsReader(model)) {
             return new TurretGeometry(JsonParser.parseReader(reader).getAsJsonObject(), weapon);
         } catch (IOException e) {

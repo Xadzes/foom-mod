@@ -1,6 +1,5 @@
 package com.foom.entity;
 
-import com.foom.equipment.EquipmentLayout;
 import com.foom.equipment.EquipmentLayout.Address;
 import com.foom.equipment.TurretWeapon;
 import com.foom.entity.ElementalTurretAttacks.Bubble;
@@ -41,29 +40,32 @@ final class CaterpillarWeaponController {
     private final Caterpillar mount;
     private final Function<Address, ItemStack> installedStack;
     private final Map<Address, Turret> turrets = new HashMap<>();
-    private Address[] sockets;
+    private static final Address[] EMPTY = new Address[0];
+    private Address[] sockets = EMPTY;
 
     CaterpillarWeaponController(Caterpillar mount, Function<Address, ItemStack> installedStack) {
         this.mount = mount;
         this.installedStack = installedStack;
     }
 
-    void tick(ServerLevel level) {
+    // Rebuild only on equipment edits. Preserve segment and port/starboard/center firing order.
+    void equipmentChanged(java.util.Set<Address> installed) {
+        sockets = installed.isEmpty() ? EMPTY : installed.stream()
+                .filter(a -> a.point().socket() && a.segment() >= 0)
+                .sorted(java.util.Comparator.comparingInt(Address::segment).thenComparing(Address::point))
+                .toArray(Address[]::new);
+    }
+
+    boolean tick(ServerLevel level) {
+        if (sockets.length == 0) return false;
+        boolean changed = false;
         var passenger = mount.getControllingPassenger();
         boolean operating = passenger instanceof Player player && mount.isOwner(player)
                 || passenger instanceof NpcFoomRider rider && rider.canOperateFoomWeapons(mount);
-        if (sockets == null) {
-            sockets = new Address[mount.bodyCapacity() * 3];
-            for (int i = 0; i < mount.bodyCapacity(); i++) {
-                sockets[i * 3] = new Address(i, EquipmentLayout.Point.PORT);
-                sockets[i * 3 + 1] = new Address(i, EquipmentLayout.Point.STARBOARD);
-                sockets[i * 3 + 2] = new Address(i, EquipmentLayout.Point.CENTER);
-            }
-        }
         int segments = mount.getSegmentCount();
         int activeTurrets = 0;
-        for (int i = 0; i < segments * 3; i++) {
-            Address address = sockets[i];
+        for (Address address : sockets) {
+            if (address.segment() >= segments) break;
             ItemStack stack = installedStack.apply(address);
             TurretWeapon weapon = TurretWeapon.of(stack.getItem());
             if (weapon == null) {
@@ -76,9 +78,10 @@ final class CaterpillarWeaponController {
                 turrets.put(address, turret);
             }
             tickTurret(level, address, turret, operating);
+            changed |= turret.visualChanged();
         }
 
-        if (turrets.size() == activeTurrets) return;
+        if (turrets.size() == activeTurrets) return changed;
         Iterator<Map.Entry<Address, Turret>> iterator = turrets.entrySet().iterator();
         while (iterator.hasNext()) {
             Address address = iterator.next().getKey();
@@ -87,6 +90,7 @@ final class CaterpillarWeaponController {
                 iterator.remove();
             }
         }
+        return true;
     }
 
     private void tickTurret(ServerLevel level, Address address, Turret turret, boolean operating) {
@@ -139,6 +143,13 @@ final class CaterpillarWeaponController {
         TurretGeometryData geometry = TurretGeometryData.mounted(mount, address,
                 CaterpillarMotion.sample(mount, 1), weapon);
         ShotPose shot = geometry.shot(turret.yaw, turret.pitch);
+        if (turret.attack != null) {
+            if (!turret.attack.tick(level, mount, shot.center())) {
+                stopFire(level, turret);
+                turret.status = Status.COOLDOWN;
+            }
+            return;
+        }
         if (weapon == TurretWeapon.FIRE && turret.status == Status.FIRING) {
             if (turret.target != null && validTarget(weapon, shot.center(), turret.target)
                     && geometry.covers(turret.target.getBoundingBox().getCenter())) {
@@ -164,6 +175,7 @@ final class CaterpillarWeaponController {
             }
             if (turret.fireTicks % EARTH_SHOT_INTERVAL == 0
                     && elementalMuzzleClear(level, geometry.socket(), shot.center())) {
+                shotEffects(level, turret, shot);
                 ElementalTurretAttacks.earth(level, mount, shot.center(), shot.forward());
             }
             if (turret.fireTicks == EARTH_LAST_SHOT) {
@@ -259,7 +271,7 @@ final class CaterpillarWeaponController {
                 turret.status = Status.FIRING;
                 turret.fireTicks = 0;
                 turret.chargeTicks = 0;
-                level.playSound(null, mount, SoundEvents.BEACON_POWER_SELECT, mount.getSoundSource(), 0.9F, 0.7F);
+                shotEffects(level, turret, shot);
             }
         } else {
             stopCharge(level, turret);
@@ -272,8 +284,14 @@ final class CaterpillarWeaponController {
                 && CrystalBeam.clip(level, mount, socket, muzzle).getType() == HitResult.Type.MISS;
     }
 
+    private void shotEffects(ServerLevel level, Turret turret, ShotPose shot) {
+        turret.lastShot = level.getGameTime();
+        WeaponEffects.fire(level, mount, turret.weapon, shot);
+    }
+
     private void fireElemental(ServerLevel level, Turret turret, ShotPose shot) {
         turret.energy -= turret.weapon.cost;
+        shotEffects(level, turret, shot);
         switch (turret.weapon) {
             case FIRE -> {
                 turret.status = Status.FIRING;
@@ -286,8 +304,6 @@ final class CaterpillarWeaponController {
                 turret.cooldown = turret.weapon.cooldown;
                 turret.target = null;
                 turret.status = Status.COOLDOWN;
-                level.playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.BUBBLE_COLUMN_UPWARDS_AMBIENT,
-                        mount.getSoundSource(), 1, 1.2F);
             }
             case EARTH -> {
                 turret.status = Status.FIRING;
@@ -295,6 +311,14 @@ final class CaterpillarWeaponController {
                 ElementalTurretAttacks.earth(level, mount, shot.center(), shot.forward());
             }
             case CRYSTAL -> throw new IllegalStateException("Crystal turret uses its beam");
+            default -> {
+                turret.status = Status.FIRING;
+                turret.attack = new ArmamentAttack(turret.weapon, turret.target, shot.center());
+                if (!turret.attack.tick(level, mount, shot.center())) {
+                    stopFire(level, turret);
+                    turret.status = Status.COOLDOWN;
+                }
+            }
         }
     }
 
@@ -361,6 +385,7 @@ final class CaterpillarWeaponController {
     }
 
     private void stopFire(ServerLevel level, Turret turret) {
+        turret.attack = null;
         if (turret.status == Status.FIRING) {
             turret.cooldown = turret.weapon.cooldown;
             turret.fireTicks = 0;
@@ -386,13 +411,13 @@ final class CaterpillarWeaponController {
         return turret == null ? 0 : turret.energy;
     }
 
-    boolean addCrystal(Address address, ItemStack crystal) {
+    boolean loadPack(Address address, ItemStack pack) {
         Turret turret = get(address);
-        if (turret == null || turret.energy > turret.weapon.capacity() - TurretWeapon.ENERGY_PER_CRYSTAL
-                || !crystal.is(turret.weapon.ammo())) {
+        if (turret == null || pack.isEmpty() || turret.energy > turret.weapon.capacity() - TurretWeapon.ENERGY_PER_PACK
+                || !pack.is(turret.weapon.ammo())) {
             return false;
         }
-        turret.energy += TurretWeapon.ENERGY_PER_CRYSTAL;
+        turret.energy += TurretWeapon.ENERGY_PER_PACK;
         return true;
     }
 
@@ -445,7 +470,7 @@ final class CaterpillarWeaponController {
         tag.putFloat("pitchOld", turret.pitchOld);
         tag.putInt("charge", turret.chargeTicks);
         tag.putInt("cooldown", turret.cooldown);
-        if (turret.weapon == TurretWeapon.EARTH) tag.putInt("burstTick", turret.fireTicks);
+        if (turret.lastShot >= 0) tag.putLong("lastShot", turret.lastShot);
         if (turret.beam != null) {
             CompoundTag beam = new CompoundTag();
             CrystalBeam.putPoint(beam, "left", turret.beam.muzzles.get(0));
@@ -457,6 +482,7 @@ final class CaterpillarWeaponController {
             beam.putBoolean("firing", turret.status == Status.FIRING);
             tag.put("beam", beam);
         }
+        turret.lastVisual = tag;
         return tag;
     }
 
@@ -516,6 +542,20 @@ final class CaterpillarWeaponController {
     }
 
     private static final class Turret {
+        // Published tags are immutable. Never mutate the previous synced entity snapshot.
+        private CompoundTag lastVisual;
+
+        private boolean visualChanged() {
+            var old = lastVisual;
+            return old == null || beam != null || old.contains("beam")
+                    || old.getInt("energy") != energy || old.getBoolean("enabled") != enabled
+                    || !status.name().equals(old.getString("state"))
+                    || old.getFloat("yaw") != yaw || old.getFloat("pitch") != pitch
+                    || old.getFloat("yawOld") != yawOld || old.getFloat("pitchOld") != pitchOld
+                    || old.getInt("charge") != chargeTicks || old.getInt("cooldown") != cooldown
+                    || (old.contains("lastShot") ? old.getLong("lastShot") : -1L) != lastShot;
+        }
+
         private final TurretWeapon weapon;
         private int energy;
         private boolean enabled = true;
@@ -523,6 +563,7 @@ final class CaterpillarWeaponController {
         private int scanTicks = SEARCH_INTERVAL - 1;
         private int chargeTicks;
         private int fireTicks;
+        private long lastShot = -1;
         private float yaw;
         private float pitch;
         private float yawOld;
@@ -531,6 +572,7 @@ final class CaterpillarWeaponController {
         private Status status = Status.STANDBY;
         private Beam beam;
         private Bubble bubble;
+        private ArmamentAttack attack;
 
         private Turret(TurretWeapon weapon) {
             this.weapon = weapon;

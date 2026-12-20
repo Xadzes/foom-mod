@@ -1,4 +1,43 @@
 {
+  "entity.creatures.builder_ambient": {"subtitle":"subtitles.foom.entity.creatures.builder_ambient","sounds":["foom:entity/creatures/builder_ambient"]},
+  "entity.creatures.builder_hurt": {"subtitle":"subtitles.foom.entity.creatures.builder_hurt","sounds":["foom:entity/creatures/builder_hurt"]},
+  "entity.creatures.builder_death": {"subtitle":"subtitles.foom.entity.creatures.builder_death","sounds":["foom:entity/creatures/builder_death"]},
+  "entity.creatures.builder_action": {"subtitle":"subtitles.foom.entity.creatures.builder_action","sounds":["foom:entity/creatures/builder_action"]},
+  "entity.creatures.trader_ambient": {"subtitle":"subtitles.foom.entity.creatures.trader_ambient","sounds":["foom:entity/creatures/trader_ambient"]},
+  "entity.creatures.trader_hurt": {"subtitle":"subtitles.foom.entity.creatures.trader_hurt","sounds":["foom:entity/creatures/trader_hurt"]},
+  "entity.creatures.trader_death": {"subtitle":"subtitles.foom.entity.creatures.trader_death","sounds":["foom:entity/creatures/trader_death"]},
+  "entity.creatures.trader_action": {"subtitle":"subtitles.foom.entity.creatures.trader_action","sounds":["foom:entity/creatures/trader_action"]},
+  "entity.creatures.bandit_ambient": {"subtitle":"subtitles.foom.entity.creatures.bandit_ambient","sounds":["foom:entity/creatures/bandit_ambient"]},
+  "entity.creatures.bandit_hurt": {"subtitle":"subtitles.foom.entity.creatures.bandit_hurt","sounds":["foom:entity/creatures/bandit_hurt"]},
+  "entity.creatures.bandit_death": {"subtitle":"subtitles.foom.entity.creatures.bandit_death","sounds":["foom:entity/creatures/bandit_death"]},
+  "entity.creatures.bandit_action": {"subtitle":"subtitles.foom.entity.creatures.bandit_action","sounds":["foom:entity/creatures/bandit_action"]},
+  "entity.creatures.guardian_ambient": {"subtitle":"subtitles.foom.entity.creatures.guardian_ambient","sounds":["foom:entity/creatures/guardian_ambient"]},
+  "entity.creatures.guardian_hurt": {"subtitle":"subtitles.foom.entity.creatures.guardian_hurt","sounds":["foom:entity/creatures/guardian_hurt"]},
+  "entity.creatures.guardian_death": {"subtitle":"subtitles.foom.entity.creatures.guardian_death","sounds":["foom:entity/creatures/guardian_death"]},
+  "entity.creatures.guardian_action": {"subtitle":"subtitles.foom.entity.creatures.guardian_action","sounds":["foom:entity/creatures/guardian_action"]},
+  "entity.creatures.melee_ambient": {"subtitle":"subtitles.foom.entity.creatures.melee_ambient","sounds":["foom:entity/creatures/melee_ambient"]},
+  "entity.creatures.melee_hurt": {"subtitle":"subtitles.foom.entity.creatures.melee_hurt","sounds":["foom:entity/creatures/melee_hurt"]},
+  "entity.creatures.melee_death": {"subtitle":"subtitles.foom.entity.creatures.melee_death","sounds":["foom:entity/creatures/melee_death"]},
+  "entity.creatures.melee_action": {"subtitle":"subtitles.foom.entity.creatures.melee_action","sounds":["foom:entity/creatures/melee_action"]},
+  "entity.creatures.ranged_ambient": {"subtitle":"subtitles.foom.entity.creatures.ranged_ambient","sounds":["foom:entity/creatures/ranged_ambient"]},
+  "entity.creatures.ranged_hurt": {"subtitle":"subtitles.foom.entity.creatures.ranged_hurt","sounds":["foom:entity/creatures/ranged_hurt"]},
+  "entity.creatures.ranged_death": {"subtitle":"subtitles.foom.entity.creatures.ranged_death","sounds":["foom:entity/creatures/ranged_death"]},
+  "entity.creatures.ranged_action": {"subtitle":"subtitles.foom.entity.creatures.ranged_action","sounds":["foom:entity/creatures/ranged_action"]},
+  "entity.creatures.flying_ambient": {"subtitle":"subtitles.foom.entity.creatures.flying_ambient","sounds":["foom:entity/creatures/flying_ambient"]},
+  "entity.creatures.flying_hurt": {"subtitle":"subtitles.foom.entity.creatures.flying_hurt","sounds":["foom:entity/creatures/flying_hurt"]},
+  "entity.creatures.flying_death": {"subtitle":"subtitles.foom.entity.creatures.flying_death","sounds":["foom:entity/creatures/flying_death"]},
+  "entity.creatures.flying_action": {"subtitle":"subtitles.foom.entity.creatures.flying_action","sounds":["foom:entity/creatures/flying_action"]},
+  "entity.creatures.foom_sleep": {"subtitle":"subtitles.foom.entity.creatures.foom_sleep","sounds":["foom:entity/creatures/foom_sleep"]},
+  "entity.creatures.foom_purr": {"subtitle":"subtitles.foom.entity.creatures.foom_purr","sounds":["foom:entity/creatures/foom_purr"]},
+  "entity.caterpillar.habit.yawn": {"subtitle":"subtitles.foom.entity.caterpillar.habit.yawn","sounds":["foom:entity/caterpillar/habits/yawn"]},
+  "entity.caterpillar.habit.curious": {"subtitle":"subtitles.foom.entity.caterpillar.habit.curious","sounds":["foom:entity/caterpillar/habits/curious"]},
+  "entity.caterpillar.habit.rejoice": {"subtitle":"subtitles.foom.entity.caterpillar.habit.rejoice","sounds":["foom:entity/caterpillar/habits/rejoice"]},
+  "entity.caterpillar.habit.sneeze": {"subtitle":"subtitles.foom.entity.caterpillar.habit.sneeze","sounds":["foom:entity/caterpillar/habits/sneeze"]},
+  "entity.caterpillar.habit.shy": {"subtitle":"subtitles.foom.entity.caterpillar.habit.shy","sounds":["foom:entity/caterpillar/habits/shy"]},
+  "entity.caterpillar.habit.grumble": {"subtitle":"subtitles.foom.entity.caterpillar.habit.grumble","sounds":["foom:entity/caterpillar/habits/grumble"]},
+  "entity.caterpillar.habit.sniff": {"subtitle":"subtitles.foom.entity.caterpillar.habit.sniff","sounds":["foom:entity/caterpillar/habits/sniff"]},
+  "entity.caterpillar.habit.curl": {"subtitle":"subtitles.foom.entity.caterpillar.habit.curl","sounds":["foom:entity/caterpillar/habits/curl"]},
+  "entity.caterpillar.habit.beg": {"subtitle":"subtitles.foom.entity.caterpillar.habit.beg","sounds":["foom:entity/caterpillar/habits/beg"]},
   "entity.caterpillar.ambient": {
     "subtitle": "subtitles.foom.entity.caterpillar.ambient",
     "sounds": ["foom:entity/caterpillar/spok"]
@@ -167,6 +206,195 @@
         "name": "minecraft:block.sculk.break",
         "type": "event",
         "pitch": 0.64
+      }
+    ]
+  },
+  "weapon.sputnik": {
+    "subtitle": "subtitles.foom.weapon.sputnik",
+    "sounds": [
+      {
+        "name": "foom:armament/sputnik",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "weapon.turret": {
+    "subtitle": "subtitles.foom.weapon.turret",
+    "sounds": [
+      {
+        "name": "foom:armament/turret",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "weapon.spear": {
+    "subtitle": "subtitles.foom.weapon.spear",
+    "sounds": [
+      {
+        "name": "foom:armament/spear",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "weapon.spark": {
+    "subtitle": "subtitles.foom.weapon.spark",
+    "sounds": [
+      {
+        "name": "foom:armament/spark",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "weapon.fire_turret": {
+    "subtitle": "subtitles.foom.weapon.fire_turret",
+    "sounds": [
+      {
+        "name": "foom:armament/fire_turret",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "weapon.volcano": {
+    "subtitle": "subtitles.foom.weapon.volcano",
+    "sounds": [
+      {
+        "name": "foom:armament/volcano",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "weapon.hammer": {
+    "subtitle": "subtitles.foom.weapon.hammer",
+    "sounds": [
+      {
+        "name": "foom:armament/hammer",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "weapon.earth_turret": {
+    "subtitle": "subtitles.foom.weapon.earth_turret",
+    "sounds": [
+      {
+        "name": "foom:armament/earth_turret",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "weapon.cataclysm": {
+    "subtitle": "subtitles.foom.weapon.cataclysm",
+    "sounds": [
+      {
+        "name": "foom:armament/cataclysm",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "weapon.drop": {
+    "subtitle": "subtitles.foom.weapon.drop",
+    "sounds": [
+      {
+        "name": "foom:armament/drop",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "weapon.water_turret": {
+    "subtitle": "subtitles.foom.weapon.water_turret",
+    "sounds": [
+      {
+        "name": "foom:armament/water_turret",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "weapon.whirlpool": {
+    "subtitle": "subtitles.foom.weapon.whirlpool",
+    "sounds": [
+      {
+        "name": "foom:armament/whirlpool",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "weapon.icicle": {
+    "subtitle": "subtitles.foom.weapon.icicle",
+    "sounds": [
+      {
+        "name": "foom:armament/icicle",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "weapon.cryostasis": {
+    "subtitle": "subtitles.foom.weapon.cryostasis",
+    "sounds": [
+      {
+        "name": "foom:armament/cryostasis",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "weapon.absolute_zero": {
+    "subtitle": "subtitles.foom.weapon.absolute_zero",
+    "sounds": [
+      {
+        "name": "foom:armament/absolute_zero",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "weapon.discharge": {
+    "subtitle": "subtitles.foom.weapon.discharge",
+    "sounds": [
+      {
+        "name": "foom:armament/discharge",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "weapon.cascade": {
+    "subtitle": "subtitles.foom.weapon.cascade",
+    "sounds": [
+      {
+        "name": "foom:armament/cascade",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "weapon.thunderer": {
+    "subtitle": "subtitles.foom.weapon.thunderer",
+    "sounds": [
+      {
+        "name": "foom:armament/thunderer",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "weapon.parasite": {
+    "subtitle": "subtitles.foom.weapon.parasite",
+    "sounds": [
+      {
+        "name": "foom:armament/parasite",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "weapon.vampire": {
+    "subtitle": "subtitles.foom.weapon.vampire",
+    "sounds": [
+      {
+        "name": "foom:armament/vampire",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "weapon.devourer": {
+    "subtitle": "subtitles.foom.weapon.devourer",
+    "sounds": [
+      {
+        "name": "foom:armament/devourer",
+        "attenuation_distance": 24
       }
     ]
   }

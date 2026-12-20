@@ -18,11 +18,19 @@ public final class TradePurchase {
 
     public static Result buy(Inventory inventory, TradeCatalog.Offer offer) {
         if (offer == null) return Result.UNAVAILABLE;
-        if (balance(inventory) < offer.price()) return Result.NOT_ENOUGH_COINS;
+        return transact(inventory, offer.price(), offer.result());
+    }
+
+    public static boolean pay(Inventory inventory, int price) {
+        return price > 0 && transact(inventory, price, ItemStack.EMPTY) == Result.SUCCESS;
+    }
+
+    private static Result transact(Inventory inventory, int price, ItemStack item) {
+        if (balance(inventory) < price) return Result.NOT_ENOUGH_COINS;
 
         // Plan against the inventory after payment, including slots emptied by the payment.
         var planned = inventory.items.stream().map(ItemStack::copy).toArray(ItemStack[]::new);
-        int owed = offer.price();
+        int owed = price;
         for (int slot = 0; slot < planned.length && owed > 0; slot++) {
             var stack = planned[slot];
             if (isCoin(stack)) {
@@ -32,7 +40,6 @@ public final class TradePurchase {
             }
         }
 
-        var item = offer.result();
         int limit = Math.min(item.getMaxStackSize(), inventory.getMaxStackSize());
         for (ItemStack stack : planned) {
             if (item.isEmpty()) break;

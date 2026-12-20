@@ -1,0 +1,27 @@
+{
+  "type": "foom:crystal_shaped",
+  "category": "equipment",
+  "pattern": [
+    "BCB",
+    "ITI",
+    "BCB"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "foom:ether_crystal"
+    },
+    "B": {
+      "item": "foom:ether_core"
+    },
+    "T": {
+      "item": "foom:crystal_turret"
+    }
+  },
+  "result": {
+    "id": "foom:spear",
+    "count": 1
+  }
+}

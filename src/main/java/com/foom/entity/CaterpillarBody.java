@@ -49,8 +49,30 @@ final class CaterpillarBody {
         resetTrail();
     }
 
+    static Vec3 coil(Caterpillar mount,int index,float amount) {
+        Vec3 point=mount.position();
+        float sign=(mount.getUUID().hashCode()&1)==0?1:-1;
+        double previous=0;
+        for(int i=0;i<=index;i++) {
+            double distance=mount.segmentSpacing(i);
+            float turn=sign*amount*360F*i/(mount.getSegmentCount()+1);
+            point=point.add(CaterpillarTrail.behind(mount.yBodyRot+turn,distance-previous));
+            previous=distance;
+        }
+        return point;
+    }
+
     void tick() {
         var dance = mount.dancePose();
+        if (mount.habit()==CaterpillarHabits.Action.CURL && !dance.articulated()) {
+            float amount=FoomGesture.curl(mount.habitAge(0));
+            for(int i=0;i<parts.length;i++){
+                var target=i<mount.getSegmentCount()?coil(mount,i,amount):mount.position();
+                parts[i].follow(parts[i].position(),target);
+            }
+            dancing=true;
+            return;
+        }
         if (dance.articulated()) {
             var joints = dance.joints(mount,0);
             for (int segment = 0; segment < parts.length; segment++) {

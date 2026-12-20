@@ -100,12 +100,12 @@ final class TurretScreen extends AbstractContainerScreen<TurretMenu> {
 
     @Override public void render(GuiGraphics g,int x,int y,float partial) {
         tip=null;
-        convert.active=menu.energy()+TurretWeapon.ENERGY_PER_CRYSTAL<=menu.weapon().capacity()
+        convert.active=menu.energy()+TurretWeapon.ENERGY_PER_PACK<=menu.weapon().capacity()
                 && menu.getSlot(0).getItem().is(menu.weapon().ammo());
         toggle.setMessage(Component.translatable(menu.enabled()?"foom.turret.disable":"foom.turret.enable"));
         super.render(g,x,y,partial);
         if (hoveredSlot==menu.getSlot(0) && !hoveredSlot.hasItem())
-            tip=tr("fuel",menu.weapon().ammo().getDescription(),TurretWeapon.ENERGY_PER_CRYSTAL);
+            tip=tr("fuel",menu.weapon().ammo().getDescription(),TurretWeapon.ENERGY_PER_PACK);
         if (tip!=null) g.renderTooltip(font,tip,x,y);
         else renderTooltip(g,x,y);
     }
@@ -128,7 +128,7 @@ final class TurretScreen extends AbstractContainerScreen<TurretMenu> {
         g.fill(16,top+23,50,top+24,weapon.glow);
         var icon=ResourceLocation.fromNamespaceAndPath("foom","textures/gui/genetics/element_"+weapon.element+".png");
         g.blit(icon,18,top+4,17,17,0,0,32,32,32,32);
-        var heading=weapon==TurretWeapon.CRYSTAL?Component.translatable("foom.turret.title"):menu.turretStack().getHoverName();
+        var heading=menu.turretStack().getHoverName();
         var location=tr("location",Component.translatable("foom.rack."+weapon.size()),menu.address().segment()+1,
                 Component.translatable("foom.equipment.slot."+menu.address().point().name().toLowerCase(Locale.ROOT)));
         int right=w-19-font.width(location);
@@ -141,7 +141,10 @@ final class TurretScreen extends AbstractContainerScreen<TurretMenu> {
         for (var slot:menu.slots) {
             int x=slot.x-1,y=slot.y-1;
             panel(g,x,y,18,18,0xff0a101d,slot.index==0?GOLD:RIM);
-            if (slot.index==0 && !slot.hasItem()) WeaponPixels.icon(g,"gem",x+4,y+4,0xffb693fb);
+            if (slot.index==0 && !slot.hasItem()) {
+                g.renderItem(weapon.ammo().getDefaultInstance(),slot.x,slot.y);
+                g.fill(slot.x,slot.y,slot.x+16,slot.y+16,200,0x990a101d);
+            }
         }
         WeaponPixels.rune(g,w/2,231);
         for(int sx:new int[]{1,-1}) for(int sy:new int[]{1,-1})
@@ -185,7 +188,7 @@ final class TurretScreen extends AbstractContainerScreen<TurretMenu> {
         g.fill(12,117,171,121,DARK);
         int end=12+159*menu.energy()/weapon.capacity();
         g.fillGradient(12,117,end,121,0xffb3fff9,0xff18b9bc);
-        for (int n=TurretWeapon.ENERGY_PER_CRYSTAL;n<weapon.capacity();n+=TurretWeapon.ENERGY_PER_CRYSTAL) {
+        for (int n=TurretWeapon.ENERGY_PER_PACK;n<weapon.capacity();n+=TurretWeapon.ENERGY_PER_PACK) {
             int mark=12+159*n/weapon.capacity();
             g.fill(mark,117,mark+1,121,DARK);
         }

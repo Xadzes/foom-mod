@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "BCB",
+    " B "
+  ],
+  "key": {
+    "B": {
+      "item": "minecraft:basalt"
+    },
+    "C": {
+      "item": "foom:darkness_crystal"
+    }
+  },
+  "result": {
+    "id": "foom:darkness_veined_basalt",
+    "count": 4
+  }
+}

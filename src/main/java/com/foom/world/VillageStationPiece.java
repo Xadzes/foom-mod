@@ -59,26 +59,32 @@ public final class VillageStationPiece extends StructurePiece {
                     if (dx != -ring && dx != ring && dz != -ring && dz != ring) continue;
                     int x = center.getX() + dx;
                     int z = center.getZ() + dz;
-                    var footprint = new BoundingBox(x - RADIUS, context.heightAccessor().getMinBuildHeight(), z + FRONT,
+                    var footprint = new BoundingBox(x - RADIUS, context.heightAccessor().getMinBuildHeight(), z + FRONT - 1,
                             x + RADIUS, context.heightAccessor().getMaxBuildHeight() - 1, z + BACK);
                     if (pieces.findCollisionPiece(footprint) != null) continue;
                     sampled++;
                     int middle = height(context, x, z, Heightmap.Types.WORLD_SURFACE_WG);
-                    int lowest = middle;
-                    int highest = middle;
+                    int entrance = height(context,x,z+FRONT-1,Heightmap.Types.WORLD_SURFACE_WG);
+                    if (entrance!=height(context,x,z+FRONT-1,Heightmap.Types.OCEAN_FLOOR_WG))continue;
+                    boolean wet=false;
+                    int lowest = Math.min(middle,entrance);
+                    int highest = Math.max(middle,entrance);
                     for (int ox : new int[]{-RADIUS, RADIUS}) {
                         for (int oz : new int[]{FRONT, BACK}) {
                             int y = height(context, x + ox, z + oz, Heightmap.Types.WORLD_SURFACE_WG);
+                            wet |= y!=height(context,x+ox,z+oz,Heightmap.Types.OCEAN_FLOOR_WG);
                             lowest = Math.min(lowest, y);
                             highest = Math.max(highest, y);
                         }
                     }
                     if (highest + HEIGHT > context.heightAccessor().getMaxBuildHeight()) continue;
                     boolean dry = middle == height(context, x, z, Heightmap.Types.OCEAN_FLOOR_WG);
-                    int score = (dry ? 0 : 400) + (highest - lowest) * 32 + ring;
+                    if(!dry||wet||highest-lowest>3)continue;
+                    int floor=Math.clamp((lowest+highest)/2,entrance-1,entrance+1);
+                    int score = (highest-lowest)*32 + Math.abs(floor-entrance)*8 + ring;
                     if (score < bestScore) {
                         bestScore = score;
-                        best = new BlockPos(x, highest - 1, z);
+                        best = new BlockPos(x, floor - 1, z);
                     }
                     if (dry && highest - lowest <= 2) {
                         pieces.addPiece(new VillageStationPiece(best, origin, style));
@@ -97,7 +103,7 @@ public final class VillageStationPiece extends StructurePiece {
     }
 
     private static BoundingBox bounds(BlockPos floor) {
-        return new BoundingBox(floor.getX() - RADIUS, floor.getY() - DEPTH, floor.getZ() + FRONT,
+        return new BoundingBox(floor.getX() - RADIUS, floor.getY(), floor.getZ() + FRONT - 1,
                 floor.getX() + RADIUS, floor.getY() + HEIGHT, floor.getZ() + BACK);
     }
 
@@ -116,7 +122,7 @@ public final class VillageStationPiece extends StructurePiece {
 
     public void place(WorldGenLevel level, BoundingBox limit) {
         BlockPos center = new BlockPos((boundingBox.minX() + boundingBox.maxX()) / 2, floorY,
-                boundingBox.minZ() - FRONT);
+                boundingBox.maxZ() - BACK);
         Palette palette = Palette.forVillage(style);
         for (int x = -3; x <= 3; x++) {
             for (int z = FRONT; z < BACK; z++) {
@@ -138,13 +144,30 @@ public final class VillageStationPiece extends StructurePiece {
                     BlockPos headroom = floor.above(y);
                     if (!limit.isInside(headroom)) continue;
                     var state = level.getBlockState(headroom);
-                    if (state.is(net.minecraft.tags.BlockTags.LEAVES) || state.canBeReplaced()) {
+                    if (state.is(net.minecraft.tags.BlockTags.DIRT) || state.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD)
+                            || state.is(net.minecraft.tags.BlockTags.SAND) || state.is(net.minecraft.tags.BlockTags.LOGS)
+                            || state.is(net.minecraft.tags.BlockTags.LEAVES) || state.canBeReplaced()) {
                         put(level, limit, headroom, Blocks.AIR);
                     }
                 }
             }
         }
+        // A short apron follows the sampled entrance rather than excavating a flat yard.
+        for(int x=-1;x<=1;x++){
+            var entry=center.offset(x,0,FRONT-1);
+            if(!limit.isInside(entry)||!boundingBox.isInside(entry))continue;
+            for(int dy=1;dy>=-1;dy--){
+                var p=entry.above(dy);
+                var state=level.getBlockState(p);
+                if(state.is(net.minecraft.tags.BlockTags.DIRT)||state.is(net.minecraft.tags.BlockTags.SAND)){
+                    if(level.getBlockState(p.above()).canBeReplaced())put(level,limit,p,Blocks.DIRT_PATH);
+                    break;
+                }
+                if(!state.canBeReplaced())break;
+            }
+        }
         workshop(level, limit, center, palette);
+        put(level, limit, center.offset(2,1,-1), FoomEconomy.ROAD_TERMINAL.get());
         BlockPos terminal = center.offset(-2, 1, 2);
         if (limit.isInside(terminal) && limit.isInside(terminal.above())) {
             FoomEconomy.CRYSTAL_TRADE_TERMINAL.get().placeAt(level, terminal, Direction.NORTH, Block.UPDATE_CLIENTS);

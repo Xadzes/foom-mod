@@ -44,11 +44,12 @@ public final class FoomClient {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(com.foom.crystal.CrystalRegistry.BEACON_ENTITY.get(), CrystalBeaconRenderer::new);
-        event.registerEntityRenderer(Foom.ROAD_BUILDER.get(), CaterpillarRenderer::new);
+        event.registerEntityRenderer(Foom.FOOM_MERCHANT.get(), FoomMerchantRenderer::new);
+        event.registerEntityRenderer(Foom.ROAD_BUILDER.get(), BuilderGear::new);
         event.registerEntityRenderer(Foom.CATERPILLAR.get(), CaterpillarRenderer::new);
         event.registerEntityRenderer(Foom.BONE_GUARDIAN_FOOM.get(), CaterpillarRenderer::new);
         event.registerEntityRenderer(Foom.CARAVAN_TRADER.get(), net.minecraft.client.renderer.entity.VillagerRenderer::new);
-        event.registerEntityRenderer(Foom.BANDIT_RIDER.get(), net.minecraft.client.renderer.entity.PillagerRenderer::new);
+        event.registerEntityRenderer(Foom.BANDIT_RIDER.get(), BanditRenderer::new);
         event.registerEntityRenderer(Foom.CRYSTALLIX.get(), CrystallixRenderer::new);
         event.registerEntityRenderer(Foom.FLYING_CRYSTALLIX.get(), FlyingCrystallixRenderer::new);
         event.registerEntityRenderer(Foom.CRYSTALLIX_SHARD.get(), CrystallixShardRenderer::new);
@@ -58,6 +59,7 @@ public final class FoomClient {
     public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(FoomEconomy.CRYSTAL_MENU.get(), CrystalWorkbenchScreen::new);
         event.register(FoomEconomy.TRADE_MENU.get(), TradeScreen::new);
+        event.register(FoomEconomy.ROAD_MENU.get(), RoadTerminalScreen::new);
         event.register(Foom.CARGO_MENU.get(), CargoScreen::new);
         event.register(Foom.EQUIPMENT_MENU.get(), EquipmentScreen::new);
         event.register(Foom.TURRET_MENU.get(), TurretScreen::new);

@@ -67,6 +67,7 @@ final class CaterpillarPart extends PartEntity<Caterpillar> {
 
     @Override
     public InteractionResult interactAt(Player player, Vec3 hit, InteractionHand hand) {
+        if (isActive() && getParent().saleTier() > 0) return FoomMerchant.select(getParent(), player, hand);
         if (!isActive()) return InteractionResult.PASS;
         InteractionResult bed = CaterpillarFurBed.interact(getParent(), segment, player, hand);
         if (bed.consumesAction()) return bed;

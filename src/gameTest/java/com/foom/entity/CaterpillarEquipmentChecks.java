@@ -253,7 +253,7 @@ public final class CaterpillarEquipmentChecks {
                         && owner.containerMenu instanceof TurretMenu opened && opened.address().equals(address),
                 "The equipment button did not open the selected turret");
         var turret = (TurretMenu) owner.containerMenu;
-        turret.getSlot(0).set(new ItemStack(com.foom.economy.FoomEconomy.FOOM_CRYSTAL.get()));
+        turret.getSlot(0).set(new ItemStack(TurretWeapon.CRYSTAL.ammo()));
         helper.assertTrue(turret.clickMenuButton(owner, TurretMenu.REFUEL_BUTTON)
                         && foom.equipment().turretEnergy(address) == 10,
                 "A newly installed turret could not be armed through the menu");
@@ -278,21 +278,25 @@ public final class CaterpillarEquipmentChecks {
         TurretMenu menu = new TurretMenu(3, owner.getInventory(), foom, address);
         helper.assertTrue(menu.stillValid(owner), "Owner could not access installed turret");
 
-        menu.getSlot(0).set(new ItemStack(com.foom.economy.FoomEconomy.FOOM_CRYSTAL.get(), 3));
+        var loose = new ItemStack(com.foom.economy.FoomEconomy.FOOM_CRYSTAL.get());
+        menu.getSlot(0).set(loose);
+        helper.assertTrue(!menu.getSlot(0).mayPlace(loose) && !menu.clickMenuButton(owner, TurretMenu.REFUEL_BUTTON)
+                && loose.getCount() == 1 && foom.equipment().turretEnergy(address) == 0, "Loose crystal accepted");
+        menu.getSlot(0).set(new ItemStack(TurretWeapon.CRYSTAL.ammo(), 3));
         helper.assertTrue(menu.clickMenuButton(owner, TurretMenu.REFUEL_BUTTON)
                         && menu.clickMenuButton(owner, TurretMenu.REFUEL_BUTTON)
                         && foom.equipment().turretEnergy(address) == 20,
-                "Two crystals did not add exactly 20 energy");
+                "Two batteries did not add exactly 20 energy");
         helper.assertTrue(menu.clickMenuButton(owner, TurretMenu.REFUEL_BUTTON)
                         && foom.equipment().turretEnergy(address) == 30
                         && menu.getSlot(0).getItem().getCount() == 0,
-                "A third crystal did not fill the reservoir exactly");
+                "A third battery did not fill the reservoir exactly");
 
-        menu.getSlot(0).set(new ItemStack(com.foom.economy.FoomEconomy.FOOM_CRYSTAL.get()));
+        menu.getSlot(0).set(new ItemStack(TurretWeapon.CRYSTAL.ammo()));
         helper.assertTrue(!menu.clickMenuButton(owner, TurretMenu.REFUEL_BUTTON)
                         && menu.getSlot(0).getItem().getCount() == 1
                         && foom.equipment().turretEnergy(address) == 30,
-                "A full reservoir consumed a crystal");
+                "A full reservoir consumed a battery");
         helper.assertTrue(!menu.clickMenuButton(stranger, TurretMenu.REFUEL_BUTTON)
                         && foom.equipment().turretEnergy(address) == 30,
                 "A foreign player modified turret energy");
@@ -329,7 +333,7 @@ public final class CaterpillarEquipmentChecks {
                 new ItemStack(Foom.RACKS.get(com.foom.equipment.WeaponRack.MEDIUM).get())), "Missing medium rack");
         foom.equipment().install(owner, address, new ItemStack(Foom.CRYSTAL_TURRET.get()));
         foom.equipment().refuelTurret(owner, address,
-                new ItemStack(com.foom.economy.FoomEconomy.FOOM_CRYSTAL.get()));
+                new ItemStack(TurretWeapon.CRYSTAL.ammo()));
         owner.stopRiding();
 
         var enemy = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 4, 1, 11);
@@ -361,7 +365,7 @@ public final class CaterpillarEquipmentChecks {
         foom.equipment().install(owner, address, new ItemStack(Foom.CRYSTAL_TURRET.get()));
         for (int i = 0; i < 3; i++) {
             foom.equipment().refuelTurret(owner, address,
-                    new ItemStack(com.foom.economy.FoomEconomy.FOOM_CRYSTAL.get()));
+                    new ItemStack(TurretWeapon.CRYSTAL.ammo()));
         }
 
         helper.runAfterDelay(3, () -> {
@@ -492,7 +496,7 @@ public final class CaterpillarEquipmentChecks {
         var types = TurretWeapon.values();
         var rigs = new TurretRig[types.length];
         for (TurretWeapon type : types) {
-            rigs[type.ordinal()] = new TurretRig(com.foom.model.AttachmentPose.packaged("anatomy/" + type.model + ".json")
+            rigs[type.ordinal()] = new TurretRig(com.foom.model.AttachmentPose.packaged("anatomy/" + type.geometry() + ".json")
                     .getAsJsonObject("root"));
         }
         // Exercise both fixed forms and the maximum live body. The client check also renders six segments.

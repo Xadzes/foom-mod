@@ -1,0 +1,24 @@
+{
+  "type": "foom:crystal_shaped",
+  "category": "equipment",
+  "pattern": [
+    " C ",
+    "IBI",
+    " I "
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "foom:lightning_crystal"
+    },
+    "B": {
+      "item": "foom:lightning_core"
+    }
+  },
+  "result": {
+    "id": "foom:discharge",
+    "count": 1
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BB",
+    "BB"
+  ],
+  "key": {
+    "B": {
+      "item": "foom:ascended_ether_crystal_block"
+    }
+  },
+  "result": {
+    "id": "foom:ascended_ether_crystal_bricks",
+    "count": 4
+  }
+}

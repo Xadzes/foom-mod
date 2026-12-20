@@ -28,18 +28,32 @@ final class PolygonFace {
     PolygonFace(PolygonModel head, boolean innate) {
         this.innate = innate;
         var bounds = new java.util.HashMap<String, EyeBounds>();
-        head.forEachAnimatedBatch((part, vertices) -> {
+        var pupils = new java.util.HashMap<String, Float>();
+        head.forEachAnimatedBatch((name, part, vertices) -> {
+            if (name.startsWith("pupil_")) pupils.put(part, EyeBounds.of(vertices).center.y);
             if (part.startsWith("lid_")) {
                 var eye = EyeBounds.of(vertices);
                 bounds.put(part.substring(4), eye);
                 lids.put(vertices, eyeFrames(vertices, eye, true));
             }
         });
-        head.forEachAnimatedBatch((part, vertices) -> {
+        head.forEachAnimatedBatch((name, part, vertices) -> {
             if (part.startsWith("detail_")) {
                 var eye = bounds.get(part.substring(7));
                 if (eye == null) throw new IllegalArgumentException("Eye detail has no eyelid: " + part);
-                eyeDetails.put(vertices, eyeFrames(vertices, eye, false));
+                float[][] aligned = vertices;
+                // Centre both layers in the open eye before clipping. Keep the
+                // highlight attached to the pupil and the authored surface depth.
+                Float pupil = pupils.get(part);
+                if (pupil != null && (name.startsWith("iris_") || name.startsWith("pupil_") || name.startsWith("glint_"))) {
+                    float dy = eye.center.y - (name.startsWith("iris_") ? EyeBounds.of(vertices).center.y : pupil);
+                    aligned = new float[vertices.length][];
+                    for (int i=0; i<vertices.length; i++) {
+                        aligned[i] = vertices[i].clone();
+                        aligned[i][1] += dy;
+                    }
+                }
+                eyeDetails.put(vertices, eyeFrames(aligned, eye, false));
             }
         });
     }
@@ -69,7 +83,7 @@ final class PolygonFace {
             case CONTENT -> 0.10F + motion.petting() * 0.16F;
             case FRIGHTENED, NEUTRAL -> 0;
         };
-        float closing = Math.max(motion.rest(), Math.max(blink, flinch * 0.86F));
+        float closing = Math.max(motion.gesturePose().blink(),Math.max(motion.rest(), Math.max(blink, flinch * 0.86F)));
         float mouth = switch (mood) {
             case DEFENSIVE -> 0.50F;
             case FRIGHTENED -> 0.32F;
@@ -77,7 +91,7 @@ final class PolygonFace {
             case DROWSY, NEUTRAL -> 0;
         };
         mouth += motion.pant() * (0.50F + breathing * 0.42F) - flinch * 0.28F;
-        float jawAngle = Mth.clamp(mouth, -1, 1) * 0.18F;
+        float jawAngle = Mth.clamp(mouth, -1, 1) * 0.18F + motion.gesturePose().jaw();
         return new PolygonModel.Motion() {
             @Override
             public boolean apply(String channel, PoseStack poses) {
@@ -126,7 +140,7 @@ final class PolygonFace {
                     case HOODED -> 0.26F;
                     case ASYMMETRIC -> channel.endsWith("_left") ? 0.34F : 0.09F;
                 };
-                float openPose = 1 - (1 - expression) * (1 - inherited);
+                float openPose = 1 - (1 - Math.max(expression,motion.gesturePose().brow())) * (1 - inherited);
                 return Math.round(Mth.lerp(closing, openPose, 1) * STEPS);
             }
         };

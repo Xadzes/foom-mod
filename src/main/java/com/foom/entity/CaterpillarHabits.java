@@ -1,12 +1,16 @@
 package com.foom.entity;
 
 import com.foom.Foom;
+import com.foom.FoomSounds;
+import com.foom.economy.FoomEconomy;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.core.particles.ParticleTypes;
 import java.util.EnumSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
+
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.phys.Vec3;
@@ -19,10 +23,16 @@ public final class CaterpillarHabits extends Goal {
     public enum Temperament { CALM, CURIOUS, AFFECTIONATE, PLAYFUL, CAUTIOUS }
     public enum Action {
         NONE(0), SLEEP(260), STRETCH(42), SCRATCH_SIDE(36), SCRATCH_HEAD(32), CLEAN_ANTENNAE(38),
-        SHAKE_OFF(22), PEBBLE(80), GREET(52), INSPECT(36), ALERT(22), CHASE(54), NUZZLE_OWNER(48);
+        SHAKE_OFF(22), PEBBLE(80), GREET(52), INSPECT(36), ALERT(22), CHASE(54), NUZZLE_OWNER(48),
+        YAWN(47,4), CURIOUS(42,8), REJOICE(36,4), SNEEZE(31,8), SHY(44,7),
+        GRUMBLE(34,6), SNIFF(58,22), CURL(204,24), BEG(55,10);
 
         public final int duration;
-        Action(int duration) { this.duration = duration; }
+        public final int voiceTick;
+        Action(int duration) { this(duration,-1); }
+        Action(int duration,int voiceTick) { this.duration = duration; this.voiceTick=voiceTick; }
+        private static final Action[] ALL = values();
+        static Action byId(int id) { return ALL[id]; }
     }
 
     private final Caterpillar mount;
@@ -31,6 +41,9 @@ public final class CaterpillarHabits extends Goal {
     private boolean wasWet;
     private boolean wasSandy;
     private Caterpillar partner;
+    private Player focus;
+    private long nextReaction, awaySince=-1;
+    private boolean voiced, sneezed;
 
     CaterpillarHabits(Caterpillar mount) {
         this.mount = mount;
@@ -73,7 +86,8 @@ public final class CaterpillarHabits extends Goal {
             stationaryTicks = 0;
         }
         if (mount.habit() != Action.NONE && !free()) interrupt(false);
-        if (mount.habit() == Action.SLEEP && stationaryTicks == 0) interrupt(false);
+        if ((mount.habit() == Action.SLEEP || mount.habit()==Action.CURL) && stationaryTicks == 0) interrupt(false);
+        if ((mount.tickCount + mount.getId()) % 12 == 0) react(level,now);
         if ((wasWet && !wet || wasSandy && !sandy && mount.onGround()) && free() && mount.habit() == Action.NONE) {
             begin(Action.SHAKE_OFF);
         }
@@ -83,6 +97,41 @@ public final class CaterpillarHabits extends Goal {
             nextSafetyCheck = now + 6;
             if (danger()) interrupt(false);
         }
+    }
+
+    private static boolean treat(Player player) {
+        return player.isHolding(FoomEconomy.LIVING_FOLIAGE.get()) || player.isHolding(FoomEconomy.LIFE_BUD.get());
+    }
+
+    private void react(ServerLevel level,long now) {
+        var owner=mount.getOwner();
+        if (mount.isTame() && (owner==null || mount.distanceToSqr(owner)>144)) {
+            if (awaySince<0) awaySince=now;
+            return;
+        }
+        if (owner instanceof Player player && awaySince>=0 && mount.distanceToSqr(player)<25) {
+            if (now-awaySince>=60 && free() && !player.isSpectator() && !danger()
+                    && CaterpillarTargets.clear(mount,mount.getEyePosition(),player)) {
+                interrupt(false);
+                focus=player;
+                begin(Action.REJOICE);
+                nextReaction=now+180;
+            }
+            awaySince=-1;
+        }
+        if (now<nextReaction || stationaryTicks<12 || mount.habit()!=Action.NONE || !free()) return;
+        nextReaction=now+40;
+        Player player=owner instanceof Player p ? p : level.getNearestPlayer(mount,4);
+        if (player==null || player.isSpectator() || mount.distanceToSqr(player)>20 ||
+                !CaterpillarTargets.clear(mount,mount.getEyePosition(),player) || danger()) return;
+        Action reaction;
+        if (treat(player)) reaction=Action.BEG;
+        else if (player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty()) return;
+        else if (mount.distanceToSqr(player)<5 && mount.temperament()==Temperament.CAUTIOUS) reaction=Action.SHY;
+        else reaction=Action.CURIOUS;
+        focus=player;
+        begin(reaction);
+        nextReaction=now+200+mount.getRandom().nextInt(140);
     }
 
     @SubscribeEvent
@@ -100,6 +149,7 @@ public final class CaterpillarHabits extends Goal {
     void interrupt(boolean calmly) {
         Action old = mount.habit();
         if (old == Action.NONE) return;
+        focus=null;
         mount.setHabit(calmly && old == Action.SLEEP && free() ? Action.STRETCH : Action.NONE);
         mount.getNavigation().stop();
         nextChoice = mount.level().getGameTime() + 100 + mount.getRandom().nextInt(180);
@@ -134,13 +184,19 @@ public final class CaterpillarHabits extends Goal {
         Temperament personality = mount.temperament();
         int roll = random.nextInt(100);
         if (mount.level().isThundering() || personality == Temperament.CAUTIOUS && roll < 34) {
-            begin(Action.ALERT);
+            begin(!mount.level().isThundering() && random.nextBoolean() ? Action.SHY : Action.ALERT);
         } else if (mount.getOwner() instanceof net.minecraft.world.entity.player.Player owner && !owner.isSpectator()
                 && roll < (personality == Temperament.AFFECTIONATE ? 30 : 6)
                 && mount.distanceToSqr(owner) <= 25 && CaterpillarTargets.clear(mount, mount.getEyePosition(), owner)) {
             begin(Action.NUZZLE_OWNER);
         } else if (!wasWet && stationaryTicks > 110 && roll < (personality == Temperament.CALM ? 63 : 28)) {
-            begin(Action.SLEEP);
+            begin(random.nextBoolean() && canCurl() ? Action.CURL : Action.SLEEP);
+        } else if (roll>=90 && random.nextBoolean()) {
+            begin(Action.SNEEZE);
+        } else if (roll>=80 && roll<90 && random.nextBoolean()) {
+            begin(Action.GRUMBLE);
+        } else if (roll >= 70 && roll < 80 && random.nextBoolean()) {
+            begin(Action.YAWN);
         } else if (!wasWet && roll < (personality == Temperament.CURIOUS || personality == Temperament.PLAYFUL ? 65 : 42)
                 && safeForwardGround()) {
             begin(Action.PEBBLE);
@@ -155,6 +211,48 @@ public final class CaterpillarHabits extends Goal {
             begin(Action.CLEAN_ANTENNAE);
         } else {
             begin(Action.INSPECT);
+        }
+    }
+
+    private boolean canCurl() {
+        return mount.getSegmentCount()>=3 && !mount.isSaddled() && !mount.equipment().hasVisualItems()
+                && curlClear(1);
+    }
+
+    private boolean curlClear(float amount) {
+        for(int i=0;i<mount.getSegmentCount();i++){
+            if(mount.getCargoModuleType(i)!=null) return false;
+            Vec3 point=CaterpillarBody.coil(mount,i,amount);
+            var box=mount.segmentBounds(i);
+            var moved=box.move(point.x-box.getCenter().x,point.y-box.minY,point.z-box.getCenter().z).deflate(.005);
+            var world=mount.level();
+            if(!world.hasChunksAt(BlockPos.containing(moved.minX,moved.minY-1,moved.minZ),
+                    BlockPos.containing(moved.maxX,moved.maxY,moved.maxZ))
+                    || !world.getBlockState(BlockPos.containing(point.add(0,-.1,0))).isFaceSturdy(world,
+                    BlockPos.containing(point.add(0,-.1,0)),Direction.UP)
+                    || world.getBlockCollisions(mount,moved).iterator().hasNext()) return false;
+        }
+        return true;
+    }
+
+    private void sneeze(ServerLevel level) {
+        var type=switch(mount.genome().element()) {
+            case FIRE -> ParticleTypes.SMALL_FLAME;
+            case WATER -> ParticleTypes.SPLASH;
+            case EARTH -> new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK,
+                    net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState());
+            case ICE -> ParticleTypes.SNOWFLAKE;
+            case LIGHTNING -> ParticleTypes.ELECTRIC_SPARK;
+            case DARKNESS -> ParticleTypes.PORTAL;
+            case ETHER -> ParticleTypes.WITCH;
+            case LIGHT -> ParticleTypes.END_ROD;
+            default -> ParticleTypes.CLOUD;
+        };
+        var forward=Vec3.directionFromRotation(12,mount.getYHeadRot());
+        var origin=mount.getEyePosition().add(forward.scale(.48*mount.getBbWidth()));
+        for (int i=0;i<3;i++) {
+            var point=origin.add(forward.scale(i*.35));
+            level.sendParticles(type,point.x,point.y,point.z,3,.05+i*.07,.06,.05+i*.07,.035);
         }
     }
 
@@ -196,12 +294,13 @@ public final class CaterpillarHabits extends Goal {
 
     private boolean greet() {
         for (Caterpillar other : mount.level().getEntitiesOfClass(Caterpillar.class, mount.getBoundingBox().inflate(3),
-                ally -> ally != mount && !(ally instanceof BoneGuardianFoom) && ally.habit() == Action.NONE
+                ally -> ally != mount && !ally.isNoAi() && !ally.isDancing() && !(ally instanceof BoneGuardianFoom) && ally.habit() == Action.NONE
                         && java.util.Objects.equals(mount.getOwnerUUID(), ally.getOwnerUUID()) && ally.habits().free()
                         && ally.habits().stationaryTicks >= 22 && mount.distanceToSqr(ally) < 16)) {
             if (!CaterpillarTargets.clear(mount, mount.getEyePosition(), other)) continue;
             Action action = mount.getRandom().nextInt(9) == 0 && safeForwardGround()
-                    && other.habits().safeForwardGround() ? Action.CHASE : Action.GREET;
+                    && other.habits().safeForwardGround() ? Action.CHASE :
+                    Math.abs(other.getY()-mount.getY())<.6 && mount.getRandom().nextBoolean() ? Action.SNIFF : Action.GREET;
             partner = other;
             other.habits().partner = mount;
             begin(action);
@@ -212,6 +311,7 @@ public final class CaterpillarHabits extends Goal {
     }
 
     private void begin(Action action) {
+        voiced=sneezed=false;
         mount.setHabit(action);
         mount.getNavigation().stop();
         nextBreath = mount.level().getGameTime() + 35;
@@ -240,9 +340,50 @@ public final class CaterpillarHabits extends Goal {
             interrupt(true);
             return;
         }
+        if (focus!=null) {
+            if (!focus.isAlive() || focus.level()!=mount.level() || focus.isSpectator() || mount.distanceToSqr(focus)>36
+                    || action==Action.BEG && !treat(focus)
+                    || action==Action.CURIOUS && focus.getMainHandItem().isEmpty() && focus.getOffhandItem().isEmpty()) {
+                interrupt(false);
+                return;
+            }
+            mount.getLookControl().setLookAt(focus,30,20);
+        }
+        if (action==Action.SNIFF) {
+            if (partner==null || partner.isRemoved() || partner.level()!=mount.level() || partner.habit()!=action
+                    || mount.distanceToSqr(partner)>16 || !partner.habits().free()) {
+                interrupt(false);
+                return;
+            }
+            mount.getLookControl().setLookAt(partner,40,20);
+            double gap=mount.distanceTo(partner)-(mount.getBbWidth()+partner.getBbWidth())*.5;
+            Vec3 toward=partner.position().subtract(mount.position()).multiply(1,0,1).normalize();
+            float aim=(float)Math.toDegrees(Math.atan2(-toward.x,toward.z));
+            mount.setYRot(net.minecraft.util.Mth.approachDegrees(mount.getYRot(),aim,12));
+            mount.setYBodyRot(mount.getYRot());
+            if (gap>.32 && age<23) {
+                if (mount.getNavigation().isDone() && safeGround(toward)) {
+                    Vec3 step=mount.position().add(toward.scale(gap*.5));
+                    mount.getNavigation().moveTo(step.x,step.y,step.z,.7);
+                }
+            } else mount.getNavigation().stop();
+        }
+        if (action.voiceTick>=0 && !voiced && age>=action.voiceTick) {
+            voiced=true;
+            mount.playSound(FoomSounds.habit(action),action==Action.SNEEZE?.55F:.34F,FoomGesture.voice(mount));
+        }
+        if (action==Action.SNEEZE && age>=15 && !sneezed) {
+            sneezed=true;
+            sneeze((ServerLevel)mount.level());
+        }
+        if (action==Action.CURL && (mount.isSaddled() || mount.equipment().hasVisualItems()
+                || (age<=32 || age>=action.duration-32 || (int)age%10==0) && !curlClear(FoomGesture.curl(age)))) {
+            interrupt(false);
+            return;
+        }
         if (action == Action.SLEEP && mount.level().getGameTime() >= nextBreath) {
             nextBreath += 82;
-            mount.playSound(SoundEvents.FOX_SLEEP, 0.14F, 0.75F);
+            mount.playSound(FoomSounds.SLEEP.get(), 0.14F, FoomGesture.voice(mount));
         } else if ((action == Action.GREET || action == Action.CHASE) && partner != null) {
             mount.getLookControl().setLookAt(partner);
             Vec3 facing = partner.position().subtract(mount.position()).multiply(1, 0, 1).normalize();

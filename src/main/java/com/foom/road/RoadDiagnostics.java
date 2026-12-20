@@ -51,6 +51,7 @@ public final class RoadDiagnostics {
         line(source, "Мастер — " + TradeCatalog.diagnostics(source.getServer(), TradeCatalog.Shop.MASTER));
         line(source, "Терминал — " + TradeCatalog.diagnostics(source.getServer(), TradeCatalog.Shop.MARKET));
 
+        line(source,"Бюджет "+RoadConfig.MICROS.get()+" мкс/тик · пауза "+links.stream().filter(r->r.paused || r.project.blocked).count());
         if (roads.roads.isEmpty()) return 1;
         int pages = (roads.roads.size() - 1) / PAGE_SIZE + 1;
         int shown = Math.min(page, pages);
@@ -62,9 +63,10 @@ public final class RoadDiagnostics {
             var a = crystal.node(road.key().first());
             var b = crystal.node(road.key().second());
             var view = RoadProject.view(road, "");
-            line(source, (a == null ? "?" : a.name()) + " [" + start.getX() + ", " + start.getZ() + "] → "
+            line(source, "#"+Integer.toHexString(road.key().hashCode())+" "+(a == null ? "?" : a.name()) + " [" + start.getX() + ", " + start.getZ() + "] → "
                     + (b == null ? "?" : b.name()) + " [" + end.getX() + ", " + end.getZ() + "] "
                     + distance + " бл. — " + view.state() + " " + view.detail()
+                    + (road.plan==null?"":" · "+road.plan.meters+" бл. · "+road.plan.starts.size()+" уч. · "+road.plan.millis+" мс · "+road.explored()+" проб · "+road.plan.hits+" попаданий · "+road.plan.chunks+" чанков")
                     + (road.surveyed() ? " " + view.percent() + "%" : ""));
         });
         return 1;

@@ -3,7 +3,7 @@ package com.foom.entity;
 import com.foom.FoomSounds;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
+
 import net.minecraft.world.phys.Vec3;
 
 final class CaterpillarAudio {
@@ -34,11 +34,11 @@ final class CaterpillarAudio {
     }
 
     void tickAmbient(Caterpillar mount, long now) {
-        if (now >= nextAmbientSoundTime && mount.isAlive() && mount.habit() != CaterpillarHabits.Action.SLEEP) {
+        if (now >= nextAmbientSoundTime && mount.isAlive() && mount.habit() != CaterpillarHabits.Action.SLEEP && mount.habit().voiceTick < 0) {
             boolean wasScheduled = nextAmbientSoundTime != 0;
             nextAmbientSoundTime = now + mount.getRandom().nextIntBetweenInclusive(MIN_AMBIENT_INTERVAL, MAX_AMBIENT_INTERVAL);
             if (wasScheduled) {
-                mount.playCaterpillarSound(FoomSounds.AMBIENT.get(), 0.38F);
+                mount.playCaterpillarSound(mount instanceof BoneGuardianFoom ? FoomSounds.Voice.GUARDIAN.ambient.get() : FoomSounds.AMBIENT.get(), 0.38F);
             }
         }
     }
@@ -53,7 +53,7 @@ final class CaterpillarAudio {
         if (mount.level().getEntitiesOfClass(Caterpillar.class, mount.getBoundingBox().inflate(7),
                 other -> other != mount && now - other.audio().lastPurrTime < 35).isEmpty()) {
             lastPurrTime = now;
-            mount.playSound(SoundEvents.CAT_PURR, 0.22F, 0.65F);
+            mount.playSound(FoomSounds.PURR.get(), 0.22F, FoomGesture.voice(mount));
         }
     }
 

@@ -1,6 +1,1 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "foom:item/earth_cannon"
-  }
-}
+{"parent":"builtin/entity"}

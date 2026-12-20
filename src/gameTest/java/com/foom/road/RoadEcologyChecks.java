@@ -29,7 +29,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("foom_roads")
 @PrefixGameTestTemplate(false)
 public final class RoadEcologyChecks {
-    @GameTest(template = "caterpillar_check", batch = "road_ecology", timeoutTicks = 2200)
+    @GameTest(template = "caterpillar_check", batch = "road_ecology", timeoutTicks = 16000)
     public static void discoversSurveysBuildsAndPopulatesNaturalGround(GameTestHelper helper) {
         var fixture = new Exploration(helper);
         fixture.reveal(0, 5);
@@ -38,9 +38,11 @@ public final class RoadEcologyChecks {
                 .thenExecute(fixture::resumeFromDisk)
                 .thenWaitUntil(fixture::finishedSurvey)
                 .thenExecute(fixture::startEncounters)
-                .thenWaitUntil(fixture::foundNaturalEncounters)
+                .thenIdle(220)
+                .thenExecute(fixture::verifyUnpaid)
                 .thenExecute(fixture::allowPaving)
                 .thenWaitUntil(fixture::foundPhysicalPavement)
+                .thenWaitUntil(fixture::foundNaturalEncounters)
                 .thenExecute(fixture::restore)
                 .thenSucceed();
     }
@@ -131,25 +133,25 @@ public final class RoadEcologyChecks {
             chance.set(100);
         }
 
-        void foundNaturalEncounters() {
+        void verifyUnpaid() {
             var area = new AABB(trackerPoint()).inflate(115, 24, 115);
             var traders = level.getEntitiesOfClass(CaravanTrader.class, area, CaravanTravel::isCaravanMember);
             var bandits = level.getEntitiesOfClass(BanditRider.class, area, rider -> rider.getVehicle() instanceof Caterpillar);
             helper.assertTrue(traders.isEmpty(),
                     "An unpaid route attracted a trader. " + CaravanTravel.diagnostics(level));
-            helper.assertTrue(!bandits.isEmpty(), "Expected a natural mounted patrol. " + BanditRaids.diagnostics(level));
+            helper.assertTrue(bandits.isEmpty(),"Unpaid route attracted a patrol");
             helper.assertTrue(network.road(key).surfaced.isEmpty(), "Encounters were tested after the road was paved");
         }
 
         void allowPaving() {
-            chance.set(originalChance);
+
             var road = network.road(key);
             var pos = new ChunkPos(road.points().getLast());
             for (int x=pos.x-2;x<=pos.x+2;x++) for (int z=pos.z-1;z<=pos.z+1;z++) {
                 if (level.setChunkForced(x,z,true)) tickets.add(new ChunkPos(x,z));
             }
             RoadBuilderChecks.fund(helper, network, road, key.second());
-            level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(originalMobSpawning, level.getServer());
+
         }
 
         void foundPhysicalPavement() {
@@ -169,7 +171,20 @@ public final class RoadEcologyChecks {
             return points.get(points.size() / 2);
         }
 
+        void foundNaturalEncounters() {
+            var road=network.road(key);
+            helper.assertTrue(road.open(),"Road still closed "+road.finished.cardinality()+" "+road.project.pause);
+            var area=new AABB(trackerPoint()).inflate(115,24,115);
+            helper.assertTrue(!level.getEntitiesOfClass(BanditRider.class,area,rider->rider.getVehicle() instanceof Caterpillar).isEmpty(),
+                    "Missing mounted patrol "+BanditRaids.diagnostics(level));
+        }
+
         void restore() {
+            var center=trackerPoint();
+            level.removeBlock(center.below(),false);
+            helper.assertTrue(!network.road(key).open()&&network.road(key).project.blocked,"Damaged road remained open");
+            chance.set(originalChance);
+            level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(originalMobSpawning, level.getServer());
             var worker = level.getEntity(network.road(key).project.worker);
             if (worker != null) worker.discard();
             level.getServer().getPlayerList().remove(player);

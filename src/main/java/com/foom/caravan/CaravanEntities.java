@@ -148,7 +148,7 @@ public final class CaravanEntities {
         for (int lane : PLACEMENT_LANES) {
             BlockPos column = center.relative(side, lane);
             if (!level.isPositionEntityTicking(column)) continue;
-            int y = RoadTerrain.surface(level, column.getX(), column.getZ());
+            int y = RoadTerrain.roadHeight(level, column);
             if (y < center.getY() - 1 || y > center.getY() + 1) continue;
             if (avoidPlayers && level.getNearestPlayer(column.getX() + 0.5, y, column.getZ() + 0.5, 16, false) != null) {
                 continue;

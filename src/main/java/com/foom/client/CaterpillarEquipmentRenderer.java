@@ -91,6 +91,7 @@ final class CaterpillarEquipmentRenderer {
     static void renderSegment(LandGeometry geometry, Caterpillar foom, int segment, PoseStack poses,
                               MultiBufferSource buffers, VertexConsumer equipment, int light, int overlay, float partialTick,
                               boolean polygon) {
+        if (!foom.equipment().hasVisualItems() && foom.getCargoModuleType(segment) == null) return;
         var definition = foom.equipment().layout().segment(segment);
         if (definition == null) {
             return;
@@ -106,8 +107,9 @@ final class CaterpillarEquipmentRenderer {
             } else if (!foom.isInvisible()) {
                 var visual = foom.equipment().visualItem(new Address(segment, slot.point()));
                 if (visual != null) {
-                    TurretWeapon weapon = TurretWeapon.of(BuiltInRegistries.ITEM.get(visual));
-                    if (BuiltInRegistries.ITEM.get(visual) instanceof WeaponRack.RackItem item) {
+                    var installed = BuiltInRegistries.ITEM.get(visual);
+                    TurretWeapon weapon = TurretWeapon.of(installed);
+                    if (installed instanceof WeaponRack.RackItem item) {
                         poses.pushPose();
                         if (foom.equipment().mirrored(segment)) poses.scale(-1, 1, 1);
                         RACKS.get(item.rack).render(poses, buffers.getBuffer(RenderType.entityCutoutNoCull(RACK_TEXTURE)),
@@ -124,7 +126,7 @@ final class CaterpillarEquipmentRenderer {
                         poses.pushPose();
                         poses.mulPose(frame);
                         turretModel.renderMounted(poses, buffers, light, overlay, yaw, pitch, turret.getString("state"),
-                                turret.getInt("energy"), turret.getInt("burstTick"), turret.getInt("cooldown"),
+                                turret.getInt("energy"), turret.contains("lastShot") ? turret.getLong("lastShot") : -1,
                                 foom, segment, partialTick);
                         poses.popPose();
                         if (turret.contains("beam", net.minecraft.nbt.Tag.TAG_COMPOUND)) {

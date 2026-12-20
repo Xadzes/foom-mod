@@ -1,0 +1,27 @@
+{
+  "type": "foom:crystal_shaped",
+  "category": "equipment",
+  "pattern": [
+    "BCB",
+    "ITI",
+    "BCB"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "foom:ice_crystal"
+    },
+    "B": {
+      "item": "foom:ice_core"
+    },
+    "T": {
+      "item": "foom:cryostasis"
+    }
+  },
+  "result": {
+    "id": "foom:absolute_zero",
+    "count": 1
+  }
+}

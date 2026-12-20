@@ -2,7 +2,7 @@ package com.foom.client;
 
 import com.foom.equipment.TurretWeapon;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.EntityModelSet;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
@@ -46,13 +46,15 @@ public final class TurretItemRenderer extends BlockEntityWithoutLevelRenderer {
             model.reload(Minecraft.getInstance().getResourceManager());
         }
         poses.pushPose();
-        poses.translate(0.5F, 0.12F, 0.5F);
-        float scale = context == ItemDisplayContext.GUI ? 0.72F : 0.58F;
-        poses.scale(scale, scale, scale);
         if (context == ItemDisplayContext.GUI) {
-            poses.mulPose(Axis.YP.rotationDegrees(45.0F));
-            poses.translate(-0.5F, 0.0F, -0.5F);
+            poses.translate(.5, .5, .5);
+            poses.scale(1, -1, 1);
+            model.preview(poses, buffers, .92F, .92F, 1, 135, 22, "IDLE", 40);
+            poses.popPose();
+            return;
         }
+        poses.translate(0.5F, 0.12F, 0.5F);
+        poses.scale(.58F, .58F, .58F);
         model.render(poses, buffers, light, overlay, 0, 0, "NO_ENERGY", 0);
         poses.popPose();
     }

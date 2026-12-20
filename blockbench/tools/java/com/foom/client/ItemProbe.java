@@ -94,7 +94,7 @@ final class ItemProbe {
             customRenderer.onResourceManagerReload(client.getResourceManager());
             itemTurret = (TurretModel) Capture.field(customRenderer, "model");
         } else {
-            var visual = muzzle(TurretGeometry.load(client.getResourceManager()).rig());
+            var visual = muzzle(TurretGeometry.load(client.getResourceManager(), com.foom.equipment.TurretWeapon.CRYSTAL).rig());
             if (!authority.equals(packagedMuzzle) || visual.distanceTo(packagedMuzzle) < 0.05
                     || muzzle(itemTurret.rig()).distanceTo(visual) > 1e-5) {
                 throw new AssertionError("Reload changed packaged authority or failed to update the turret renderer");

@@ -63,14 +63,12 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
     private final CaterpillarOrganModel organs;
     private final CaterpillarMarkingsModel markings;
     private final ItemRenderer items;
-    private final BuilderGear gear;
     private final net.minecraft.world.item.ItemStack pebble = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE);
     private final CaterpillarDanceAccessories danceAccessories;
 
     public CaterpillarRenderer(EntityRendererProvider.Context context) {
         super(context);
         var resources = context.getResourceManager();
-        gear = new BuilderGear(resources);
         land = LandGeometry.load(resources);
         danceAccessories = new CaterpillarDanceAccessories(resources);
         var equipmentParts = LandGeometry.studio(resources, "foom");
@@ -265,7 +263,7 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                 float turning = Mth.clamp(Mth.wrapDegrees(caterpillar.yHeadRot - caterpillar.yHeadRotO) * 0.006F,
                         -0.09F, 0.09F);
                 float antennaSway = (0.035F + 0.12F * walking) * Mth.sin(phase + (caterpillar.tickCount + partialTick) * 0.075F)
-                        + turning + 0.07F * motion.pettingWave();
+                        + turning + 0.07F * motion.pettingWave() + motion.gesturePose().antenna();
                 float antennaPitch = motion.antennaPitch(caterpillar.mood(), antennaSway);
                 if (polygon || usePolygonHead) {
                     boolean replacesAntennae = polygon ? PolygonFoomParts.replacesAntennae(genome, traits)
@@ -289,8 +287,6 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                         var face = polygonAnatomy.face().sample(caterpillar, partialTick,
                                 Mth.clamp(lookOffset / MAX_HEAD_TURN, -1, 1), motion, polygonMotion);
                         polygonPalette.render(polygonAnatomy.head(), poses, skinVertex, light, overlay, face, false);
-                        if (caterpillar instanceof com.foom.entity.RoadBuilder)
-                            gear.head(poses, buffers, light, overlay, age);
                         if (modular) {
                             mutations.head(poses, detailVertex, light, overlay, genome, variant,
                                     tipGlow, antennaPitch, antennaSway, motion, CaterpillarVisualTrait.LONG_ANTENNAE.isSet(traits));
@@ -393,8 +389,6 @@ public final class CaterpillarRenderer extends EntityRenderer<Caterpillar> {
                     boolean top = caterpillar.getCargoModuleType(segment) != null || hasEquipment(caterpillar, segment, Point.TOP);
                     polygonAnatomy.renderSegment(poses, skinVertex, light, overlay, segment, count,
                             motion, genome, polygonPalette);
-                    if (caterpillar instanceof com.foom.entity.RoadBuilder)
-                        gear.segment(poses, buffers, light, overlay, segment, age, walking);
                     int glow = genome.pattern() == com.foom.entity.CaterpillarMarkings.Pattern.NONE ? 0
                             : CaterpillarMarkingsModel.tint(caterpillar, motion, segment, partialTick);
                     polygonAnatomy.markings(segment, count).draw(poses, detailVertex, genome.pattern(), glow, light, overlay,

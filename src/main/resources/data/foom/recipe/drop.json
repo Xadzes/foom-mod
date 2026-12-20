@@ -1,0 +1,24 @@
+{
+  "type": "foom:crystal_shaped",
+  "category": "equipment",
+  "pattern": [
+    " C ",
+    "IBI",
+    " I "
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "foom:water_crystal"
+    },
+    "B": {
+      "item": "foom:water_core"
+    }
+  },
+  "result": {
+    "id": "foom:drop",
+    "count": 1
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " S ",
+    "SRS",
+    " S "
+  ],
+  "key": {
+    "S": {
+      "item": "foom:foom_crystal"
+    },
+    "R": {
+      "item": "minecraft:stone"
+    }
+  },
+  "result": {
+    "id": "foom:foom_crystal_ore",
+    "count": 1
+  }
+}

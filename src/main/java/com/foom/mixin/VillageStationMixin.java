@@ -30,6 +30,7 @@ abstract class VillageStationMixin {
         result.setReturnValue(result.getReturnValue().map(stub -> new Structure.GenerationStub(stub.position(), target -> {
             var vanilla = stub.getPiecesBuilder();
             VillageStationPiece.append(context, stub.position(), vanilla, path[1]);
+            com.foom.world.MerchantHouse.append(context, stub.position(), vanilla);
             vanilla.build().pieces().forEach(target::addPiece);
         })));
     }

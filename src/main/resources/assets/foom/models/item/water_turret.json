@@ -1,4 +1,1 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {"layer0": "foom:item/water_turret"}
-}
+{"parent":"builtin/entity"}

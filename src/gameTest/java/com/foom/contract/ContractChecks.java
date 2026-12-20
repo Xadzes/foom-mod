@@ -801,15 +801,18 @@ public final class ContractChecks {
         var chunkSource = level.getChunkSource();
         var generator = chunkSource.getGenerator();
         var registry = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
-        var village = registry.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace("village_plains"));
-        var start = village.generate(level.registryAccess(), generator, generator.getBiomeSource(), chunkSource.randomState(),
-                level.getServer().getStructureManager(), 420660L, new ChunkPos(0, 0), 0, level, biome -> true);
-        var stations = start.getPieces().stream().filter(VillageStationPiece.class::isInstance).toList();
-        helper.assertTrue(start.isValid() && stations.size() == 1, "The jigsaw start lacks exactly one station");
-        var box = stations.getFirst().getBoundingBox();
-        helper.assertTrue(box.getXSpan() == 9 && box.getZSpan() == 11 && box.getYSpan() == 15 && start.getPieces().stream().noneMatch(piece ->
-                        piece != stations.getFirst() && piece.getBoundingBox().intersects(box.minX(), box.minZ(), box.maxX(), box.maxZ())),
-                "The station lies over a vanilla piece");
+        // One extra entrance row. Footings no longer lower the terrain adaptation box.
+        for(String style:java.util.List.of("plains","savanna","desert","snowy","taiga")){
+            var village = registry.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace("village_"+style));
+            var start = village.generate(level.registryAccess(), generator, generator.getBiomeSource(), chunkSource.randomState(),
+                    level.getServer().getStructureManager(), 420660L, new ChunkPos(0, 0), 0, level, biome -> true);
+            var stations = start.getPieces().stream().filter(VillageStationPiece.class::isInstance).toList();
+            helper.assertTrue(start.isValid() && stations.size() == 1, "The jigsaw start lacks exactly one station");
+            var box = stations.getFirst().getBoundingBox();
+            helper.assertTrue(box.getXSpan() == 9 && box.getZSpan() == 12 && box.getYSpan() == 10 && start.getPieces().stream().noneMatch(piece ->
+                            piece != stations.getFirst() && piece.getBoundingBox().intersects(box.minX(), box.minZ(), box.maxX(), box.maxZ())),
+                    "Incorrect apron bounds or overlapping station "+style);
+        }
         helper.succeed();
     }
 

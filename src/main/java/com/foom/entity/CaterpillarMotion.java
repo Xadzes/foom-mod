@@ -9,7 +9,7 @@ public record CaterpillarMotion(float swim, float stroke, float scan, float heal
                          float petting, float pettingWave, float wings, float pitch, float roll, float squat,
                          float rest, float antennaPose, float actionYaw, float claw, float bomb, float dig, float shock,
                          float footfall, float phase, float pebble, float run, float springCompress, float springRelease,
-                         float springAir, float springLand, float pant) {
+                         float springAir, float springLand, float pant, FoomGesture gesturePose) {
     public static CaterpillarMotion sample(Caterpillar mount, float partialTick) {
         float age = mount.tickCount + partialTick;
         float swim = mount.genome().supports(CaterpillarAbility.FINS) ? Mth.clamp((float) mount.getFluidHeight(FluidTags.WATER), 0, 1) : 0;
@@ -54,10 +54,16 @@ public record CaterpillarMotion(float swim, float stroke, float scan, float heal
         pitch += -release * 0.24F - bomb * 0.12F + dig * 0.14F + run * 0.14F + pant * 0.22F;
         Action habit = mount.habit();
         float habitAge = mount.habitAge(partialTick);
+        var reaction = FoomGesture.sample(habit,habitAge,mount.getUUID().hashCode());
         float gesture = smooth(Math.min(habitAge / 11, (habit.duration - habitAge) / 12));
         float wobble = Mth.sin(habitAge * 0.42F) * gesture;
         float pebble = -1;
         switch (habit) {
+            case CURL -> { rest=FoomGesture.curl(habitAge); antennaPose=.7F*rest; }
+            case YAWN -> antennaPose=.71F*gesture;
+            case CURIOUS, SNIFF -> antennaPose=-.31F*gesture;
+            case SHY -> antennaPose=.4F*gesture;
+            case GRUMBLE -> antennaPose=-.45F*gesture;
             case SLEEP -> { rest = gesture; antennaPose = 0.68F * rest; pitch += 0.36F * rest; }
             case STRETCH -> { pitch -= 0.37F * gesture; antennaPose -= 0.42F * gesture; }
             case SCRATCH_SIDE -> roll += wobble * 0.14F;
@@ -79,6 +85,9 @@ public record CaterpillarMotion(float swim, float stroke, float scan, float heal
             default -> {}
         }
         squat += rest * 0.24F;
+        actionYaw+=reaction.turn();
+        pitch+=reaction.nod();
+        roll+=reaction.tilt();
         antennaPose += run * 0.27F + prep * 0.42F + springAir * 0.21F + pant * 0.56F;
         roll += run * walk * Mth.sin(phase) * 0.042F;
         var dancing = mount.dancePose();
@@ -94,7 +103,7 @@ public record CaterpillarMotion(float swim, float stroke, float scan, float heal
         return new CaterpillarMotion(swim, stroke, pulse(mount.scannerPulseAge(partialTick), 24),
                 pulse(mount.healingPulseAge(partialTick), 20), glow, petting, pettingWave, wings, pitch, roll,
                 squat, rest, antennaPose, actionYaw, claw, bomb, dig, shock, walk, phase, pebble,
-                run, prep, release, springAir, land, pant);
+                run, prep, release, springAir, land, pant, reaction);
     }
 
     public float gaitPhase(int segment) {

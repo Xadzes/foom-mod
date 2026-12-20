@@ -1,0 +1,26 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:clay",
+    "minecraft:deepslate",
+    "minecraft:dripstone_block",
+    "minecraft:pointed_dripstone",
+    "minecraft:ice",
+    "minecraft:packed_ice",
+    "minecraft:blue_ice",
+    "minecraft:powder_snow",
+    "minecraft:gravel",
+    "minecraft:infested_stone",
+    "minecraft:infested_deepslate",
+    "minecraft:packed_mud",
+    "#minecraft:coal_ores",
+    "#minecraft:iron_ores",
+    "#minecraft:copper_ores",
+    "#minecraft:gold_ores",
+    "#minecraft:lapis_ores",
+    "#minecraft:redstone_ores",
+    "#minecraft:diamond_ores",
+    "#minecraft:emerald_ores",
+    "#minecraft:terracotta"
+  ]
+}

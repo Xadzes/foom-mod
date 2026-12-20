@@ -94,14 +94,14 @@ public final class EarthElementChecks {
         helper.assertTrue(!equipment.canInstall(new Address(0, Point.LEFT), cannon) && equipment.install(owner, PORT, cannon),
                 "Stone cannon needs the top turret socket");
         var menu = new TurretMenu(1, owner.getInventory(), foom, PORT);
-        var ammo = new ItemStack(CrystalRegistry.EARTH_CRYSTAL.get(), 5);
+        var ammo = new ItemStack(TurretWeapon.EARTH.ammo(), 5);
         menu.getSlot(0).set(ammo);
         for (int count = 1; count <= 4; count++) {
             helper.assertTrue(menu.clickMenuButton(owner, TurretMenu.REFUEL_BUTTON) && equipment.turretEnergy(PORT) == count * 10,
-                    "Each earth crystal should add ten units");
+                    "Each magazine should add ten units");
         }
         helper.assertTrue(!menu.clickMenuButton(owner, TurretMenu.REFUEL_BUTTON) && ammo.getCount() == 1,
-                "A fifth crystal must not be used");
+                "A fifth magazine must not be used");
         var full = equipment.remove(owner, PORT);
         helper.assertTrue(equipment.install(owner, PORT, full) && equipment.turretEnergy(PORT) == 40,
                 "Removing a loaded cannon lost energy");

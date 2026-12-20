@@ -61,6 +61,14 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     public static final int PETTING_TICKS = 55;
     private static final double BASE_SPEED = 0.22;
     private static final float CLIMB_HEIGHT = 2.0F;
+    private static final EntityDataAccessor<Integer> SALE =
+            SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.INT);
+
+    int saleTier() { return entityData.get(SALE); }
+    void setSaleTier(int tier) { entityData.set(SALE, tier); }
+    @Override public boolean isPushable() { return saleTier() == 0 && super.isPushable(); }
+    @Override public boolean canBeLeashed() { return saleTier() == 0 && super.canBeLeashed(); }
+
     private static final EntityDataAccessor<Boolean> SADDLED =
             SynchedEntityData.defineId(Caterpillar.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> MODULE_TYPES =
@@ -275,12 +283,14 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
         builder.define(TEMPERAMENT, (byte) -1);
         builder.define(PEBBLE, BlockPos.ZERO);
         builder.define(DANCE, new CompoundTag());
+        builder.define(SALE, 0);
     }
 
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         CaterpillarSaveData.write(this, tag);
+        if (saleTier() > 0) tag.putInt("SaleTier", saleTier());
         if (naturalHerdLeader != null && !isTame()) tag.putUUID("NaturalHerdLeader", naturalHerdLeader);
         if (pendingHerdChecks > 0) {
             tag.putInt("NaturalPackSize", pendingNaturalPackSize);
@@ -293,6 +303,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        setSaleTier(tag.getInt("SaleTier"));
         CaterpillarSaveData.read(this, tag);
         if (tag.contains("Health", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC)) {
             setHealth(tag.getFloat("Health"));
@@ -539,6 +550,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
 
     @Override
     public InteractionResult interactAt(Player player, Vec3 hit, InteractionHand hand) {
+        if (saleTier() > 0) return FoomMerchant.select(this, player, hand);
         // A click on the rear deck still reaches the existing saddle-removal interaction.
         if (isSaddled() && hit.y >= getBbHeight() * 0.78
                 && hit.dot(Vec3.directionFromRotation(0, getYHeadRot())) < -0.10 * getScale()) {
@@ -567,6 +579,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
 
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (saleTier() > 0) return FoomMerchant.select(this, player, hand);
         InteractionResult result = CaterpillarInteractions.interact(this, player, hand);
         return result.consumesAction() ? result : super.mobInteract(player, hand);
     }
@@ -584,7 +597,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
 
     @Override
     protected SoundEvent getHurtSound(DamageSource source) {
-        return FoomSounds.HURT.get();
+        return this instanceof BoneGuardianFoom ? FoomSounds.Voice.GUARDIAN.hurt.get() : FoomSounds.HURT.get();
     }
 
     @Override
@@ -598,7 +611,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
         boolean wasDead = dead;
         super.die(source);
         if (!wasDead && dead) {
-            playCaterpillarSound(FoomSounds.DEATH.get(), getSoundVolume());
+            playCaterpillarSound(this instanceof BoneGuardianFoom ? FoomSounds.Voice.GUARDIAN.death.get() : FoomSounds.DEATH.get(), getSoundVolume());
         }
     }
 
@@ -628,7 +641,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
 
     @Override
     public boolean canMate(net.minecraft.world.entity.animal.Animal other) {
-        return super.canMate(other) && CaterpillarInheritance.compatibleParents(this, other);
+        return saleTier() == 0 && super.canMate(other) && CaterpillarInheritance.compatibleParents(this, other);
     }
 
     @Override
@@ -706,6 +719,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
 
     @Override
     public void travel(Vec3 input) {
+        if (saleTier() > 0) { setDeltaMovement(Vec3.ZERO); return; }
         if (level() instanceof ServerLevel && !(getControllingPassenger() instanceof Player)) {
             if (getControllingPassenger() instanceof NpcFoomRider rider) {
                 input = movement.npcInput(rider.foomWaypoint(this));
@@ -803,7 +817,7 @@ public class Caterpillar extends TamableAnimal implements HasCustomInventoryScre
 
     void setTemperament(CaterpillarHabits.Temperament value) { entityData.set(TEMPERAMENT, (byte) value.ordinal()); }
 
-    public CaterpillarHabits.Action habit() { return CaterpillarHabits.Action.values()[entityData.get(HABIT)]; }
+    public CaterpillarHabits.Action habit() { return CaterpillarHabits.Action.byId(entityData.get(HABIT)); }
     public BlockPos pebble() { return entityData.get(PEBBLE); }
     void setPebble(BlockPos pos) { entityData.set(PEBBLE, pos); }
     public float habitAge(float partial) { return Math.max(0, level().getGameTime() - entityData.get(HABIT_STARTED) + partial); }

@@ -55,7 +55,8 @@ record PolygonAnatomy(PolygonModel head, PolygonFace face, PolygonModel segment,
     static Matrix4f headFrame(float neckYaw, float headYaw, float dancePitch, float sway, float handLean,
                               float scale, float width, float seated, CaterpillarMotion motion) {
         return new Matrix4f().rotateY(neckYaw * Mth.DEG_TO_RAD)
-                .translate(sway * Mth.sin(motion.gaitPhase(-1)), -motion.squat() * seated, 0)
+                .translate(sway * Mth.sin(motion.gaitPhase(-1)), -motion.squat() * seated + motion.gesturePose().lift()*scale*.5F,
+                        motion.gesturePose().lean()*scale*.5F)
                 .translate(0, NECK_Y * scale, NECK_Z * scale)
                 .rotateY((headYaw - neckYaw) * Mth.DEG_TO_RAD + motion.actionYaw())
                 .rotateX(dancePitch + motion.pitch() * seated)
@@ -134,7 +135,7 @@ record PolygonAnatomy(PolygonModel head, PolygonFace face, PolygonModel segment,
             }
             if (element == CaterpillarElement.ETHER) {
                 part.translate(0, 0.028F * Mth.sin(palette.age() * 0.14F + index + side), motion.stroke() * 0.07F);
-                return true;
+                if (index!=0 || motion.gesturePose()==com.foom.entity.FoomGesture.STILL) return true;
             }
             return gait.apply(channel, part);
         };
@@ -161,6 +162,16 @@ record PolygonAnatomy(PolygonModel head, PolygonFace face, PolygonModel segment,
         return (channel, part) -> {
             boolean left = channel.equals("leg_left");
             if (left || channel.equals("leg_right")) {
+                if (index==0) {
+                    var gesture=motion.gesturePose();
+                    float cover=gesture.cover();
+                    float paw=gesture.paws()+(left?1:-1)*gesture.alternate();
+                    if (cover!=0 || paw!=0) {
+                        part.translate(0,cover*.12F+paw*.13F,cover*.16F);
+                        part.scale(1,1,1+cover*.61F);
+                        part.mulPose(Axis.XP.rotation(-2.04F*cover-1.6F*paw));
+                    }
+                }
                 float phase = motion.gaitPhase(index) + (left ? 0 : Mth.PI);
                 float stroke = Mth.sin(phase) * motion.footfall() * (1 - motion.rest());
                 float tuck = motion.rest() + motion.springCompress() * 0.55F + motion.springAir() * 0.7F;

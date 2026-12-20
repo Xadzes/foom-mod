@@ -1,5 +1,8 @@
 package com.foom.entity;
 
+import com.foom.FoomSounds.Voice;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.damagesource.DamageSource;
 import com.foom.contract.ContractManager;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,6 +61,12 @@ public final class Crystallix extends Monster {
     private UUID ambushOwner;
     private UUID ambushMount;
     private long ambushExpires;
+
+    private Voice voice() { return getVariant() == CrystallixVariant.RANGED ? Voice.RANGED : Voice.MELEE; }
+    @Override protected SoundEvent getAmbientSound() { return voice().ambient.get(); }
+    @Override public int getAmbientSoundInterval() { return 240; }
+    @Override protected SoundEvent getHurtSound(DamageSource source) { return voice().hurt.get(); }
+    @Override protected SoundEvent getDeathSound() { return voice().death.get(); }
 
     public static List<CrystallixVariant> packVariants(int size, RandomSource random) {
         var pack = CrystallixPack.roll(size, random);
@@ -255,6 +264,7 @@ public final class Crystallix extends Monster {
         if (hit) {
             attackCooldown = ATTACK_COOLDOWN_TICKS;
             level().broadcastEntityEvent(this, ATTACK_EVENT);
+            playSound(voice().action.get(), .55F, getVoicePitch());
         }
         return hit;
     }
@@ -281,6 +291,7 @@ public final class Crystallix extends Monster {
         }
         nextShotTick = server.getGameTime() + SHOT_INTERVAL;
         server.broadcastEntityEvent(this, ATTACK_EVENT);
+        playSound(voice().action.get(), .6F, getVoicePitch());
         return true;
     }
 

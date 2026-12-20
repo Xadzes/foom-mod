@@ -40,7 +40,7 @@ public final class RoadTerrain {
             ATTACHMENTS.register("road_fresh_columns", () -> AttachmentType.builder(() -> new BitSet(256))
                     .serialize(Codec.LONG_STREAM.xmap(stream -> BitSet.valueOf(stream.toArray()),
                             bits -> Arrays.stream(bits.toLongArray()))).build());
-    private static final Set<Block> NATURAL = Set.of(Blocks.GRASS_BLOCK, Blocks.DIRT, Blocks.COARSE_DIRT,
+    static final Set<Block> NATURAL = Set.of(Blocks.GRASS_BLOCK, Blocks.DIRT, Blocks.COARSE_DIRT,
             Blocks.PODZOL, Blocks.ROOTED_DIRT, Blocks.STONE, Blocks.ANDESITE, Blocks.DIORITE, Blocks.GRANITE,
             Blocks.GRAVEL, Blocks.SAND, Blocks.RED_SAND, Blocks.SANDSTONE, Blocks.RED_SANDSTONE,
             Blocks.CALCITE, Blocks.TUFF, Blocks.MOSS_BLOCK, Blocks.TERRACOTTA, Blocks.MUD,
@@ -60,7 +60,8 @@ public final class RoadTerrain {
     }
 
     public static void invalidate(LevelChunk chunk, BlockPos pos) {
-        if (!(chunk.getLevel() instanceof ServerLevel) || !chunk.hasData(FRESH)) return;
+        if (!(chunk.getLevel() instanceof ServerLevel level) || !chunk.hasData(FRESH) || pos.equals(placing.get())) return;
+        RoadConstruction.changed(level, pos);
         BitSet changed = chunk.getData(FRESH);
         int column = column(pos);
         if (!changed.get(column)) {
@@ -73,6 +74,22 @@ public final class RoadTerrain {
 
     static LevelChunk loaded(ServerLevel level, int x, int z) {
         return level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+    }
+
+    public static int roadHeight(ServerLevel level,BlockPos near) {
+        if(loaded(level,near.getX(),near.getZ())==null)return UNKNOWN;
+        for(int dy:new int[]{0,1,-1}){
+            var foot=near.above(dy);
+            var ground=level.getBlockState(foot.below());
+            if(!ground.is(Blocks.COBBLESTONE)&&!ground.is(Blocks.OAK_PLANKS))continue;
+            for(int y=0;y<MIN_CLEARANCE;y++){
+                var cell=foot.above(y);
+                var state=level.getBlockState(cell);
+                if(!state.getFluidState().isEmpty()||!state.getCollisionShape(level,cell).isEmpty())return BLOCKED;
+            }
+            return foot.getY();
+        }
+        return surface(level,near.getX(),near.getZ());
     }
 
     public static int surface(ServerLevel level, int x, int z) {
@@ -141,7 +158,7 @@ public final class RoadTerrain {
                 && state.getValue(SlabBlock.WATERLOGGED);
     }
 
-    private static boolean naturalLeaves(BlockState state) {
+    static boolean naturalLeaves(BlockState state) {
         return state.is(BlockTags.LEAVES) && state.hasProperty(LeavesBlock.PERSISTENT)
                 && !state.getValue(LeavesBlock.PERSISTENT);
     }
@@ -161,14 +178,18 @@ public final class RoadTerrain {
     }
 
     private static boolean passable(ServerLevel level, BlockPos feet, boolean survey) {
+        return obstruction(level, feet, survey) == null;
+    }
+
+    static BlockPos obstruction(ServerLevel level, BlockPos feet, boolean survey) {
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
-                int y = surface(level, feet.getX() + dx, feet.getZ() + dz, survey);
+                int y = survey ? surveySurface(level, feet.getX()+dx, feet.getZ()+dz) : roadHeight(level,feet.offset(dx,0,dz));
                 int grade = Math.abs(dx) + Math.abs(dz);
-                if (y <= BLOCKED || Math.abs(y - feet.getY()) > grade) return false;
+                if (y <= BLOCKED || Math.abs(y - feet.getY()) > grade) return feet.offset(dx, 0, dz);
             }
         }
-        return true;
+        return null;
     }
 
     // A clear, level approach allows departure beside the workshop without cutting through village buildings.
@@ -233,55 +254,79 @@ public final class RoadTerrain {
         boolean paved = false;
         for (int across = -WIDTH_RADIUS; across <= WIDTH_RADIUS; across++) {
             BlockPos line = center.relative(direction.getClockWise(), across);
-            int y = surveySurface(level, line.getX(), line.getZ());
-            if (y <= BLOCKED || Math.abs(y - center.getY()) > (Math.abs(across) == WIDTH_RADIUS ? 2 : 1)) continue;
-            BlockPos ground = new BlockPos(line.getX(), y - 1, line.getZ());
-            LevelChunk chunk = loaded(level, ground.getX(), ground.getZ());
-            int style = hash(level, ground, 17);
-            if (!mayPave(level, chunk, ground)) continue;
-            var old = chunk.getBlockState(ground);
-            boolean bridge = old.is(Blocks.WATER);
-            if ((!bridge && !NATURAL.contains(old.getBlock())) || old.hasBlockEntity()) continue;
-            // Raise a low verge only where the fill cannot shift the surveyed centre line.
-            boolean fill = !bridge && !RoadNetwork.get(level).onCenter(ground) && across != 0 && y == center.getY() - 1
-                    && chunk.getBlockState(ground.above()).isAir() && !needsPreparation(level, ground.above())
-                    && chunk.getBlockState(ground.above(MIN_CLEARANCE + 1)).isAir();
-            var material = PAVEMENT[Math.max(0, style - 2) % PAVEMENT.length].defaultBlockState();
-            if (bridge) {
-                material = Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP)
-                        .setValue(SlabBlock.WATERLOGGED, true);
-            } else if (rise && style < 9) {
-                material = Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, direction);
-            } else if (style == 16) {
-                material = Blocks.COBBLESTONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
-            }
-            if (fill && place(level, ground.above(), material)) {
-                if (!old.is(Blocks.DIRT)) place(level, ground, Blocks.DIRT.defaultBlockState());
-                paved = true;
-            } else if (place(level, ground, material)) {
-                paved = true;
-                for (int dy = 1; dy <= 12; dy++) {
-                    var log = ground.above(dy);
-                    var state = chunk.getBlockState(log);
-                    if (!state.is(BlockTags.LOGS) || state.hasBlockEntity()) break;
-                    place(level, log, Blocks.AIR.defaultBlockState());
-                }
-                for (int dy = 1; dy <= MIN_CLEARANCE; dy++) {
-                    BlockPos leaf = ground.above(dy);
-                    if (naturalLeaves(chunk.getBlockState(leaf))) place(level, leaf, Blocks.AIR.defaultBlockState());
-                }
-                BlockPos above = ground.above();
-                var plant = chunk.getBlockState(above);
-                if (!plant.hasBlockEntity() && (plant.is(BlockTags.FLOWERS) || plant.is(Blocks.SHORT_GRASS)
-                        || plant.is(Blocks.FERN))) {
-                    if (plant.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.DOUBLE_BLOCK_HALF)) {
-                        continue;
-                    }
-                    place(level, above, Blocks.AIR.defaultBlockState());
-                }
-            }
+            paved |= paveCell(level, center, line, Math.abs(across) == WIDTH_RADIUS ? 2 : 1,
+                    direction, rise, across != 0);
         }
         return paved;
+    }
+
+    // The incoming and outgoing strips form a cross. Its outside corner is in neither
+    // adjacent strip, but is part of the 3x3 clearance check, including at a bank.
+    static boolean paveCorner(ServerLevel level, BlockPos center, Direction incoming, Direction outgoing) {
+        BlockPos corner = center.relative(incoming).relative(outgoing.getOpposite());
+        return paveCell(level, center, corner, 2, outgoing, false, false);
+    }
+
+    // Only attempt a missing cell. The normal survey, fresh-column and protection
+    // checks still apply. Never raise a verge during repair.
+    static boolean repair(ServerLevel level, BlockPos row, BlockPos cell) {
+        int grade = Math.abs(cell.getX() - row.getX()) + Math.abs(cell.getZ() - row.getZ());
+        if (grade > 2 || !paveCell(level, row, cell, grade, Direction.NORTH, false, false)) return false;
+        int y = surface(level, cell.getX(), cell.getZ());
+        return y > BLOCKED && Math.abs(y - row.getY()) <= grade;
+    }
+
+    private static boolean paveCell(ServerLevel level, BlockPos center, BlockPos line, int grade,
+                                    Direction direction, boolean rise, boolean allowFill) {
+        int y = surveySurface(level, line.getX(), line.getZ());
+        if (y <= BLOCKED || Math.abs(y - center.getY()) > grade) return false;
+        BlockPos ground = new BlockPos(line.getX(), y - 1, line.getZ());
+        LevelChunk chunk = loaded(level, ground.getX(), ground.getZ());
+        int style = hash(level, ground, 17);
+        if (!mayPave(level, chunk, ground)) return false;
+        var old = chunk.getBlockState(ground);
+        boolean bridge = old.is(Blocks.WATER);
+        if ((!bridge && !NATURAL.contains(old.getBlock())) || old.hasBlockEntity()) return false;
+        // Raise a low verge only where the fill cannot shift the surveyed centre line.
+        boolean fill = !bridge && !RoadNetwork.get(level).onCenter(ground) && allowFill && y == center.getY() - 1
+                && chunk.getBlockState(ground.above()).isAir() && !needsPreparation(level, ground.above())
+                && chunk.getBlockState(ground.above(MIN_CLEARANCE + 1)).isAir();
+        var material = PAVEMENT[Math.max(0, style - 2) % PAVEMENT.length].defaultBlockState();
+        if (bridge) {
+            material = Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP)
+                    .setValue(SlabBlock.WATERLOGGED, true);
+        } else if (rise && style < 9) {
+            material = Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, direction);
+        } else if (style == 16) {
+            material = Blocks.COBBLESTONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
+        }
+        if (fill && place(level, ground.above(), material)) {
+            if (!old.is(Blocks.DIRT)) place(level, ground, Blocks.DIRT.defaultBlockState());
+            return true;
+        }
+        if (place(level, ground, material)) {
+            for (int dy = 1; dy <= 12; dy++) {
+                var log = ground.above(dy);
+                var state = chunk.getBlockState(log);
+                if (!state.is(BlockTags.LOGS) || state.hasBlockEntity()) break;
+                place(level, log, Blocks.AIR.defaultBlockState());
+            }
+            for (int dy = 1; dy <= MIN_CLEARANCE; dy++) {
+                BlockPos leaf = ground.above(dy);
+                if (naturalLeaves(chunk.getBlockState(leaf))) place(level, leaf, Blocks.AIR.defaultBlockState());
+            }
+            BlockPos above = ground.above();
+            var plant = chunk.getBlockState(above);
+            if (!plant.hasBlockEntity() && (plant.is(BlockTags.FLOWERS) || plant.is(Blocks.SHORT_GRASS)
+                    || plant.is(Blocks.FERN))) {
+                if (plant.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.DOUBLE_BLOCK_HALF)) {
+                    return true;
+                }
+                place(level, above, Blocks.AIR.defaultBlockState());
+            }
+            return true;
+        }
+        return false;
     }
 
     static void roadside(ServerLevel level, RoadNetwork network, BlockPos point, Direction side, boolean camp) {
@@ -319,8 +364,16 @@ public final class RoadTerrain {
         return Math.floorMod((int) (Mth.getSeed(pos) ^ level.getSeed()), bound);
     }
 
-    private static boolean place(ServerLevel level, BlockPos pos, BlockState state) {
-        return level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+    private static final ThreadLocal<BlockPos> placing = new ThreadLocal<>();
+
+    static boolean place(ServerLevel level, BlockPos pos, BlockState state) {
+        BlockPos previous = placing.get();
+        placing.set(pos);
+        try {
+            return level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        } finally {
+            if (previous == null) placing.remove(); else placing.set(previous);
+        }
     }
 
     private RoadTerrain() {}

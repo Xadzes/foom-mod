@@ -1,0 +1,24 @@
+{
+  "type": "foom:crystal_shaped",
+  "category": "equipment",
+  "pattern": [
+    " X ",
+    "CCC",
+    " I "
+  ],
+  "key": {
+    "X": {
+      "item": "minecraft:snowball"
+    },
+    "C": {
+      "item": "foom:ice_crystal"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    }
+  },
+  "result": {
+    "id": "foom:ice_magazine",
+    "count": 3
+  }
+}

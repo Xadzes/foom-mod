@@ -1,8 +1,14 @@
 package com.foom.entity;
 
+import com.foom.FoomSounds.Voice;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.damagesource.DamageSource;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -16,7 +22,23 @@ public final class BanditRider extends Pillager implements NpcFoomRider {
     private static final double DETECTION_RANGE = 30;
     private BlockPos camp = BlockPos.ZERO;
     private double weaponRange;
-    private int tier;
+    private static final EntityDataAccessor<Integer> TIER =
+            SynchedEntityData.defineId(BanditRider.class, EntityDataSerializers.INT);
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(TIER, 0);
+    }
+
+    private Voice voice() { return Voice.BANDIT; }
+    @Override protected SoundEvent getAmbientSound() { return voice().ambient.get(); }
+    @Override public int getAmbientSoundInterval() { return 240; }
+    @Override protected SoundEvent getHurtSound(DamageSource source) { return voice().hurt.get(); }
+    @Override protected SoundEvent getDeathSound() { return voice().death.get(); }
+
+    private int nextCall;
+
     private int hiddenTicks;
     @Nullable private Vec3 waypoint;
 
@@ -39,11 +61,20 @@ public final class BanditRider extends Pillager implements NpcFoomRider {
 
     void initialize(BlockPos origin, int tier, double range) {
         camp = origin;
-        this.tier = tier;
+        entityData.set(TIER, Math.clamp(tier, 0, 2));
         weaponRange = range;
     }
 
-    int tier() { return tier; }
+    @Override public IllagerArmPose getArmPose() {
+        return swinging ? IllagerArmPose.ATTACKING : super.getArmPose();
+    }
+
+    public int tier() { return entityData.get(TIER); }
+
+    @Override public void rideTick() {
+        super.rideTick();
+        NpcFoomRider.faceRoute(this, getTarget());
+    }
 
     @Override
     public void tick() {
@@ -88,6 +119,11 @@ public final class BanditRider extends Pillager implements NpcFoomRider {
             returnHome(level, mount);
             return;
         }
+        if (getTarget() == null && tickCount >= nextCall) {
+            nextCall = tickCount + 120;
+            playSound(voice().action.get(), .8F, 1.12F - tier() * .12F);
+            swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        }
         setTarget(target);
         double effective = Math.max(3, weaponRange - 4);
         waypoint = visible && mount.distanceToSqr(target) <= effective * effective ? null : step(level, mount, target.position());
@@ -109,7 +145,7 @@ public final class BanditRider extends Pillager implements NpcFoomRider {
             Vec3 next = mount.position().add(offset);
             BlockPos pos = BlockPos.containing(next);
             if (!level.isPositionEntityTicking(pos)) continue;
-            int height = com.foom.road.RoadTerrain.surface(level, pos.getX(), pos.getZ());
+            int height = com.foom.road.RoadTerrain.roadHeight(level, pos);
             if (Math.abs(height - mount.getY()) > 1.5 || level.isVillage(pos.atY(height))) continue;
             Vec3 ground = new Vec3(next.x, height, next.z);
             var box = mount.getBoundingBox().move(ground.subtract(mount.position())).deflate(0.001);
@@ -123,7 +159,7 @@ public final class BanditRider extends Pillager implements NpcFoomRider {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putLong("FoomBanditCamp", camp.asLong());
-        tag.putInt("FoomBanditTier", tier);
+        tag.putInt("FoomBanditTier", tier());
         tag.putDouble("FoomBanditRange", weaponRange);
     }
 
@@ -131,7 +167,7 @@ public final class BanditRider extends Pillager implements NpcFoomRider {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         camp = BlockPos.of(tag.getLong("FoomBanditCamp"));
-        tier = Math.clamp(tag.getInt("FoomBanditTier"), 0, BanditConfig.TIERS.length - 1);
+        entityData.set(TIER, Math.clamp(tag.getInt("FoomBanditTier"), 0, 2));
         weaponRange = Math.clamp(tag.getDouble("FoomBanditRange"), 0, 24);
     }
 }

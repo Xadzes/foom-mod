@@ -1,0 +1,26 @@
+{
+  "type": "foom:crystal_shaped",
+  "pattern": [
+    "GEG",
+    "GCG",
+    "OOO"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "E": {
+      "item": "foom:ether_core"
+    },
+    "C": {
+      "item": "foom:crystal_core"
+    },
+    "O": {
+      "item": "minecraft:obsidian"
+    }
+  },
+  "result": {
+    "id": "foom:crystal_beacon",
+    "count": 1
+  }
+}

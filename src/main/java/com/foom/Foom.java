@@ -80,10 +80,14 @@ public final class Foom {
                     })
                     .build());
 
+    public static final DeferredHolder<EntityType<?>, EntityType<com.foom.entity.FoomMerchant>> FOOM_MERCHANT =
+            ENTITY_TYPES.register("foom_merchant", id -> EntityType.Builder
+                    .of(com.foom.entity.FoomMerchant::new, MobCategory.CREATURE)
+                    .sized(1.6F, 2.45F).clientTrackingRange(10).build(id.toString()));
     public static final DeferredHolder<EntityType<?>, EntityType<com.foom.entity.RoadBuilder>> ROAD_BUILDER =
             ENTITY_TYPES.register("road_builder", id -> EntityType.Builder
                     .of(com.foom.entity.RoadBuilder::new, MobCategory.CREATURE)
-                    .sized(Caterpillar.HEAD_WIDTH, Caterpillar.HEAD_HEIGHT)
+                    .sized(3F, 3.88F)
                     .noSave().noSummon().clientTrackingRange(12).updateInterval(2).build(id.toString()));
     public static final DeferredHolder<EntityType<?>, EntityType<Caterpillar>> CATERPILLAR =
             ENTITY_TYPES.register("caterpillar", id -> EntityType.Builder
@@ -144,6 +148,14 @@ public final class Foom {
             java.util.Arrays.stream(WeaponRack.values()).collect(java.util.stream.Collectors.toUnmodifiableMap(
                     rack -> rack, rack -> ITEMS.register(rack.id(), () -> new WeaponRack.RackItem(rack))));
 
+    public static final DeferredItem<Item> ETHER_BATTERY = ITEMS.registerSimpleItem("ether_battery");
+    public static final DeferredItem<Item> FIRE_CANISTER = ITEMS.registerSimpleItem("fire_canister");
+    public static final DeferredItem<Item> EARTH_MAGAZINE = ITEMS.registerSimpleItem("earth_magazine");
+    public static final DeferredItem<Item> WATER_CANISTER = ITEMS.registerSimpleItem("water_canister");
+    public static final DeferredItem<Item> ICE_MAGAZINE = ITEMS.registerSimpleItem("ice_magazine");
+    public static final DeferredItem<Item> LIGHTNING_BATTERY = ITEMS.registerSimpleItem("lightning_battery");
+    public static final DeferredItem<Item> DARKNESS_CHARGE = ITEMS.registerSimpleItem("darkness_charge");
+
     public static final DeferredItem<CrystalTurretItem> CRYSTAL_TURRET =
             ITEMS.register("crystal_turret", () -> new CrystalTurretItem(TurretWeapon.CRYSTAL));
     public static final DeferredItem<CrystalTurretItem> FIRE_TURRET =
@@ -154,6 +166,14 @@ public final class Foom {
             EFFECTS.register("bubble_lift", BubbleLiftEffect::new);
     public static final DeferredItem<CrystalTurretItem> EARTH_TURRET =
             ITEMS.register("earth_cannon", () -> new CrystalTurretItem(TurretWeapon.EARTH));
+
+    public static final java.util.Map<TurretWeapon, DeferredItem<CrystalTurretItem>> ARMAMENT =
+            new java.util.EnumMap<>(TurretWeapon.class);
+    static {
+        for (var weapon : TurretWeapon.values()) {
+            if (weapon.additional()) ARMAMENT.put(weapon, ITEMS.register(weapon.model, () -> new CrystalTurretItem(weapon)));
+        }
+    }
 
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> TURRET_BUBBLE =
             PARTICLES.register("turret_bubble", () -> new SimpleParticleType(false));
@@ -213,7 +233,10 @@ public final class Foom {
     }
 
     private static void registerAttributes(EntityAttributeCreationEvent event) {
-        event.put(ROAD_BUILDER.get(), Caterpillar.createAttributes().build());
+        event.put(FOOM_MERCHANT.get(), net.minecraft.world.entity.Mob.createMobAttributes().build());
+        event.put(ROAD_BUILDER.get(), net.minecraft.world.entity.Mob.createMobAttributes()
+                .add(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH, 100)
+                .add(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE, 1).build());
         event.put(CATERPILLAR.get(), Caterpillar.createAttributes().build());
         event.put(BONE_GUARDIAN_FOOM.get(), Caterpillar.guardianAttributes().build());
         event.put(CARAVAN_TRADER.get(), CaravanTrader.createAttributes().build());

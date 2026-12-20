@@ -1,7 +1,7 @@
 package com.foom.client;
 
 import com.foom.entity.Caterpillar;
-import com.foom.Foom;
+
 import com.foom.equipment.TurretWeapon;
 import com.foom.model.TurretRig;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -12,8 +12,6 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 
 public final class TurretModel {
-    private static final ResourceLocation EARTH_EMISSIVE =
-            ResourceLocation.fromNamespaceAndPath(Foom.MOD_ID, "textures/equipment/earth_turret_emissive.png");
     private final TurretWeapon weapon;
     private TurretGeometry geometry;
     private VisualClips clips;
@@ -80,15 +78,16 @@ public final class TurretModel {
     }
 
     void renderMounted(PoseStack poses, MultiBufferSource buffers, int light, int overlay, float yaw, float pitch,
-                       String state, int energy, int burstTick, int cooldown, Caterpillar foom, int segment, float partialTick) {
+                       String state, int energy, long lastShot, Caterpillar foom, int segment, float partialTick) {
+        float age = lastShot < 0 ? 100 : Math.max(0, foom.level().getGameTime() - lastShot + partialTick);
         if (clips == null) {
-            render(poses, buffers, light, overlay, yaw, pitch, state, energy, burstTick, cooldown);
+            render(poses, buffers, light, overlay, yaw, pitch, state, energy, age);
             return;
         }
         var previous = VisualPose.current();
         try {
             clips.push(foom, segment, clipState(state), (foom.tickCount + (double) partialTick) / 20);
-            render(poses, buffers, light, overlay, yaw, pitch, state, energy, burstTick, cooldown);
+            render(poses, buffers, light, overlay, yaw, pitch, state, energy, age);
         } finally {
             VisualPose.restore(previous);
         }
@@ -118,15 +117,23 @@ public final class TurretModel {
 
     public void render(PoseStack poses, MultiBufferSource buffers, int light, int overlay,
                        float yaw, float pitch, String state, int energy) {
-        render(poses, buffers, light, overlay, yaw, pitch, state, energy, 0, 0);
+        render(poses, buffers, light, overlay, yaw, pitch, state, energy, 100F);
     }
 
     private void render(PoseStack poses, MultiBufferSource buffers, int light, int overlay,
-                        float yaw, float pitch, String state, int energy, int burstTick, int cooldown) {
+                        float yaw, float pitch, String state, int energy, float age) {
         if (geometry == null) return;
         var head = aim(geometry.root(), yaw, pitch);
         var indicators = head.getChild("indicators");
+        if (weapon == TurretWeapon.EARTH) {
+            int charges = energy / TurretWeapon.ENERGY_PER_PACK + ("FIRING".equals(state) ? 1 : 0);
+            for (int i = 1; i <= 4; i++) indicators.getChild("charge_" + i).visible = i <= charges;
+        }
+        WeaponMotion.apply(weapon, head, indicators, age, state);
+        boolean lit = indicators.visible;
+        indicators.visible = false;
         geometry.render(poses, buffers.getBuffer(RenderType.entityCutout(geometry.texture())), light, overlay);
+        indicators.visible = lit;
         int color = switch (state) {
             case "FIRING" -> 0xFFF5D9FF;
             case "CHARGING" -> 0xFFE6A2FF;
@@ -146,22 +153,8 @@ public final class TurretModel {
         geometry.root().translateAndRotate(poses);
         geometry.root().getChild("rotating_base").translateAndRotate(poses);
         head.translateAndRotate(poses);
-        if (weapon == TurretWeapon.EARTH) {
-            poses.pushPose();
-            indicators.translateAndRotate(poses);
-            var emissive = buffers.getBuffer(RenderType.entityTranslucentEmissive(EARTH_EMISSIVE));
-            int crystals = energy / TurretWeapon.ENERGY_PER_CRYSTAL + ("FIRING".equals(state) ? 1 : 0);
-            for (int index = 1; index <= Math.min(4, crystals); index++) {
-                indicators.getChild("charge_crystal_" + index).render(poses, emissive, 0xF000F0, overlay);
-            }
-            boolean flash = "FIRING".equals(state) && burstTick % 4 < 2 || cooldown > 74;
-            int runeColor = flash ? 0xFFFFFFFF : energy > 0 ? 0xBFFFFFFF : 0x45FFFFFF;
-            indicators.getChild("runes").render(poses, emissive, 0xF000F0, overlay, runeColor);
-            poses.popPose();
-        } else {
-            indicators.render(poses, buffers.getBuffer(RenderType.entityTranslucentEmissive(geometry.texture())),
-                    0xF000F0, overlay, color);
-        }
+        indicators.render(poses, buffers.getBuffer(RenderType.entityTranslucentEmissive(geometry.texture())),
+                0xF000F0, overlay, color);
         poses.popPose();
     }
 

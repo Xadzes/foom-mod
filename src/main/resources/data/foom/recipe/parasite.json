@@ -1,0 +1,24 @@
+{
+  "type": "foom:crystal_shaped",
+  "category": "equipment",
+  "pattern": [
+    " C ",
+    "IBI",
+    " I "
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "foom:darkness_crystal"
+    },
+    "B": {
+      "item": "foom:darkness_core"
+    }
+  },
+  "result": {
+    "id": "foom:parasite",
+    "count": 1
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "BCB",
+    " B "
+  ],
+  "key": {
+    "B": {
+      "item": "minecraft:basalt"
+    },
+    "C": {
+      "item": "foom:water_crystal"
+    }
+  },
+  "result": {
+    "id": "foom:water_veined_basalt",
+    "count": 4
+  }
+}

@@ -72,6 +72,7 @@ public final class CrystalRegistry {
     private static final List<DeferredItem<BlockItem>> LIGHTNING_BUILDING = CrystalBuildingBlocks.registerFamily("lightning", BLOCKS, ITEMS);
     private static final List<DeferredItem<BlockItem>> DARKNESS_BUILDING = CrystalBuildingBlocks.registerFamily("darkness", BLOCKS, ITEMS);
     private static final List<DeferredItem<BlockItem>> ETHER_BUILDING = CrystalBuildingBlocks.registerFamily("ether", BLOCKS, ITEMS);
+    private static final List<DeferredItem<BlockItem>> ASCENDED_BUILDING = CrystalBuildingBlocks.registerFamily("ascended_ether", BLOCKS, ITEMS);
     private static final List<DeferredItem<BlockItem>> FIRE_BUILDING = CrystalBuildingBlocks.registerFamily("fire", BLOCKS, ITEMS);
     private static final List<DeferredItem<BlockItem>> WATER_BUILDING = CrystalBuildingBlocks.registerFamily("water", BLOCKS, ITEMS);
 
@@ -84,6 +85,9 @@ public final class CrystalRegistry {
     public static final DeferredHolder<StructurePieceType, StructurePieceType> STATION_PIECE =
             PIECES.register("foom_station", () -> (StructurePieceType.ContextlessType) VillageStationPiece::new);
 
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> MERCHANT_HOUSE =
+            PIECES.register("merchant_house", () -> (StructurePieceType.ContextlessType) com.foom.world.MerchantHouse::new);
+
     private CrystalRegistry() {}
 
     public static List<Item> creativeElementalItems() {
@@ -91,6 +95,7 @@ public final class CrystalRegistry {
         items.addAll(List.of(ETHER_CLUSTER_ITEM.get(), ETHER_CRYSTAL.get(), ETHER_CORE.get(),
                 ASCENDED_ETHER_CLUSTER_ITEM.get(), ASCENDED_ETHER_CRYSTAL.get(), ASCENDED_ETHER_CORE.get()));
         ETHER_BUILDING.forEach(item -> items.add(item.get()));
+        ASCENDED_BUILDING.forEach(item -> items.add(item.get()));
         items.addAll(List.of(FIRE_CRYSTAL.get(), FIRE_CORE.get(), FIRE_CLUSTER_ITEM.get()));
         FIRE_BUILDING.forEach(item -> items.add(item.get()));
         items.addAll(List.of(WATER_CLUSTER_ITEM.get(), WATER_CRYSTAL.get(), WATER_CORE.get()));

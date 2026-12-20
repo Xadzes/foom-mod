@@ -58,9 +58,9 @@ final class ElementalTurretAttacks {
                 }
             }
         }
-        if (tick % 12 == 1) {
-            level.playSound(null, origin.x, origin.y, origin.z, SoundEvents.FIRECHARGE_USE,
-                    mount.getSoundSource(), 0.45F, 0.75F);
+        if (tick > 1 && tick % 12 == 1) {
+            level.playSound(null, origin.x, origin.y, origin.z, com.foom.FoomSounds.shot(TurretWeapon.FIRE),
+                    mount.getSoundSource(), .42F, 1F);
         }
         if (tick % 4 != 1) return;
         Vec3 right = forward.cross(new Vec3(0, 1, 0)).normalize();
@@ -87,8 +87,6 @@ final class ElementalTurretAttacks {
         var hits = new HashMap<LivingEntity, Integer>();
         Vec3 right = forward.cross(new Vec3(0, 1, 0)).normalize();
         Vec3 up = right.cross(forward);
-        level.playSound(null, origin.x, origin.y, origin.z, SoundEvents.DEEPSLATE_BREAK,
-                mount.getSoundSource(), 0.9F, 0.65F + level.random.nextFloat() * 0.2F);
         level.sendParticles(EARTH_SPARK, origin.x, origin.y, origin.z, 7, 0.12, 0.12, 0.12, 0.025);
         level.sendParticles(STONE_CHIP, origin.x, origin.y, origin.z, 7, 0.11, 0.11, 0.11, 0.08);
         double phase = level.random.nextDouble() * Math.TAU;

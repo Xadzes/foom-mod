@@ -50,12 +50,12 @@ public final class TradeMenu extends AbstractContainerMenu {
     private Result status;
 
     public TradeMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buffer) {
-        this(id, inventory, buffer.readUUID(), null, null, Map.of(), null);
+        this(id, inventory, buffer.readUUID(), null, null, Map.of(), null, false);
     }
 
     private TradeMenu(int id, Inventory inventory, UUID session, Shop shop, Predicate<Player> access,
-                      Map<ResourceLocation, Offer> offers, CaravanStock stock) {
-        super(FoomEconomy.TRADE_MENU.get(), id);
+                      Map<ResourceLocation, Offer> offers, CaravanStock stock, boolean roads) {
+        super(roads ? FoomEconomy.ROAD_MENU.get() : FoomEconomy.TRADE_MENU.get(), id);
         this.session = session;
         this.inventory = inventory;
         this.shop = shop;
@@ -66,23 +66,45 @@ public final class TradeMenu extends AbstractContainerMenu {
         addDataSlot(balance);
     }
 
+    public static TradeMenu roadClient(int id, Inventory inventory, RegistryFriendlyByteBuf buffer) {
+        return new TradeMenu(id,inventory,buffer.readUUID(),null,null,Map.of(),null,true);
+    }
+
+    public static boolean openRoads(ServerPlayer player, net.minecraft.core.BlockPos pos) {
+        var level=player.serverLevel();
+        Predicate<Player> access=buyer -> buyer.level()==level && buyer.getEyePosition().distanceToSqr(pos.getCenter())<=25
+                && level.hasChunkAt(pos) && level.getBlockState(pos).is(FoomEconomy.ROAD_TERMINAL.get());
+        if (!player.isAlive() || player.isSpectator() || !access.test(player)) return false;
+        if (level.dimension()!=net.minecraft.world.level.Level.OVERWORLD
+                || RoadNetwork.get(level).nearbySettlements(pos,160).isEmpty()) {
+            player.displayClientMessage(Component.translatable("foom.roads.no_station"),true);
+            return false;
+        }
+        var session=UUID.randomUUID();
+        return player.openMenu(new SimpleMenuProvider((id,inventory,owner)->{
+            var menu=new TradeMenu(id,inventory,session,null,access,Map.of(),null,true);
+            menu.workshop=pos;
+            return menu;
+        },Component.translatable("block.foom.road_terminal")),buf->buf.writeUUID(session)).isPresent();
+    }
+
     public static boolean open(ServerPlayer player, Shop shop, Predicate<Player> access) {
         var offers = TradeCatalog.offers(player.server, shop);
         var title = Component.translatable(shop == Shop.MASTER ? "foom.trade.master" : "foom.trade.market");
-        return open(player, shop, access, offers, null, title, player.blockPosition());
+        return open(player, shop, access, offers, null, title);
     }
 
     public static boolean openCaravan(ServerPlayer player, CaravanStock stock, Predicate<Player> access) {
-        return open(player, null, access, Map.of(), stock, Component.translatable("foom.trade.caravan"), null);
+        return open(player, null, access, Map.of(), stock, Component.translatable("foom.trade.caravan"));
     }
 
     public static boolean openMaster(ServerPlayer player, net.minecraft.core.BlockPos workshop, Predicate<Player> access) {
         return open(player, Shop.MASTER, access, TradeCatalog.offers(player.server, Shop.MASTER), null,
-                Component.translatable("foom.trade.master"), workshop);
+                Component.translatable("foom.trade.master"));
     }
 
     private static boolean open(ServerPlayer player, Shop shop, Predicate<Player> access,
-                                Map<ResourceLocation, Offer> offers, CaravanStock stock, Component title, net.minecraft.core.BlockPos workshop) {
+                                Map<ResourceLocation, Offer> offers, CaravanStock stock, Component title) {
         if (!player.isAlive() || player.isSpectator() || !access.test(player)) return false;
         var goods = stock == null ? offers.values() : stock.offers();
         if (goods.isEmpty()) {
@@ -92,12 +114,7 @@ public final class TradeMenu extends AbstractContainerMenu {
         }
         UUID session = UUID.randomUUID();
         var opened = player.openMenu(new SimpleMenuProvider(
-                (id, inventory, owner) -> {
-                    var menu = new TradeMenu(id, inventory, session, shop, access, offers, stock);
-                    if (shop == Shop.MASTER && player.level().dimension().equals(net.minecraft.world.level.Level.OVERWORLD))
-                        menu.workshop = workshop;
-                    return menu;
-                }, title),
+                (id, inventory, owner) -> new TradeMenu(id, inventory, session, shop, access, offers, stock, false), title),
                 buffer -> buffer.writeUUID(session));
         if (opened.isEmpty()) return false;
         TradeNetwork.sendOffers(player, session, goods.stream()
@@ -114,7 +131,7 @@ public final class TradeMenu extends AbstractContainerMenu {
         if (player != inventory.player || !(player instanceof ServerPlayer serverPlayer)
                 || !player.isAlive() || player.isSpectator()) return "invalid buyer";
         if (!access.test(player)) return "trader inaccessible";
-        if (stock == null && offers != TradeCatalog.offers(serverPlayer.server, shop)) return "catalog replaced";
+        if (workshop == null && stock == null && offers != TradeCatalog.offers(serverPlayer.server, shop)) return "catalog replaced";
         return null;
     }
 
@@ -126,15 +143,23 @@ public final class TradeMenu extends AbstractContainerMenu {
                 && player.level().getGameTime() >= nextUpdate && player.containerMenu == this) {
             nextUpdate = player.level().getGameTime() + 10;
             var graph = RoadNetwork.get(player.serverLevel());
-            if (settlement == null) settlement = graph.nearbySettlements(workshop, 112).stream().findFirst().orElse(null);
+            var data=CrystalNetworkData.get(player.serverLevel());
+            if(settlement==null)settlement=graph.nearbySettlements(workshop,160).stream()
+                    .min(java.util.Comparator.comparingDouble(id->{
+                        var node=data.node(id);
+                        return node!=null&&node.beacon()!=null?node.beacon().distSqr(workshop):graph.position(id).distSqr(workshop)+256;
+                    })).orElse(null);
             if (settlement == null) return;
             links=graph.destinations(settlement);
-            var data=CrystalNetworkData.get(player.serverLevel());
+            var start=data.node(settlement);
+            var pos=graph.position(settlement);
+            String source=(start==null?"Поселение":start.name())+" "+pos.getX()+" "+pos.getZ();
             TradeNetwork.projects(player, session, links.stream().map(id -> {
                 var node=data.node(id);
                 var road=graph.road(new RoadNetwork.Key(settlement,id));
-                return RoadProject.view(road,node==null?"Поселение":node.name(),id,graph.position(id),
+                var view=RoadProject.view(road,node==null?"Поселение":node.name(),id,graph.position(id),
                         graph.distance(settlement,id),player.getUUID());
+                return view.from(source);
             }).toList());
         }
     }
@@ -154,7 +179,7 @@ public final class TradeMenu extends AbstractContainerMenu {
         lastPurchaseTick = tick;
         Result result;
         if (id.getNamespace().equals("foom_roads")) {
-            if (shop!=Shop.MASTER || settlement==null || !id.getPath().matches("[0-9a-f-]{36}/[0-7]"))
+            if (workshop==null || settlement==null || !id.getPath().matches("[0-9a-f-]{36}/[0-7]"))
                 return Result.UNAVAILABLE;
             UUID dest;
             try { dest=UUID.fromString(id.getPath().substring(0,36)); }
@@ -170,6 +195,8 @@ public final class TradeMenu extends AbstractContainerMenu {
                 return Result.UNAVAILABLE;
             nextUpdate = 0;
             result = Result.SUCCESS;
+        } else if (workshop != null) {
+            return Result.UNAVAILABLE;
         } else if (stock != null) {
             result = stock.buy(inventory, id);
             if (result == Result.UNAVAILABLE) return unavailable("caravan offer unavailable", request, id);

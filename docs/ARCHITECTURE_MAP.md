@@ -46,7 +46,8 @@ ID мода — `foom`. Основной Java-пакет — `com.foom`.
 | Сон на меховом ложе | `CaterpillarFurBed`, взаимодействие с последним сегментом в `CaterpillarPart` |
 | Геном, стихия, наследование | `CaterpillarGenome`, `CaterpillarElement`, `CaterpillarInheritance`, `FoomGeneticsConfig` |
 | Фенотипы, органы, внешность и темперамент | `CaterpillarDefinitions`, `CaterpillarAbility`, `CaterpillarAppearance`, `CaterpillarVariant`, `CaterpillarHabits` |
-| Поведение, настроение, выносливость | `CaterpillarHabits`, `CaterpillarMood`, `CaterpillarStamina` |
+| Голоса существ | `FoomSounds.Voice`, `CaterpillarAudio`, `blockbench/tools/habit-sounds.mjs --creatures` |
+| Поведение, настроение, выносливость | `CaterpillarHabits` (реакции), `FoomGesture` (позы и голос), `CaterpillarMood`, `CaterpillarStamina` |
 | Монтаж и взаимодействие | `CaterpillarMounting`, `CaterpillarInteractions` |
 | Седло, груз и слоты | `CaterpillarEquipment`, `CaterpillarCargo`, `equipment/EquipmentLayout` |
 | Сохранение и возврат предметов | `CaterpillarSaveData`, `CaterpillarEquipmentReturn` |
@@ -54,6 +55,7 @@ ID мода — `foom`. Основной Java-пакет — `com.foom`.
 | Параметры вооружения и стихийные атаки | `equipment/TurretWeapon`, `ElementalTurretAttacks`, `BubbleLiftEffect` |
 | Защита и костяные стражи | `CaterpillarDefense`, `BoneGuardianFoom` |
 | Музыка и конга | `CaterpillarDanceParties`, `CaterpillarDance`, `CaterpillarDancePose` |
+| Лимит танца | До пяти фуумов на проигрыватель, включая конгу. Свободные места получают ближайшие подходящие фуумы при следующем сигнале музыки. |
 | Озвучка | `CaterpillarAudio`, `FoomSounds`, `client/TurretSoundManager` |
 | Рендер, экипировка и косметика | `client/CaterpillarRenderer`, `CaterpillarEquipmentRenderer`, `CaterpillarDanceAccessories` |
 
@@ -108,17 +110,15 @@ ID мода — `foom`. Основной Java-пакет — `com.foom`.
 - `road/RoadNetwork` хранит граф поселений, общие для них дорожные стоянки,
   контрольные точки, прогресс строительства и состояние участков в `foom_roads.dat`.
 - RoadNetwork автоматически связывает до трёх соседей без обследования. Игрок может
-  добавить связь в том же графе. RoadConstruction обслуживает одну разведку и одну
-  стройку за тик с очередями по 200 тиков. RoadSearch сохраняет ветви A* и границу
-  поиска, а временный кэш рельефа восстанавливает по мере необходимости.
-  RoadTickets удерживает до четырёх окон 3×3 для разведки и двух 5×5 для стройки.
+  добавить связь в том же графе. RoadConstruction делит бюджет между активными разведками и обслуживает одну стройку за тик.
+  RoadSearch отделяет метки X/Z от измеренных выездов, подбирает профиль и проверяет сечения через CivilWorks.
+  CivilPlan хранит операции и смету. При смене версии поиска RoadNetwork отбрасывает устаревшие пробы без готовой трассы.
+  RoadTickets удерживает до трёх окон 3×3 на разведку и двух 5×5 для стройки, плюс до трёх начал структур на задачу.
   Сервер запрашивает участки асинхронно и освобождает их при смене задачи.
   `maximumLinkDistance` в `foom-roads.toml` по умолчанию равен 3000 блокам.
-- `RoadTerrain` разрешает укладку на подтверждённой естественной поверхности
-  вне структур, деревень и зоны защиты спавна. Изменение блока в чанке отзывает
-  разрешение для колонки. Допустимы естественные склоны, расчистка низкой листвы
-  и естественных стволов, настил над водой глубиной до 12 блоков с пролётом до 48 блоков. Подготовка безопасного прохода
-  учитывается отдельно от укладки декоративного покрытия.
+- `RoadTerrain` проверяет происхождение колонки, зоны поселений, структур, спавна и границу мира.
+  CivilWorks проверяет разрешения RoadPermission перед проектированием и исполнением.
+  Готовая дорога проходит проверку просвета и покрытия до допуска караванов.
 - `RoadProject` хранит смету, взносы, сторону старта, заказчика, UUID, позицию Зодчего,
   причину остановки и проверенный префикс маршрута в записи дороги. Бесплатной укладки нет.
   `TradeMenu` проверяет UUID направления, расстояние и номер операции на сервере.

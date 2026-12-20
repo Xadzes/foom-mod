@@ -78,6 +78,7 @@ public final class BoneGuardianFoom extends Caterpillar {
     void shotReleased() {
         lastShot = tickCount;
         level().broadcastEntityEvent(this, TAIL_RECOIL);
+        playSound(com.foom.FoomSounds.Voice.GUARDIAN.action.get(), .65F, getVoicePitch());
     }
 
     @Override

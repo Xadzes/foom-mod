@@ -42,7 +42,8 @@ public record CaterpillarSegmentPose(Vec3 origin, float yaw, Vec3 offset, Vec3 p
                 * Mth.sin(mount.abilityAge(CaterpillarAbilities.LAND_PULSE, partialTick) * 0.8F - segment);
         float stride = (motion.springCompress() - motion.springRelease() * 0.35F) * Math.min(3, segment + 1) * 0.035F;
         Vec3 offset = new Vec3(sway * (1 - motion.swim() * 0.65F) + motion.stroke() * 0.075F,
-                rise + ripple - motion.squat() * 0.6 + breath, stride);
+                rise + ripple - motion.squat() * 0.6 + breath
+                        + motion.gesturePose().lift() * (segment==0?.58:segment==1?.18:0), stride);
         float pitch = Mth.clamp((float) -Mth.atan2(facing.y, facing.horizontalDistance()), -0.28F, 0.28F)
                 + motion.pitch() * 0.48F / (1 + segment * 0.55F);
         float roll = motion.stroke() * 0.09F + motion.roll() / (2 + segment) + petRoll;

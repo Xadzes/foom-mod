@@ -15,7 +15,7 @@ record TurretGeometryData(Point point, Vec3 origin, Vec3 socket, Matrix4f frame,
     private static final EnumMap<TurretWeapon, TurretRig> RIGS = new EnumMap<>(TurretWeapon.class);
     static {
         for (TurretWeapon weapon : TurretWeapon.values()) {
-            RIGS.put(weapon, new TurretRig(AttachmentPose.packaged("anatomy/" + weapon.model + ".json")
+            RIGS.put(weapon, new TurretRig(AttachmentPose.packaged("anatomy/" + weapon.geometry() + ".json")
                     .getAsJsonObject("root")));
         }
     }

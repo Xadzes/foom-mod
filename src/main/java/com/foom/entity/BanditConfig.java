@@ -72,7 +72,7 @@ public final class BanditConfig {
         int total = 0;
         for (var weight : WEAPON_WEIGHTS) total += weight.get();
         int roll = random.nextInt(total);
-        for (var weapon : TurretWeapon.values()) {
+        for (var weapon : new TurretWeapon[]{TurretWeapon.CRYSTAL, TurretWeapon.FIRE, TurretWeapon.WATER, TurretWeapon.EARTH}) {
             if ((roll -= WEAPON_WEIGHTS[weapon.ordinal()].get()) < 0) return weapon;
         }
         throw new IllegalStateException("Invalid bandit weapon weights");

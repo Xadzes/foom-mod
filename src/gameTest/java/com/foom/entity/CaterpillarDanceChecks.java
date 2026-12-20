@@ -99,19 +99,29 @@ public final class CaterpillarDanceChecks {
     }
 
     @GameTest(template=FLOOR,timeoutTicks=110)
-    public static void jukeboxRecruitsTwentyAndReleaseStopsParty(GameTestHelper helper) {
+    public static void jukeboxLimitsTwentyToFiveRefillsAndStopsParty(GameTestHelper helper) {
         var mobs=new ArrayList<Caterpillar>();
         for (int z=8;z<=20;z+=4) for (int x=7;x<=23;x+=4) mobs.add(spawn(helper,x,z,3));
         // Centre the source on the 5 × 4 group, leaving room for dance movement within hearing range.
         var jukebox=record(helper,new BlockPos(15,2,14));
         helper.runAfterDelay(17,() -> {
             long dancing = mobs.stream().filter(Caterpillar::isDancing).count();
-            helper.assertTrue(dancing == 20,"jukebox recruited "+dancing+" of twenty fooms");
-            helper.assertTrue(mobs.stream().map(foom -> foom.dancePose().phase()).distinct().count()==20,
+            helper.assertTrue(dancing == 5,"jukebox recruited "+dancing+" of twenty fooms");
+            helper.assertTrue(mobs.stream().filter(Caterpillar::isDancing).map(foom -> foom.dancePose().phase()).distinct().count()==5,
                     "dancers shared the same phase");
-            jukebox.setTheItem(ItemStack.EMPTY);
+            var leaving = mobs.stream().filter(Caterpillar::isDancing).findFirst().orElseThrow();
+            mobs.remove(leaving);
+            leaving.discard();
         });
-        helper.runAfterDelay(46,() -> {
+        helper.runAfterDelay(48,() -> {
+            helper.assertTrue(mobs.stream().filter(Caterpillar::isDancing).count()==5,"dance slot was not refilled");
+            jukebox.setTheItem(ItemStack.EMPTY);
+            jukebox.setTheItem(new ItemStack(Items.MUSIC_DISC_CAT));
+        });
+        for (int tick=49;tick<75;tick++) helper.runAfterDelay(tick,() ->
+                helper.assertTrue(mobs.stream().filter(Caterpillar::isDancing).count()<=5,"disc swap exceeded five dancers"));
+        helper.runAfterDelay(75,() -> jukebox.setTheItem(ItemStack.EMPTY));
+        helper.runAfterDelay(103,() -> {
             helper.assertTrue(mobs.stream().noneMatch(Caterpillar::isDancing),"record removal left active dancers");
             helper.succeed();
         });

@@ -1,0 +1,29 @@
+{
+  "type": "foom:crystal_shaped",
+  "pattern": [
+    "ICI",
+    "RBR",
+    "IFI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "foom:ether_crystal"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "B": {
+      "item": "foom:ether_core"
+    },
+    "F": {
+      "item": "foom:foom_crystal"
+    }
+  },
+  "result": {
+    "id": "foom:ether_cannon",
+    "count": 1
+  }
+}

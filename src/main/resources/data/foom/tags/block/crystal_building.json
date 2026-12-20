@@ -42,6 +42,24 @@
     "foom:darkness_crystal_bricks",
     "foom:darkness_crystal_slab",
     "foom:darkness_crystal_stairs",
-    "foom:darkness_crystal_pillar"
+    "foom:darkness_crystal_pillar",
+    "foom:ether_veined_basalt",
+    "foom:ether_elemental_lamp",
+    "foom:fire_veined_basalt",
+    "foom:fire_elemental_lamp",
+    "foom:earth_veined_basalt",
+    "foom:earth_elemental_lamp",
+    "foom:water_veined_basalt",
+    "foom:water_elemental_lamp",
+    "foom:ice_veined_basalt",
+    "foom:ice_elemental_lamp",
+    "foom:lightning_veined_basalt",
+    "foom:lightning_elemental_lamp",
+    "foom:darkness_veined_basalt",
+    "foom:darkness_elemental_lamp",
+    "foom:ascended_ether_crystal_block",
+    "foom:ascended_ether_crystal_bricks",
+    "foom:ascended_ether_veined_basalt",
+    "foom:ascended_ether_elemental_lamp"
   ]
 }

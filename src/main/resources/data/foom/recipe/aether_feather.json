@@ -1,0 +1,20 @@
+{
+  "type": "foom:crystal_shaped",
+  "pattern": [
+    " E ",
+    "EFE",
+    " E "
+  ],
+  "key": {
+    "E": {
+      "item": "foom:ether_crystal"
+    },
+    "F": {
+      "item": "minecraft:feather"
+    }
+  },
+  "result": {
+    "id": "foom:aether_feather",
+    "count": 1
+  }
+}
